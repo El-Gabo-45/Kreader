@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { createColorPickerController } from "../../../../features/toolbar/color/colorPickerController.js"
+import * as customColorManagerModule from "../../../../features/toolbar/color/customColorManager.js"
+
+vi.mock("../../../../features/toolbar/color/customColorManager.js", () => ({
+  applyInputColor: vi.fn()
+}), { virtual: true })
 
 describe("colorPickerController", () => {
   beforeEach(() => {
     document.body.innerHTML = ""
     // Stubs de Coloris global
     window.Coloris = vi.fn(() => ({}))
+    vi.restoreAllMocks()
   })
 
   afterEach(() => {
@@ -17,7 +23,7 @@ describe("colorPickerController", () => {
   })
 
   it("aplica color por defecto a cada input", () => {
-    const applySpy = vi.spyOn(require("../../../../features/toolbar/color/customColorManager.js"), "applyInputColor")
+    const applySpy = vi.spyOn(customColorManagerModule, "applyInputColor")
     const input1 = document.createElement("input")
     input1.className = "toolbar__popup__customcolor-input"
     const input2 = document.createElement("input")

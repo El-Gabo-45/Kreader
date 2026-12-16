@@ -6,6 +6,11 @@ import {
 } from "../../../features/annotations/searchAnnotations.js"
 import { annotations } from "../../../features/annotations/state.js"
 import { setCurrentPageGetter } from "../../../features/search/state.js"
+import * as rendererModule from "../../../features/annotations/renderer.js"
+
+vi.mock("../../../features/annotations/renderer.js", () => ({
+  renderAnnotations: vi.fn()
+}), { virtual: true })
 
 describe("searchAnnotations", () => {
   let viewer, wrapper, layer, span, textNode
@@ -13,6 +18,7 @@ describe("searchAnnotations", () => {
   beforeEach(() => {
     annotations.length = 0
     document.body.innerHTML = ""
+    vi.restoreAllMocks()
 
     viewer = document.createElement("div")
     viewer.id = "viewer"
@@ -97,13 +103,14 @@ describe("searchAnnotations", () => {
 
       removeSearchAnnotations({ tool: "highlight", word: "hola" })
 
-      expect(annotations).toHaveLength(2)
-      expect(annotations.every(a => !(a.tool === "highlight" && a.word === "hola"))).toBe(true)
+      // removeSearchAnnotations solo elimina las de source="search"
+      expect(annotations).toHaveLength(3)
+      expect(annotations.every(a => !(a.source === "search" && a.tool === "highlight" && a.word === "hola"))).toBe(true)
       expect(annotations.find(a => a.source === "selection")).toBeDefined()
     })
 
     it("no renderiza si no hubo cambios", () => {
-      const renderSpy = vi.spyOn(require("../../../features/annotations/renderer.js"), "renderAnnotations")
+      const renderSpy = vi.spyOn(rendererModule, "renderAnnotations")
       removeSearchAnnotations({ tool: "highlight", word: "inexistente" })
       expect(renderSpy).not.toHaveBeenCalled()
     })
@@ -111,7 +118,7 @@ describe("searchAnnotations", () => {
 
   describe("renderSearchAnnotations", () => {
     it("llama a renderAnnotations con viewer y página actual", () => {
-      const renderSpy = vi.spyOn(require("../../../features/annotations/renderer.js"), "renderAnnotations")
+      const renderSpy = vi.spyOn(rendererModule, "renderAnnotations")
       setCurrentPageGetter(() => 3)
       renderSearchAnnotations()
       expect(renderSpy).toHaveBeenCalledWith(viewer, 3)

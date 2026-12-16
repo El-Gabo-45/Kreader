@@ -7,6 +7,11 @@ import {
 } from "../../../features/search/searchRenderer.js"
 import { state } from "../../../features/search/state.js"
 
+// Mock de Range.prototype.getClientRects para jsdom
+vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function () {
+  return [{ left: 0, top: 0, width: 0, height: 0 }]
+})
+
 describe("searchRenderer", () => {
   let layer, layerRectSpy
 
@@ -15,6 +20,7 @@ describe("searchRenderer", () => {
     state.matches = []
     state.overlays = []
     state.currentIndex = -1
+    vi.restoreAllMocks()
 
     layer = document.createElement("div")
     layer.className = "textLayer"
@@ -54,11 +60,10 @@ describe("searchRenderer", () => {
       span.appendChild(textNode)
       layer.appendChild(span)
 
-      // getClientRects devuelve un rect simulado
       const range = document.createRange()
       range.setStart(textNode, 0)
       range.setEnd(textNode, 5) // "hola"
-      vi.spyOn(range, "getClientRects").mockReturnValue([
+      vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([
         { left: 10, top: 20, width: 30, height: 10 }
       ])
 

@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { renderAnnotations } from "../../../features/annotations/renderer.js"
 import { annotations } from "../../../features/annotations/state.js"
 
+// Mock de Range.prototype.getClientRects para jsdom (no es mockeable por objeto individual)
+vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function () {
+  return [{ left: 0, top: 0, width: 0, height: 0 }]
+})
+
 describe("annotations renderer", () => {
   let viewer, textLayer
 
@@ -21,6 +26,7 @@ describe("annotations renderer", () => {
   afterEach(() => {
     document.body.innerHTML = ""
     annotations.length = 0
+    vi.restoreAllMocks()
   })
 
   it("renderAnnotations no lanza sin textLayer ni scroll-container", () => {
@@ -39,9 +45,8 @@ describe("annotations renderer", () => {
       page: 1, spanIndex: 0, startOffset: 0, endOffset: 4, rotation: 0
     })
 
-    // getClientRects simulado con un rect válido
     const rect = { left: 10, top: 20, width: 40, height: 10, right: 50, bottom: 30, x: 10, y: 20, toJSON: () => {} }
-    vi.spyOn(rangeProto(), "getClientRects").mockReturnValue([rect])
+    vi.spyOn(Range.prototype, "getClientRects").mockReturnValue([rect])
 
     // renderAnnotations usa requestAnimationFrame dos veces
     renderAnnotations(viewer, 1)
@@ -49,7 +54,3 @@ describe("annotations renderer", () => {
     expect(true).toBe(true)
   })
 })
-
-function rangeProto() {
-  return document.createRange().constructor.prototype
-}

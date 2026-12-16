@@ -2,6 +2,21 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import * as engine from "../../../features/search/engine.js"
 import { state } from "../../../features/search/state.js"
 import { annotations } from "../../../features/annotations/state.js"
+import * as searchRendererModule from "../../../features/search/searchRenderer.js"
+import * as searchAnnotationsModule from "../../../features/annotations/searchAnnotations.js"
+
+vi.mock("../../../features/search/searchRenderer.js", () => ({
+  clearSearchOverlays: vi.fn()
+}), { virtual: true })
+
+vi.mock("../../../features/annotations/searchAnnotations.js", () => ({
+  applySearchAnnotation: vi.fn()
+}), { virtual: true })
+
+// Mock de Range.prototype.getClientRects para jsdom
+vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function () {
+  return [{ left: 0, top: 0, width: 0, height: 0 }]
+})
 
 describe("search engine", () => {
   let layer, span, textNode
@@ -12,6 +27,7 @@ describe("search engine", () => {
     state.overlays = []
     annotations.length = 0
     document.body.innerHTML = ""
+    vi.restoreAllMocks()
 
     layer = document.createElement("div")
     layer.className = "textLayer"
@@ -38,7 +54,7 @@ describe("search engine", () => {
     it("clearMatches resetea matches y currentIndex", () => {
       state.matches = [{ span, range: document.createRange(), layer }]
       state.currentIndex = 0
-      const clearSpy = vi.spyOn(require("../../../features/search/searchRenderer.js"), "clearSearchOverlays")
+      const clearSpy = vi.spyOn(searchRendererModule, "clearSearchOverlays")
       engine.clearMatches()
       expect(clearSpy).toHaveBeenCalled()
       expect(state.matches).toEqual([])
@@ -102,8 +118,8 @@ describe("search engine", () => {
   describe("highlightMatches / underlineMatches (toggle)", () => {
     beforeEach(() => {
       engine.searchWords({ container: layer, word: "hola" })
-      vi.spyOn(require("../../../features/annotations/searchAnnotations.js"), "applySearchAnnotation")
-      vi.spyOn(require("../../../features/search/searchRenderer.js"), "clearMatches")
+      vi.spyOn(searchAnnotationsModule, "applySearchAnnotation")
+      vi.spyOn(searchRendererModule, "clearMatches")
     })
 
     it("highlightMatches aplica annotación y activa toggle", () => {

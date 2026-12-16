@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { initThickness } from "../../../../features/annotations/thicknessController.js"
-import { setThickness } from "../../../../shared/state/viewerState.js"
+import * as viewerStateModule from "../../../../shared/state/viewerState.js"
+
+vi.mock("../../../../shared/state/viewerState.js", () => ({
+  setThickness: vi.fn()
+}), { virtual: true })
 
 describe("thicknessController", () => {
   beforeEach(() => {
     document.body.innerHTML = ""
-    vi.spyOn(setThickness) // referencia para evitar árbol muerto
+    vi.restoreAllMocks()
   })
 
   afterEach(() => {
@@ -13,7 +17,7 @@ describe("thicknessController", () => {
   })
 
   it("inicializa inputs de grosor y llama a setThickness en input", () => {
-    const setSpy = vi.spyOn(require("../../../../shared/state/viewerState.js"), "setThickness")
+    const setSpy = vi.spyOn(viewerStateModule, "setThickness")
 
     const highlightPopup = document.createElement("div")
     highlightPopup.className = "toolbar__popup--highlight"
