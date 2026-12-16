@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import { initColorSelection } from "../../../features/toolbar/color/colorSelectionController.js"
+import { initColorSelection } from "../../../../features/toolbar/color/colorSelectionController.js"
 
 describe("colorSelectionController", () => {
   beforeEach(() => {
@@ -11,8 +11,8 @@ describe("colorSelectionController", () => {
   })
 
   it("llama a selectionColorBorder y setColor al hacer clic en un botón de color", () => {
-    const setColorSpy = vi.spyOn(require("../../../shared/state/viewerState.js"), "setColor")
-    const borderSpy = vi.spyOn(require("../../../features/toolbar/color/selectionColorBorder.js"), "selectionColorBorder")
+    const setColorSpy = vi.spyOn(require("../../../../shared/state/viewerState.js"), "setColor")
+    const borderSpy = vi.spyOn(require("../../../../features/toolbar/color/selectionColorBorder.js"), "selectionColorBorder")
 
     const popup = document.createElement("div")
     popup.className = "toolbar__popup--highlight"
@@ -34,7 +34,7 @@ describe("colorSelectionController", () => {
   })
 
   it("ignora clics fuera de botones de color", () => {
-    const setColorSpy = vi.spyOn(require("../../../shared/state/viewerState.js"), "setColor")
+    const setColorSpy = vi.spyOn(require("../../../../shared/state/viewerState.js"), "setColor")
     initColorSelection()
     document.body.click()
     expect(setColorSpy).not.toHaveBeenCalled()

@@ -3,7 +3,8 @@ import {
   mapInputsToContainers,
   confirmCustomColor,
   applyInputColor
-} from "../../../features/toolbar/color/customColorManager.js"
+} from "../../../../features/toolbar/color/customColorManager.js"
+import { createCustomColor } from "../../../../features/toolbar/color/createCustomColor.js"
 
 describe("customColorManager", () => {
   let container, input, popup
@@ -44,12 +45,12 @@ describe("customColorManager", () => {
       applyInputColor(input, "#ff0000")
       expect(input.value).toBe("#ff0000")
       expect(input.style.backgroundColor).toBe("rgb(255, 0, 0)")
-      expect(input.style.color).toBe("#000") // rojo es oscuro -> texto negro
+      expect(input.style.color).toBe("rgb(255, 255, 255)") // rojo oscuro -> texto blanco (contraste)
     })
 
-    it("usa texto blanco en colores claros", () => {
+    it("usa texto oscuro en colores claros", () => {
       applyInputColor(input, "#ffff00") // amarillo claro
-      expect(input.style.color).toBe("#fff")
+      expect(input.style.color).toBe("rgb(0, 0, 0)") // texto negro para contraste
     })
   })
 

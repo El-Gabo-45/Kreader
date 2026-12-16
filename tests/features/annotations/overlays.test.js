@@ -15,7 +15,7 @@ describe("createOverlay", () => {
       expect(overlay.style.top).toBe("20px")
       expect(overlay.style.width).toBe("100px")
       expect(overlay.style.height).toBe("20px")
-      expect(overlay.style.backgroundColor).toBe("#ffff00")
+      expect(overlay.style.backgroundColor).toBe("rgb(255, 255, 0)")
       expect(overlay.style.mixBlendMode).toBe("multiply")
       expect(overlay.style.pointerEvents).toBe("none")
       expect(overlay.style.zIndex).toBe("5")
@@ -37,7 +37,7 @@ describe("createOverlay", () => {
       expect(overlay.style.height).toBe("2px")
       // top = top + height - thickness = 20 + 20 - 2 = 38
       expect(overlay.style.top).toBe("38px")
-      expect(overlay.style.backgroundColor).toBe("#000000")
+      expect(overlay.style.backgroundColor).toBe("rgb(0, 0, 0)")
     })
   })
 

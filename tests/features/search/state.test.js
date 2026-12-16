@@ -4,7 +4,7 @@ import {
   getCurrentPageFn,
   setCurrentPageGetter,
   setOverlayContainer
-} from "../../features/search/state.js"
+} from "../../../features/search/state.js"
 
 describe("search state", () => {
   beforeEach(() => {

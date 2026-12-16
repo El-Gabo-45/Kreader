@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest"
-import { selectionColorBorder, clearColorSelection } from "../../../features/toolbar/color/selectionColorBorder.js"
+import { selectionColorBorder, clearColorSelection } from "../../../../features/toolbar/color/selectionColorBorder.js"
 
 describe("selectionColorBorder", () => {
   beforeEach(() => {

@@ -31,6 +31,11 @@ export function getActiveButtons() {
   return Array.from(activeButtons)
 }
 
+export function reset() {
+  activeTool = null
+  activeButtons.clear()
+}
+
 export function toggleButton(btn, toolName) {
   if (activeTool === toolName) {
     clearActiveTool()

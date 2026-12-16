@@ -81,7 +81,7 @@ describe("searchRenderer", () => {
         "#ff0000"
       )
       expect(overlay.className).toContain("search-annotation-overlay")
-      expect(overlay.style.backgroundColor).toBe("#ff0000")
+      expect(overlay.style.backgroundColor).toBe("rgb(255, 0, 0)")
       expect(overlay.style.position).toBe("absolute")
     })
   })
@@ -94,7 +94,7 @@ describe("searchRenderer", () => {
         "#000000"
       )
       expect(overlay.style.height).toBe("2px")
-      expect(overlay.style.backgroundColor).toBe("#000000")
+      expect(overlay.style.backgroundColor).toBe("rgb(0, 0, 0)")
     })
   })
 })

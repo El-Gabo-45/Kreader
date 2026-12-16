@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest"
-import { createCustomColor } from "../../../features/toolbar/color/createCustomColor.js"
+import { createCustomColor } from "../../../../features/toolbar/color/createCustomColor.js"
 
 describe("createCustomColor", () => {
   let container

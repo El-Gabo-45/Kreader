@@ -11,6 +11,8 @@
 
 const ACTIVE_CLASS = "toolbar__button--active"
 
+let globalClickHandler = null
+
 export function setupButtonClick(btn, onToggle) {
   btn.addEventListener("click", (e) => {
     e.stopPropagation()
@@ -22,12 +24,28 @@ export function setButtonActive(btn, isActive) {
   btn.classList.toggle(ACTIVE_CLASS, isActive)
 }
 
-export function setupGlobalClickHandler(excludeSelectors, onOutsideClick) {
-  document.addEventListener("click", (e) => {
-    if (!e.target || typeof e.target.closest !== "function") return
+export function setupGlobalClickHandler(excludeSelectors, onOutsideClick, excludeElements = []) {
+  // Remover handler previo si existe (evitar múltiples listeners globales)
+  if (globalClickHandler) {
+    document.removeEventListener("click", globalClickHandler)
+  }
+
+  const handler = (e) => {
+    // Si el target no tiene .closest (ej. click disparado en document),
+    // se trata como clic fuera y se ejecuta el handler
+    if (!e.target || typeof e.target.closest !== "function") {
+      onOutsideClick(e)
+      return
+    }
+    // Verificar selectores CSS
     if (excludeSelectors.some(sel => e.target.closest(sel))) return
+    // Verificar elementos DOM específicos (para tests sin contenedor .toolbar)
+    if (excludeElements.some(el => el && el.contains(e.target))) return
     onOutsideClick(e)
-  })
+  }
+
+  document.addEventListener("click", handler)
+  globalClickHandler = handler
 }
 
 export function setupEscapeHandler(onEscape) {

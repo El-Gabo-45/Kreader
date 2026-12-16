@@ -41,6 +41,6 @@ describe("presentationController", () => {
     initPresentation({ pdf, url: "./x.pdf" })
 
     // El botón existe, initPresentation no lanza
-    expect(button).toBeInTheDocument()
+    expect(document.body.contains(button)).toBe(true)
   })
 })

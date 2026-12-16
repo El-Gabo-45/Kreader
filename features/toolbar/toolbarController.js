@@ -13,7 +13,7 @@ import { setTool } from "../../shared/state/viewerState.js"
 import {
   getActiveTool, setActiveTool, clearActiveTool,
   addActiveButton, removeActiveButton, toggleButton,
-  getActiveButtons
+  getActiveButtons, reset
 } from "./toolbarState.js"
 import {
   setupButtonClick, setButtonActive, setupGlobalClickHandler,
@@ -23,6 +23,8 @@ import {
 export function createToolbarController({ highlightBtn, underlineBtn }) {
 
   if (!highlightBtn || !underlineBtn) return
+
+  reset()
 
   const allButtons = document.querySelectorAll(
     ".toolbar__button--highlight, .toolbar__button--underline, .toolbar__button--grab, .toolbar__button--signature"
@@ -65,7 +67,8 @@ export function createToolbarController({ highlightBtn, underlineBtn }) {
   // --- Click fuera del toolbar desactiva todo ---
   setupGlobalClickHandler(
     [".toolbar", ".pdfviewer", ".clr-picker"],
-    deactivateAll
+    deactivateAll,
+    Array.from(allButtons)
   )
 
   // --- Escape desactiva todo ---

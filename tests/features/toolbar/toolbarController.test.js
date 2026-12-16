@@ -73,10 +73,13 @@ describe("toolbarController", () => {
   it("click dentro de la barra no desactiva", () => {
     createToolbarController({ highlightBtn, underlineBtn })
     highlightBtn.click()
+    expect(viewerState.tool).toBe("highlight")
+
+    // Click en otro elemento dentro del toolbar (grab) no debe desactivar highlight
+    const grab = document.querySelector(".toolbar__button--grab")
     const internal = new MouseEvent("click", { bubbles: true })
-    highlightBtn.dispatchEvent(internal) // stopPropagation lo impide
-    // De todas formas el listener global no debería desactivar porque está dentro del toolbar
-    // (el test verifica que no explote)
+    grab.dispatchEvent(internal)
+    // El listener global no debería desactivar porque el click está dentro del toolbar
     expect(viewerState.tool).toBe("highlight")
   })
 })
