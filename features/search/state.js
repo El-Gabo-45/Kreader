@@ -1,16 +1,17 @@
-export const state = {
-  matches: [],
-  currentIndex: -1,
-  overlays: [],
-  container: document.body,
-}
+/**
+ * search/state.js - Compatibilidad hacia atrás.
+ * Re-exporta desde appState.js (Single Source of Truth).
+ */
+import {
+  getSearchState, setCurrentPageGetter, setOverlayContainer
+} from "../../shared/state/appState.js"
 
-export let getCurrentPageFn = () => 1
+export const state = getSearchState()
 
-export function setCurrentPageGetter(fn) {
-  if (typeof fn === "function") getCurrentPageFn = fn
-}
+export { setCurrentPageGetter, setOverlayContainer }
 
-export function setOverlayContainer(el) {
-  if (el instanceof HTMLElement) state.container = el
+// Exportar getCurrentPageFn como función separada para compatibilidad
+// con módulos que lo importan directamente (ej. scrollModeController)
+export function getCurrentPageFn() {
+  return getSearchState().getCurrentPageFn()
 }

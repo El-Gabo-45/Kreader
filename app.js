@@ -41,9 +41,11 @@ export async function initApp({ dom, pdf, url }) {
     getCurrentRotation:  pdf.getCurrentRotation
   })
   initAddImage({ viewer: dom.viewer })
-  if (url) initPresentation({ pdf, url })
+  const pdfDoc = pdf.getPdfDoc ? pdf.getPdfDoc() : null
+
+  if (url) initPresentation({ pdf, pdfDoc, url })
   initTheme()
   initThickness()
-  if (url) initScrollMode({ url, getCurrentPage: pdf.getCurrentPage })
+  if (url) initScrollMode({ pdfDoc, getCurrentPage: pdf.getCurrentPage })
   initGrab()
 }

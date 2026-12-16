@@ -8,6 +8,7 @@ export function initTheme() {
 
   function applyTheme(isDark) {
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light")
+    document.body.classList.toggle("dark-mode", isDark)
 
     if (moon) moon.style.display = isDark ? "none" : "block"
     if (sun)  sun.style.display  = isDark ? "block" : "none"

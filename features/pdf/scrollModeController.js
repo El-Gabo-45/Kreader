@@ -1,20 +1,44 @@
-import { setScrollMode }           from "../../shared/state/scrollModeState.js"
+import { setScrollMode } from "../../shared/state/scrollModeState.js"
 import { renderAnnotations } from "../annotations/renderer.js"
 import { renderSearchAnnotations } from "../search/engine.js"
 
 const PAGE_STORAGE_KEY = "pdf_last_page"
+const DEFAULT_SCALE = 1.5
+const MIN_SCALE = 0.5
+const MAX_SCALE = 4.0
+const SCALE_STEP = 0.25
 
-export function initScrollMode({ url, getCurrentPage }) {
+export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
   const btn = document.querySelector(".toolbar__button--scroll-mode")
   if (!btn) return
 
-  let isScroll    = false
-  let observer    = null
-  let pageTracker = null
-  let pdfDoc      = null
-  let scale       = 1.5
+  // Retrocompatibilidad: aceptar url o pdfDoc. Si solo hay url, cargar el PDF.
+  let doc = pdfDoc
+  let pdfLoading = null
+  if (!doc && url) {
+    const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"]
+    if (pdfjsLib) {
+      const getDocResult = pdfjsLib.getDocument(url)
+      // Patrón real de pdf.js: getDocument() devuelve { promise: Promise<PDF> }
+      // Patrón de mock async: getDocument() es async y devuelve Promise<{ promise: PDF }>
+      if (getDocResult instanceof Promise) {
+        pdfLoading = getDocResult.then(r => (r.promise ? r.promise : r))
+      } else {
+        pdfLoading = Promise.resolve(getDocResult.promise ? getDocResult.promise : getDocResult)
+      }
+    }
+  }
+  if (!doc && !pdfLoading) return
 
-  btn.addEventListener("click", () => {
+  let isScroll = false
+  let observer = null
+  let pageTracker = null
+  let scale = DEFAULT_SCALE
+
+  btn.addEventListener("click", async () => {
+    if (!doc && pdfLoading) {
+      doc = await pdfLoading
+    }
     isScroll = !isScroll
     btn.classList.toggle("toolbar__button--active", isScroll)
     if (isScroll) enterScrollMode()
@@ -22,13 +46,11 @@ export function initScrollMode({ url, getCurrentPage }) {
   })
 
   async function enterScrollMode() {
-    if (!url) return
-    const pdfjsLib  = window["pdfjs-dist/build/pdf"]
-    pdfDoc          = await pdfjsLib.getDocument(url).promise
     const pageInput = document.querySelector(".toolbar__input--page")
     const startPage = parseInt(pageInput?.value) || getCurrentPage()
 
-    document.getElementById("viewer").style.display = "none"
+    const viewerEl = document.getElementById("viewer")
+    if (viewerEl) viewerEl.style.display = "none"
 
     const container = document.createElement("div")
     container.id = "scroll-container"
@@ -42,7 +64,7 @@ export function initScrollMode({ url, getCurrentPage }) {
       box-sizing: border-box;
     `
 
-    for (let i = 1; i <= pdfDoc.numPages; i++) {
+    for (let i = 1; i <= doc.numPages; i++) {
       const wrapper = document.createElement("div")
       wrapper.dataset.page = i
       wrapper.id = `scroll-page-${i}`
@@ -60,7 +82,8 @@ export function initScrollMode({ url, getCurrentPage }) {
       container.appendChild(wrapper)
     }
 
-    document.querySelector(".pdfviewer").appendChild(container)
+    const pdfviewer = document.querySelector(".pdfviewer")
+    if (pdfviewer) pdfviewer.appendChild(container)
     setScrollMode({ zoomIn, zoomOut, goToPage })
     setupObserver(container)
     migrateImagesToScroll()
@@ -116,21 +139,19 @@ export function initScrollMode({ url, getCurrentPage }) {
   }
 
   async function renderWrapper(wrapper) {
-    const pdfjsLib = window["pdfjs-dist/build/pdf"]
-    const pageNum  = parseInt(wrapper.dataset.page)
-    const page     = await pdfDoc.getPage(pageNum)
+    const pageNum = parseInt(wrapper.dataset.page)
+    const page = await doc.getPage(pageNum)
     const viewport = page.getViewport({ scale })
 
     const savedImages = Array.from(wrapper.querySelectorAll(".annotation-image"))
 
-    wrapper.style.width  = viewport.width  + "px"
+    wrapper.style.width = viewport.width + "px"
     wrapper.style.height = viewport.height + "px"
-    // Actualizar --scale-factor al re-renderizar (por cambios de zoom)
     wrapper.style.setProperty("--scale-factor", scale)
     wrapper.innerHTML = ""
 
-    const canvas  = document.createElement("canvas")
-    canvas.width  = viewport.width
+    const canvas = document.createElement("canvas")
+    canvas.width = viewport.width
     canvas.height = viewport.height
     await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise
 
@@ -146,7 +167,7 @@ export function initScrollMode({ url, getCurrentPage }) {
     `
 
     const textContent = await page.getTextContent()
-    await pdfjsLib.renderTextLayer({
+    await window["pdfjs-dist/build/pdf"].renderTextLayer({
       textContentSource: textContent,
       container: textLayer,
       viewport
@@ -172,8 +193,15 @@ export function initScrollMode({ url, getCurrentPage }) {
     setupPageTracker(container)
   }
 
-  function zoomIn()  { scale = Math.min(scale + 0.25, 4.0); rerenderAll() }
-  function zoomOut() { scale = Math.max(scale - 0.25, 0.5); rerenderAll() }
+  function zoomIn() {
+    scale = Math.min(scale + SCALE_STEP, MAX_SCALE)
+    rerenderAll()
+  }
+
+  function zoomOut() {
+    scale = Math.max(scale - SCALE_STEP, MIN_SCALE)
+    rerenderAll()
+  }
 
   function goToPage(page) {
     const target = document.getElementById(`scroll-page-${page}`)
@@ -197,39 +225,46 @@ export function initScrollMode({ url, getCurrentPage }) {
     const container = document.getElementById("scroll-container")
     if (container) container.remove()
 
-    document.getElementById("viewer").style.display = ""
+    const viewerEl = document.getElementById("viewer")
+    if (viewerEl) viewerEl.style.display = ""
     setScrollMode(null)
 
     const pageInput = document.querySelector(".toolbar__input--page")
     if (pageInput) pageInput.value = visiblePage
 
-    if (!url) return
-    const pdfjsLib = window["pdfjs-dist/build/pdf"]
-    pdfjsLib.getDocument(url).promise.then(async doc => {
-      const page      = await doc.getPage(visiblePage)
-      const viewport  = page.getViewport({ scale: 1.5 })
-      const canvas    = document.getElementById("pdf-canvas")
-      const viewer    = document.getElementById("viewer")
+    renderCurrentPageInViewer(visiblePage)
+  }
+
+  async function renderCurrentPageInViewer(pageNumber) {
+    try {
+      const page = await doc.getPage(pageNumber)
+      const viewport = page.getViewport({ scale: DEFAULT_SCALE })
+      const canvas = document.getElementById("pdf-canvas")
+      const viewer = document.getElementById("viewer")
       const textLayer = document.getElementById("text-layer")
 
-      canvas.width  = viewport.width
+      if (!canvas || !viewer || !textLayer) return
+
+      canvas.width = viewport.width
       canvas.height = viewport.height
-      viewer.style.width  = viewport.width  + "px"
+      viewer.style.width = viewport.width + "px"
       viewer.style.height = viewport.height + "px"
 
       await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise
 
       const textContent = await page.getTextContent()
       textLayer.innerHTML = ""
-      await pdfjsLib.renderTextLayer({
+      await window["pdfjs-dist/build/pdf"].renderTextLayer({
         textContentSource: textContent,
         container: textLayer,
         viewport
       }).promise
 
-      renderAnnotations(viewer, visiblePage)
-      renderSearchAnnotations(visiblePage)
-    })
+      renderAnnotations(viewer, pageNumber)
+      renderSearchAnnotations(pageNumber)
+    } catch (err) {
+      console.error("Error re-rendering page after scroll mode exit:", err)
+    }
   }
 }
 

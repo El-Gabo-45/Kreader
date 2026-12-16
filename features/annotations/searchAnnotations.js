@@ -32,7 +32,7 @@ export function applySearchAnnotation({ color, tool, matches, word }) {
 
   const viewer      = document.getElementById("viewer")
   const currentPage = getCurrentPageFn()
-  renderAnnotations(viewer, currentPage)
+  if (viewer) renderAnnotations(viewer, currentPage)
 }
 
 export function removeSearchAnnotations({ tool, word }) {
@@ -48,12 +48,13 @@ export function removeSearchAnnotations({ tool, word }) {
   if (annotations.length !== before) {
     const viewer      = document.getElementById("viewer")
     const currentPage = getCurrentPageFn()
-    renderAnnotations(viewer, currentPage)
+    if (viewer) renderAnnotations(viewer, currentPage)
   }
 }
 
 export function renderSearchAnnotations(currentPage = null) {
   const viewer = document.getElementById("viewer")
+  if (!viewer) return
   const page   = currentPage ?? getCurrentPageFn()
   renderAnnotations(viewer, page)
 }

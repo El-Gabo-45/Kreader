@@ -8,6 +8,7 @@ const ANNOTATION_CLASS    = "annotation-overlay"
 const SCROLL_CONTAINER_ID = "scroll-container"
 
 export function renderAnnotations(viewer, currentPage) {
+  if (!viewer) return
   if (isScrollMode()) renderScroll()
   else                renderSingle(viewer, currentPage)
 }

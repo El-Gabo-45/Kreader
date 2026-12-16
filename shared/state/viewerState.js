@@ -1,31 +1,34 @@
+/**
+ * viewerState.js - Compatibilidad hacia atrás.
+ * Proxy puro sobre appState.js (Single Source of Truth).
+ * No mantiene copias locales: todos los getters/setters leen/escriben
+ * directamente en appState para evitar desincronización.
+ */
+import {
+  getTool, setTool, getColor, setColor,
+  getThickness, setThickness,
+  getPage, setPage,
+  getZoom, setZoom,
+  getRotation, setRotation,
+  setColors
+} from "./appState.js"
+
 export const viewerState = {
-  tool: null,
-  color: {
-    highlight: "#ffff00",
-    underline: "#000000",
-    default:   "#ffff00"
-  },
-  page: 1,
-  zoom: 1.5,
-  thickness: { highlight: 10, underline: 2 }
-}
-
-export function setTool(tool)                 { viewerState.tool = tool }
-export function setThickness(tool, thickness) { viewerState.thickness[tool] = thickness }
-
-export function setColor(color) {
-  const tool = viewerState.tool
-  if (tool && tool in viewerState.color) {
-    viewerState.color[tool] = color
-  } else {
-    viewerState.color.default = color
+  get tool() { return getTool() },
+  set tool(v) { setTool(v) },
+  get color() { return getColor() },
+  set color(v) { setColors(v) },
+  get page() { return getPage() },
+  set page(v) { setPage(v) },
+  get zoom() { return getZoom() },
+  set zoom(v) { setZoom(v) },
+  get rotation() { return getRotation() },
+  set rotation(v) { setRotation(v) },
+  get thickness() { return getThickness() },
+  set thickness(v) {
+    // thickness se establece como objeto completo, aplicar cada clave
+    Object.entries(v).forEach(([tool, val]) => setThickness(tool, val))
   }
 }
 
-export function getColor() {
-  const tool = viewerState.tool
-  if (tool && tool in viewerState.color) {
-    return viewerState.color[tool]
-  }
-  return viewerState.color.default
-}
+export { setTool, setThickness, setColor, getColor, setColors }

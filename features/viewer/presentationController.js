@@ -1,9 +1,8 @@
 import { isScrollMode } from "../../shared/state/scrollModeState.js"
 
 let presentationOverlay = null
-let pdfDoc = null
 
-export function initPresentation({ pdf, url }) {
+export function initPresentation({ pdf, pdfDoc, url }) {
   const elements = getElements()
   if (!elements.button) return
 
@@ -12,12 +11,7 @@ export function initPresentation({ pdf, url }) {
   presentationOverlay = createOverlay()
   document.body.appendChild(presentationOverlay)
 
-  if (url) {
-    const pdfjsLib = window["pdfjs-dist/build/pdf"]
-    pdfjsLib.getDocument(url).promise.then(doc => { pdfDoc = doc })
-  }
-
-  initEvents(elements, state, pdf)
+  initEvents(elements, state, pdf, pdfDoc)
 }
 
 function createOverlay() {
@@ -49,30 +43,34 @@ function getElements() {
 }
 
 function getVisiblePage() {
-  if (!isScrollMode()) return null
+  if (!isScrollMode()) {
+    const pageInput = document.querySelector(".toolbar__input--page")
+    const val = pageInput ? parseInt(pageInput.value) : 1
+    return Number.isNaN(val) ? 1 : val
+  }
 
   const container = document.querySelector(".pdfviewer")
-  if (!container) return null
+  if (!container) return 1
 
-  const pages     = Array.from(document.querySelectorAll("[data-page]"))
+  const pages = Array.from(document.querySelectorAll("[data-page]"))
   const containerRect = container.getBoundingClientRect()
 
-  let bestPage    = 1
+  let bestPage = 1
   let bestVisible = 0
 
   pages.forEach(page => {
-    const rect    = page.getBoundingClientRect()
+    const rect = page.getBoundingClientRect()
     const visible = Math.min(rect.bottom, containerRect.bottom) - Math.max(rect.top, containerRect.top)
     if (visible > bestVisible) {
       bestVisible = visible
-      bestPage    = parseInt(page.dataset.page)
+      bestPage = parseInt(page.dataset.page)
     }
   })
 
   return bestPage
 }
 
-function initEvents(elements, state, pdf) {
+function initEvents(elements, state, pdf, pdfDoc) {
   elements.button.addEventListener("click", () => {
     if (state.isActive) {
       state.isActive = false
@@ -80,7 +78,7 @@ function initEvents(elements, state, pdf) {
     } else {
       state.isActive    = true
       state.currentPage = isScrollMode() ? getVisiblePage() : getCurrentPage(elements)
-      enterPresentation(elements, state)
+      enterPresentation(elements, state, pdfDoc)
     }
   })
 
@@ -89,12 +87,12 @@ function initEvents(elements, state, pdf) {
 
     if (["ArrowRight", "ArrowDown", " "].includes(e.key)) {
       e.preventDefault()
-      goToPage(state.currentPage + 1, elements, state)
+      goToPage(state.currentPage + 1, elements, state, pdfDoc)
     }
 
     if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
       e.preventDefault()
-      goToPage(state.currentPage - 1, elements, state)
+      goToPage(state.currentPage - 1, elements, state, pdfDoc)
     }
 
     if (e.key === "Escape") {
@@ -104,16 +102,16 @@ function initEvents(elements, state, pdf) {
   })
 }
 
-async function goToPage(page, elements, state) {
+async function goToPage(page, elements, state, pdfDoc) {
   state.currentPage = page
   updatePageInput(elements, page)
-  await renderToOverlay(page)
+  await renderToOverlay(page, pdfDoc)
 }
 
-async function enterPresentation(elements, state) {
+async function enterPresentation(elements, state, pdfDoc) {
   elements.toolbar?.classList.add("toolbar--hidden")
   presentationOverlay.style.display = "flex"
-  await renderToOverlay(state.currentPage)
+  await renderToOverlay(state.currentPage, pdfDoc)
 }
 
 function exitPresentation(elements) {
@@ -121,7 +119,7 @@ function exitPresentation(elements) {
   presentationOverlay.style.display = "none"
 }
 
-async function renderToOverlay(pageNumber) {
+async function renderToOverlay(pageNumber, pdfDoc) {
   if (!pdfDoc) return
 
   const page     = await pdfDoc.getPage(pageNumber)

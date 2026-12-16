@@ -23,17 +23,23 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const url = URL.createObjectURL(file)
 
-    const pdf = await createPdfRenderer({
-      canvas:         dom.canvas,
-      textLayer:      dom.textLayer,
-      viewer:         dom.viewer,
-      url,
-      onPageRendered: (page) => {
-        renderAnnotations(dom.viewer, page)
-        renderSearchAnnotations(page)
-      }
-    })
+    try {
+      const pdf = await createPdfRenderer({
+        canvas:         dom.canvas,
+        textLayer:      dom.textLayer,
+        viewer:         dom.viewer,
+        url,
+        onPageRendered: (page) => {
+          renderAnnotations(dom.viewer, page)
+          renderSearchAnnotations(page)
+        }
+      })
 
-    initApp({ dom, pdf, url })
+      initApp({ dom, pdf, url })
+    } catch (err) {
+      console.error("Failed to load PDF:", err)
+      alert(`Error al cargar el PDF: ${err.message}`)
+      URL.revokeObjectURL(url)
+    }
   })
 })

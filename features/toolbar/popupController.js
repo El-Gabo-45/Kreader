@@ -3,6 +3,10 @@ import { clearMatches } from "../search/engine.js"
 const POPUP_VISIBLE_CLASS = "toolbar__popup--visible"
 const POPUP_SELECTOR      = ".toolbar__popup"
 
+// WeakMap para rastrear eventos de mousedown originados en botones de popup.
+// Evita asignar propiedades directamente a objetos Event (no permitido en jsdom moderno).
+const popupButtonEvents = new WeakMap()
+
 const MUTUAL_EXCLUSION_GROUPS = {
   text: [
     ".toolbar__popup--highlight",
@@ -52,9 +56,10 @@ function createPopupMap(registry) {
 
 function initPopupButtons(registry, popupMap) {
   registry.forEach(({ button, popup, group }) => {
-    // En mousedown marcamos el evento para que el handler global lo ignore
+    // En mousedown marcamos el evento para que el handler global lo ignore.
+    // Usamos WeakMap en lugar de asignar propiedad al evento (no permitido en jsdom).
     button.addEventListener("mousedown", (e) => {
-      e._fromPopupButton = true
+      popupButtonEvents.set(e, true)
     })
 
     button.addEventListener("click", (e) => {
@@ -63,6 +68,10 @@ function initPopupButtons(registry, popupMap) {
       button.blur()
     })
   })
+}
+
+function isFromPopupButton(event) {
+  return popupButtonEvents.get(event) === true
 }
 
 function togglePopup(popup, group, popupMap) {
@@ -87,7 +96,7 @@ function initGlobalCloseHandler(shouldClose, popupMap) {
   document.addEventListener("mousedown", (event) => {
     // Si el mousedown viene de un botón de popup, lo ignora —
     // el click handler del botón se encarga del toggle
-    if (event._fromPopupButton) return
+    if (isFromPopupButton(event)) return
     if (!shouldClose(event)) return
 
     closeAllPopups(popupMap)
