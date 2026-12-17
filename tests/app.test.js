@@ -1,8 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 
-vi.mock("../../../features/search/engine.js", () => ({
+vi.mock("../features/search/engine.js", () => ({
   setOverlayContainer: vi.fn(),
-  setCurrentPageGetter: vi.fn()
+  setCurrentPageGetter: vi.fn(),
+  clearMatches: vi.fn()
 }), { virtual: true })
 
 describe("app (initApp wiring)", () => {
@@ -16,7 +17,7 @@ describe("app (initApp wiring)", () => {
   })
 
   it("initApp llama a setOverlayContainer y setCurrentPageGetter", async () => {
-    const { initApp } = await import("../../../app.js")
+    const { initApp } = await import("../app.js")
     const dom = { viewer: document.createElement("div"), toolbar: {}, colorInputs: [] }
     const pdf = { getCurrentPage: () => 1, totalPages: 3 }
 

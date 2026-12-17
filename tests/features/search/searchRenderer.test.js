@@ -7,9 +7,11 @@ import {
 } from "../../../features/search/searchRenderer.js"
 import { state } from "../../../features/search/state.js"
 
-// Mock de Range.prototype.getClientRects para jsdom
-vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function () {
-  return [{ left: 0, top: 0, width: 0, height: 0 }]
+// Mock de Range.prototype.getClientRects para jsdom (no existe nativamente)
+Object.defineProperty(Range.prototype, "getClientRects", {
+  value: function () { return [{ left: 0, top: 0, width: 0, height: 0 }] },
+  writable: true,
+  configurable: true
 })
 
 describe("searchRenderer", () => {

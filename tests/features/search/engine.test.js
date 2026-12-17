@@ -6,16 +6,21 @@ import * as searchRendererModule from "../../../features/search/searchRenderer.j
 import * as searchAnnotationsModule from "../../../features/annotations/searchAnnotations.js"
 
 vi.mock("../../../features/search/searchRenderer.js", () => ({
-  clearSearchOverlays: vi.fn()
+  clearSearchOverlays: vi.fn(),
+  renderSearchOverlays: vi.fn()
 }), { virtual: true })
 
 vi.mock("../../../features/annotations/searchAnnotations.js", () => ({
-  applySearchAnnotation: vi.fn()
+  applySearchAnnotation: vi.fn(),
+  removeSearchAnnotations: vi.fn(),
+  renderSearchAnnotations: vi.fn()
 }), { virtual: true })
 
-// Mock de Range.prototype.getClientRects para jsdom
-vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function () {
-  return [{ left: 0, top: 0, width: 0, height: 0 }]
+// Mock de Range.prototype.getClientRects para jsdom (no existe nativamente)
+Object.defineProperty(Range.prototype, "getClientRects", {
+  value: function () { return [{ left: 0, top: 0, width: 0, height: 0 }] },
+  writable: true,
+  configurable: true
 })
 
 describe("search engine", () => {
@@ -119,7 +124,6 @@ describe("search engine", () => {
     beforeEach(() => {
       engine.searchWords({ container: layer, word: "hola" })
       vi.spyOn(searchAnnotationsModule, "applySearchAnnotation")
-      vi.spyOn(searchRendererModule, "clearMatches")
     })
 
     it("highlightMatches aplica annotación y activa toggle", () => {

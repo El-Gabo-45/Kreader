@@ -3,7 +3,9 @@ import { createColorPickerController } from "../../../../features/toolbar/color/
 import * as customColorManagerModule from "../../../../features/toolbar/color/customColorManager.js"
 
 vi.mock("../../../../features/toolbar/color/customColorManager.js", () => ({
-  applyInputColor: vi.fn()
+  applyInputColor: vi.fn(),
+  mapInputsToContainers: vi.fn(() => new Map()),
+  confirmCustomColor: vi.fn()
 }), { virtual: true })
 
 describe("colorPickerController", () => {

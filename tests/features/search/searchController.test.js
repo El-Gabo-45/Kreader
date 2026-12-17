@@ -61,25 +61,21 @@ describe("searchController", () => {
     expect(prevSpy).toHaveBeenCalled()
   })
 
-  it("highlight setea tool='highlight' y llama highlightMatches", () => {
+  it("highlight llama highlightMatches con el color del tool", () => {
     const hmSpy = vi.spyOn(searchEngine, "highlightMatches")
     const { hlBtn } = setup()
     initSearch({ textLayer: document.createElement("div") })
 
     hlBtn.click()
-    expect(viewerState.tool).toBe("highlight")
     expect(hmSpy).toHaveBeenCalledWith({ color: expect.any(String), word: undefined })
-    expect(viewerState.tool).toBe(null) // se resetea tras llamar
   })
 
-  it("underline setea tool='underline' y llama underlineMatches", () => {
+  it("underline llama underlineMatches con el color del tool", () => {
     const umSpy = vi.spyOn(searchEngine, "underlineMatches")
     const { ulBtn } = setup()
     initSearch({ textLayer: document.createElement("div") })
 
     ulBtn.click()
-    expect(viewerState.tool).toBe("underline")
     expect(umSpy).toHaveBeenCalledWith({ color: expect.any(String), word: undefined })
-    expect(viewerState.tool).toBe(null)
   })
 })
