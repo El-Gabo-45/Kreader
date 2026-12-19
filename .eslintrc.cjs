@@ -36,5 +36,5 @@ module.exports = {
     "max-params": ["warn", { max: 4 }],
     complexity: ["warn", { max: 10 }],
   },
-  ignorePatterns: ["node_modules/", "dist/", "build/", "*.config.js"],
+  ignorePatterns: ["node_modules/", "dist/", "build/", "public/", "*.config.js"],
 };

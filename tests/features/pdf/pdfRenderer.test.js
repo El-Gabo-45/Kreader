@@ -3,25 +3,40 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test"
 describe("pdfRenderer (mockeado)", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
-  });
 
-  afterEach(() => {
-    document.body.innerHTML = "";
-  });
-
-  it("createPdfRenderer expone la API esperada (con pdf.js mockeado)", async () => {
-    // Mockeamos window["pdfjs-dist/build/pdf"]
-    const getPage = vi.fn(async () => ({
+    const mockGetPage = vi.fn(async () => ({
       getViewport: () => ({ width: 800, height: 1000 }),
       render: () => ({ promise: Promise.resolve() }),
       getTextContent: async () => ({ items: [] }),
     }));
-    window["pdfjs-dist/build/pdf"] = {
+
+    window.pdfjsLib = {
       GlobalWorkerOptions: { workerSrc: "" },
-      getDocument: async () => ({
-        promise: { numPages: 5, getPage },
-      }),
-      renderTextLayer: () => ({ promise: Promise.resolve() }),
+      getDocument: vi.fn(async () => ({
+        promise: { numPages: 5, getPage: mockGetPage },
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
+    };
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    delete window.pdfjsLib;
+  });
+
+  it("createPdfRenderer expone la API esperada (con pdf.js mockeado)", async () => {
+    const mockGetPage = vi.fn(async () => ({
+      getViewport: () => ({ width: 800, height: 1000 }),
+      render: () => ({ promise: Promise.resolve() }),
+      getTextContent: async () => ({ items: [] }),
+    }));
+
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(async () => ({
+        promise: { numPages: 5, getPage: mockGetPage },
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
     };
 
     const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
@@ -59,10 +74,10 @@ describe("pdfRenderer (mockeado)", () => {
     await pdf.renderPage(2);
     expect(pdf.getCurrentPage()).toBe(2);
     expect(renderedPage).toBe(2);
-    expect(getPage).toHaveBeenCalledWith(2);
+    expect(mockGetPage).toHaveBeenCalledWith(2);
 
     pdf.zoomIn();
-    expect(pdf.getCurrentPage()).toBe(2); // se re-renderiza la actual
+    expect(pdf.getCurrentPage()).toBe(2);
     pdf.rotateLeft();
     expect(pdf.getCurrentRotation()).toBe(270);
     pdf.rotateRight();
@@ -72,17 +87,18 @@ describe("pdfRenderer (mockeado)", () => {
   });
 
   it("zoomIn/out respetan límites", async () => {
-    const getPage = vi.fn(async () => ({
+    const mockGetPage = vi.fn(async () => ({
       getViewport: () => ({ width: 800, height: 1000 }),
       render: () => ({ promise: Promise.resolve() }),
       getTextContent: async () => ({ items: [] }),
     }));
-    window["pdfjs-dist/build/pdf"] = {
+
+    window.pdfjsLib = {
       GlobalWorkerOptions: { workerSrc: "" },
-      getDocument: async () => ({
-        promise: { numPages: 2, getPage },
-      }),
-      renderTextLayer: () => ({ promise: Promise.resolve() }),
+      getDocument: vi.fn(async () => ({
+        promise: { numPages: 2, getPage: mockGetPage },
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
     };
 
     const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
@@ -95,17 +111,15 @@ describe("pdfRenderer (mockeado)", () => {
     document.body.appendChild(viewer);
 
     const pdf = await createPdfRenderer({ canvas, textLayer, viewer, url: "./x.pdf" });
-    // escala inicial 1.5
-    pdf.zoomIn(); // 1.75
-    pdf.zoomIn(); // 2.0
-    pdf.zoomOut(); // 1.75
-    pdf.zoomOut(); // 1.5
-    pdf.zoomOut(); // 1.25
-    pdf.zoomOut(); // 1.0
-    pdf.zoomOut(); // 0.75
-    pdf.zoomOut(); // 0.5 (mínimo)
-    pdf.zoomOut(); // sigue en 0.5
-    // no hay forma directa de leer escala, pero no lanza
+    pdf.zoomIn();
+    pdf.zoomIn();
+    pdf.zoomOut();
+    pdf.zoomOut();
+    pdf.zoomOut();
+    pdf.zoomOut();
+    pdf.zoomOut();
+    pdf.zoomOut();
+    pdf.zoomOut();
     expect(true).toBe(true);
   });
 });

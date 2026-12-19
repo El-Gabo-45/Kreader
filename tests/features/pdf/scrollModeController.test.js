@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vite-plus/test";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 
 describe("scrollModeController", () => {
   beforeEach(() => {
@@ -8,23 +8,27 @@ describe("scrollModeController", () => {
     pdfviewer.className = "pdfviewer";
     document.body.appendChild(pdfviewer);
 
-    window["pdfjs-dist/build/pdf"] = {
-      getDocument: async () => ({
+    const mockGetPage = vi.fn(async () => ({
+      getViewport: () => ({ width: 800, height: 1000 }),
+      render: () => ({ promise: Promise.resolve() }),
+      getTextContent: async () => ({ items: [] }),
+    }));
+
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(async () => ({
         promise: {
           numPages: 3,
-          getPage: async () => ({
-            getViewport: () => ({ width: 800, height: 1000 }),
-            render: () => ({ promise: Promise.resolve() }),
-            getTextContent: async () => ({ items: [] }),
-          }),
+          getPage: mockGetPage,
         },
-      }),
-      renderTextLayer: () => ({ promise: Promise.resolve() }),
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
     };
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
+    delete window.pdfjsLib;
   });
 
   it("no hace nada si no hay botón de scroll-mode", () => {

@@ -2,3 +2,4 @@ node_modules/
 dist/
 coverage/
 .vitest/
+bun.lock

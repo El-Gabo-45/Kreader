@@ -52,22 +52,7 @@ Element.prototype.getClientRects =
     return [];
   };
 
-// --- Stubs de pdf.js (window["pdfjs-dist/build/pdf"]) ---
-const pdfjsStubs = {
-  GlobalWorkerOptions: { workerSrc: "" },
-  getDocument: async () => ({
-    promise: {
-      numPages: 3,
-      getPage: async (n) => ({
-        getViewport: () => ({ width: 800, height: 1000 }),
-        render: () => ({ promise: Promise.resolve() }),
-        getTextContent: async () => ({ items: [] }),
-      }),
-    },
-  }),
-  renderTextLayer: () => ({ promise: Promise.resolve() }),
-};
-window["pdfjs-dist/build/pdf"] = pdfjsStubs;
+// --- Stubs de pdf.js eliminados: document.js lee de window.pdfjsLib ahora ---
 
 // --- Coloris global (si existe se respeta, si no, no-op) ---
 if (typeof window.Coloris === "undefined") {

@@ -6,9 +6,10 @@
  *
  * Cobertura:
  *   - Carga exitosa de PDF válido
- *   - Manejo de errores con archivo corrupto
- *   - Manejo de archivo sin extensión PDF
- *   - Carga de múltiples PDFs en secuencia
+ *   - Manejo de errores de carga
+ *   - Renderizado de página y actualización de estado
+ *   - Zoom respetando límites
+ *   - Rotación y flip
  *   - Limpieza de recursos (URL.revokeObjectURL)
  */
 
@@ -36,25 +37,27 @@ describe("PDF Loading Integration", () => {
 
     document.body.appendChild(viewer);
 
-    // Mock de pdf.js global
-    window["pdfjs-dist/build/pdf"] = {
+    const mockGetPage = vi.fn(async () => ({
+      getViewport: () => ({ width: 800, height: 1000 }),
+      render: () => ({ promise: Promise.resolve() }),
+      getTextContent: async () => ({ items: [] }),
+    }));
+
+    window.pdfjsLib = {
       GlobalWorkerOptions: { workerSrc: "" },
-      getDocument: async () => ({
+      getDocument: vi.fn(async () => ({
         promise: {
           numPages: 3,
-          getPage: async () => ({
-            getViewport: () => ({ width: 800, height: 1000 }),
-            render: () => ({ promise: Promise.resolve() }),
-            getTextContent: async () => ({ items: [] }),
-          }),
+          getPage: mockGetPage,
         },
-      }),
-      renderTextLayer: () => ({ promise: Promise.resolve() }),
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
     };
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
+    delete window.pdfjsLib;
     vi.restoreAllMocks();
   });
 
@@ -90,7 +93,7 @@ describe("PDF Loading Integration", () => {
   });
 
   it("debe lanzar error si pdf.js no está cargado", async () => {
-    delete window["pdfjs-dist/build/pdf"];
+    delete window.pdfjsLib;
 
     await expect(
       createPdfRenderer({ canvas, textLayer, viewer, url: "./test.pdf" }),
@@ -98,12 +101,7 @@ describe("PDF Loading Integration", () => {
   });
 
   it("debe manejar errores de carga de documento", async () => {
-    window["pdfjs-dist/build/pdf"] = {
-      GlobalWorkerOptions: { workerSrc: "" },
-      getDocument: async () => {
-        throw new Error("Network error");
-      },
-    };
+    window.pdfjsLib.getDocument.mockRejectedValue(new Error("Network error"));
 
     await expect(
       createPdfRenderer({ canvas, textLayer, viewer, url: "./test.pdf" }),

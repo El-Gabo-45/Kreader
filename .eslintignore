@@ -3,3 +3,4 @@ dist/
 build/
 *.config.js
 tests/setup.js
+public/

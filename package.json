@@ -26,6 +26,9 @@
     "ci": "vp check && vp test --coverage",
     "pack": "vp pack"
   },
+  "dependencies": {
+    "pdfjs-dist": "3.11.174"
+  },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",

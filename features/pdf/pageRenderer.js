@@ -6,12 +6,16 @@
  * Recibe pdfDoc explícitamente como parámetro (no depende de estado compartido).
  */
 
+import { analyzeTextQuality } from "./textQualityAnalyzer.js";
+
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4.0;
 const SCALE_STEP = 0.25;
 
 let scale = 1.5;
 let rotation = 0;
+
+const pageQualityMap = new Map();
 
 export function setScale(s) {
   scale = Math.min(Math.max(s, MIN_SCALE), MAX_SCALE);
@@ -46,6 +50,10 @@ export function rotateRight() {
 
 export function flip() {
   rotation = (rotation + 180) % 360;
+}
+
+export function getPageTextQuality(pageNumber) {
+  return pageQualityMap.get(pageNumber) || null;
 }
 
 /**
@@ -108,6 +116,11 @@ export async function renderPage({
     container: textLayer,
     viewport,
   }).promise;
+
+  // Analizar calidad del texto extraído sin IA
+  const extractedText = textLayer.textContent || "";
+  const quality = analyzeTextQuality(extractedText, textContent.items || []);
+  pageQualityMap.set(pageNumber, quality);
 
   if (onPageRendered) onPageRendered(pageNumber);
 }

@@ -30,4 +30,10 @@ export default defineConfig({
   format: {
     enable: true,
   },
+
+  // Excluir pdfjs-dist de la optimización de dependencias porque
+  // su bundle legacy no es un módulo ES compatible con Vite.
+  optimizeDeps: {
+    exclude: ["pdfjs-dist", "pdfjs-dist/legacy"],
+  },
 });

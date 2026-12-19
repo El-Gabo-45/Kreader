@@ -9,18 +9,29 @@
 let pdfDoc = null;
 let url = null;
 
-export async function loadPDF(pdfjsLib, pdfUrl) {
+export async function loadPDF(pdfUrl, options = {}) {
+  const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
+
   if (!pdfjsLib) {
     throw new Error("pdf.js library not loaded. Ensure the pdf.js CDN script is included.");
   }
 
   pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    options.workerSrc || "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+  const getDocumentOptions = {
+    cMapUrl: options.cMapUrl || "/pdfjs/cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: options.standardFontDataUrl || "/pdfjs/standard_fonts/",
+    wasmUrl: options.wasmUrl || "/pdfjs/wasm/",
+    useSystemFonts: true,
+  };
 
   try {
-    const result = await pdfjsLib.getDocument(pdfUrl);
-    // pdf.js real: getDocument() devuelve { promise: Promise<PDFDocument> }
-    // Algunos mocks: getDocument() es async y devuelve Promise<{ promise: PDFDocument }>
+    const result = await pdfjsLib.getDocument({
+      url: pdfUrl,
+      ...getDocumentOptions,
+    });
     pdfDoc = result.promise ? await result.promise : await result;
     url = pdfUrl;
   } catch (err) {

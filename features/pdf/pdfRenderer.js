@@ -21,16 +21,15 @@ import {
 } from "./pageRenderer.js";
 
 let currentPage = 1;
-let pdfjsLib = null;
 
 export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered }) {
-  pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
+  const pdfjsLibInstance = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
 
-  if (!pdfjsLib) {
+  if (!pdfjsLibInstance) {
     throw new Error("pdf.js library not loaded. Ensure the pdf.js CDN script is included.");
   }
 
-  const pdfDoc = await loadPDF(pdfjsLib, url);
+  const pdfDoc = await loadPDF(url);
 
   const api = {
     renderPage: (pageNumber, animate = false) =>
@@ -39,7 +38,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib,
+        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         onPageRendered,
         animate,
@@ -48,11 +47,25 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
       }),
     zoomIn: () => {
       zoomInImpl();
-      renderPageImpl({ pageNumber: currentPage, canvas, textLayer, viewer, pdfjsLib, pdfDoc });
+      renderPageImpl({
+        pageNumber: currentPage,
+        canvas,
+        textLayer,
+        viewer,
+        pdfjsLib: pdfjsLibInstance,
+        pdfDoc,
+      });
     },
     zoomOut: () => {
       zoomOutImpl();
-      renderPageImpl({ pageNumber: currentPage, canvas, textLayer, viewer, pdfjsLib, pdfDoc });
+      renderPageImpl({
+        pageNumber: currentPage,
+        canvas,
+        textLayer,
+        viewer,
+        pdfjsLib: pdfjsLibInstance,
+        pdfDoc,
+      });
     },
     rotateLeft: () => {
       rotateLeftImpl();
@@ -61,7 +74,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib,
+        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         animate: true,
       });
@@ -73,7 +86,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib,
+        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         animate: true,
       });
@@ -85,7 +98,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib,
+        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         animate: true,
       });
