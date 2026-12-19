@@ -124,8 +124,17 @@ async function renderToOverlay(pageNumber, pdfDoc) {
   if (!pdfDoc) return;
 
   const page = await pdfDoc.getPage(pageNumber);
-  const scale = 1.5;
-  const viewport = page.getViewport({ scale });
+  const viewport1 = page.getViewport({ scale: 1 });
+
+  // Cuánto debe crecer CSSmente la página para que quepa en pantalla
+  const fitScale =
+    Math.min(window.innerWidth / viewport1.width, window.innerHeight / viewport1.height) * 0.95;
+
+  // Renderizar a alta resolución para evitar pixelación (devicePixelRatio + un piso de nitidez)
+  const dpr = window.devicePixelRatio || 1;
+  const renderScale = Math.min(Math.max(fitScale * dpr, 1.5), 4.0);
+
+  const viewport = page.getViewport({ scale: renderScale });
 
   const dst = document.getElementById("presentation-canvas");
   if (!dst) return;
@@ -138,11 +147,13 @@ async function renderToOverlay(pageNumber, pdfDoc) {
     viewport,
   }).promise;
 
-  const fitScale =
-    Math.min(window.innerWidth / viewport.width, window.innerHeight / viewport.height) * 0.95;
-
+  // Tamaño visual en pantalla (reducido desde el bitmap de alta res, nítido)
   dst.style.transformOrigin = "center center";
-  dst.style.transform = `scale(${fitScale})`;
+  dst.style.transform = "none";
+  dst.style.width = `${viewport1.width * fitScale}px`;
+  dst.style.height = `${viewport1.height * fitScale}px`;
+  dst.style.maxWidth = `${window.innerWidth * 0.95}px`;
+  dst.style.maxHeight = `${window.innerHeight * 0.95}px`;
 }
 
 function getCurrentPage({ pageInput }) {
