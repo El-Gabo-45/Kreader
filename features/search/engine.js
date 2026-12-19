@@ -10,93 +10,113 @@
  * No contiene lógica de búsqueda pura, ni render directo, ni manipulación de DOM.
  */
 
-import { getSearchState }                                    from "../../shared/state/appState.js"
-import { findMatches, getSearchLayers }                      from "./matcher.js"
-import { renderSearchOverlays, clearSearchOverlays }         from "./searchRenderer.js"
-import { applySearchAnnotation, removeSearchAnnotations,
-         renderSearchAnnotations }                          from "../annotations/index.js"
+import { getSearchState } from "../../shared/state/appState.js";
+import { findMatches, getSearchLayers } from "./matcher.js";
+import { renderSearchOverlays, clearSearchOverlays } from "./searchRenderer.js";
+import { applySearchAnnotation, removeSearchAnnotations } from "../annotations/index.js";
 
-export { setCurrentPageGetter, setOverlayContainer } from "../../shared/state/appState.js"
-export { renderSearchAnnotations } from "../annotations/index.js"
+export { setCurrentPageGetter, setOverlayContainer } from "../../shared/state/appState.js";
+export { renderSearchAnnotations } from "../annotations/index.js";
 
 // Estado interno de toggle (tool + palabra activa)
-const activeSearch = { tool: null, word: null }
+const activeSearch = { tool: null, word: null };
 
 export function activeSearchIs(tool, word) {
-  return activeSearch.tool === tool && activeSearch.word === word
+  return activeSearch.tool === tool && activeSearch.word === word;
+}
+
+export function resetActiveSearch() {
+  activeSearch.tool = null;
+  activeSearch.word = null;
 }
 
 export function hasMatches() {
-  const { matches } = getSearchState()
-  return matches.length > 0
+  const { matches } = getSearchState();
+  return matches.length > 0;
 }
 
 export function clearMatches() {
-  const state = getSearchState()
-  clearSearchOverlays()
-  state.matches      = []
-  state.currentIndex = -1
+  const state = getSearchState();
+  clearSearchOverlays();
+  state.matches = [];
+  state.currentIndex = -1;
 }
 
 export function searchWords({ container: textLayer, word }) {
-  const state = getSearchState()
-  clearMatches()
+  const state = getSearchState();
+  clearMatches();
 
-  if (typeof word !== "string" || !word.trim()) return state.matches
+  if (typeof word !== "string" || !word.trim()) return state.matches;
 
-  const layers = getSearchLayers(textLayer)
-  const matches = findMatches({ layers, word })
+  const layers = getSearchLayers(textLayer);
+  const matches = findMatches({ layers, word });
 
-  state.matches.push(...matches)
+  state.matches.push(...matches);
 
   if (state.matches.length > 0) {
-    state.currentIndex = 0
-    renderSearchOverlays()
+    state.currentIndex = 0;
+    renderSearchOverlays();
   }
 
-  return state.matches
+  return state.matches;
 }
 
 export function searchNext() {
-  const state = getSearchState()
-  if (!state.matches.length) return
-  state.currentIndex = (state.currentIndex + 1) % state.matches.length
-  renderSearchOverlays()
+  const state = getSearchState();
+  if (!state.matches.length) return;
+  state.currentIndex = (state.currentIndex + 1) % state.matches.length;
+  renderSearchOverlays();
 }
 
 export function searchPrev() {
-  const state = getSearchState()
-  if (!state.matches.length) return
-  state.currentIndex = (state.currentIndex - 1 + state.matches.length) % state.matches.length
-  renderSearchOverlays()
+  const state = getSearchState();
+  if (!state.matches.length) return;
+  state.currentIndex = (state.currentIndex - 1 + state.matches.length) % state.matches.length;
+  renderSearchOverlays();
 }
 
 export function highlightMatches({ color, word }) {
+  // Toggle: misma herramienta y misma palabra → desactivar
   if (activeSearch.tool === "highlight" && activeSearch.word === word) {
-    removeSearchAnnotations({ tool: "highlight", word })
-    activeSearch.tool = null
-    activeSearch.word = null
-    return
+    removeSearchAnnotations({ tool: "highlight", word });
+    activeSearch.tool = null;
+    activeSearch.word = null;
+    clearSearchOverlays();
+    return;
   }
 
-  const state = getSearchState()
-  applySearchAnnotation({ color, tool: "highlight", matches: state.matches, word })
-  activeSearch.tool = "highlight"
-  activeSearch.word = word
-  clearMatches()
+  // Cambio de herramienta: eliminar anotaciones de herramienta previa para esta palabra
+  if (activeSearch.tool && activeSearch.tool !== "highlight" && activeSearch.word === word) {
+    removeSearchAnnotations({ tool: activeSearch.tool, word });
+  }
+
+  const state = getSearchState();
+  applySearchAnnotation({ color, tool: "highlight", matches: state.matches, word });
+  activeSearch.tool = "highlight";
+  activeSearch.word = word;
+  clearSearchOverlays();
+  state.currentIndex = -1;
 }
 
 export function underlineMatches({ color, word }) {
+  // Toggle: misma herramienta y misma palabra → desactivar
   if (activeSearch.tool === "underline" && activeSearch.word === word) {
-    removeSearchAnnotations({ tool: "underline", word })
-    activeSearch.tool = null
-    activeSearch.word = null
-    return
+    removeSearchAnnotations({ tool: "underline", word });
+    activeSearch.tool = null;
+    activeSearch.word = null;
+    clearSearchOverlays();
+    return;
   }
 
-  const state = getSearchState()
-  applySearchAnnotation({ color, tool: "underline", matches: state.matches, word })
-  activeSearch.tool = "underline"
-  activeSearch.word = word
-  clearMatches()
+  // Cambio de herramienta: eliminar anotaciones de herramienta previa para esta palabra
+  if (activeSearch.tool && activeSearch.tool !== "underline" && activeSearch.word === word) {
+    removeSearchAnnotations({ tool: activeSearch.tool, word });
+  }
+
+  const state = getSearchState();
+  applySearchAnnotation({ color, tool: "underline", matches: state.matches, word });
+  activeSearch.tool = "underline";
+  activeSearch.word = word;
+  clearSearchOverlays();
+  state.currentIndex = -1;
 }

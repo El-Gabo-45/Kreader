@@ -1,277 +1,283 @@
 :root {
-    --main-bg-color: #f3edeb;
-    --main-body-bg-color: #fff;
-    --main-text-color: #000000;
-    --main-font: 'Arial';
-    --main-font-size: 16px;
-    --main-btn-border: none;
-    --main-input-border: 1px solid #0f0e0e;
-    --scale-factor: 1.5;
+  --main-bg-color: #f3edeb;
+  --main-body-bg-color: #fff;
+  --main-text-color: #000000;
+  --main-font: "Arial";
+  --main-font-size: 16px;
+  --main-btn-border: none;
+  --main-input-border: 1px solid #0f0e0e;
+  --scale-factor: 1.5;
 }
 body.dark-mode {
-    --main-bg-color: #0f0e0e;
-    --main-body-bg-color: #2c2b2b;
-    --main-text-color: white;
-    --main-input-border: 1px solid #f3edeb;
+  --main-bg-color: #0f0e0e;
+  --main-body-bg-color: #2c2b2b;
+  --main-text-color: white;
+  --main-input-border: 1px solid #f3edeb;
 }
 body {
-    display: flex;
-    padding-top: 40px;
-    background-color: var(--main-body-bg-color);
-    color: var(--main-text-color);
-    font-family: var(--main-font);
-    font-size: var(--main-font-size);
-    transition: background-color 0.3s ease, color 0.3s ease;
+  display: flex;
+  padding-top: 40px;
+  background-color: var(--main-body-bg-color);
+  color: var(--main-text-color);
+  font-family: var(--main-font);
+  font-size: var(--main-font-size);
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease;
 }
 .toolbar {
-    background-color: var(--main-bg-color);
-    display:flex;
-    align-items:center;
-    position:fixed;
-    width:100%;
-    height:auto;
-    z-index:1000; 
-    top:0;
-    left:0;
-    right:0;
-    height: 50px;
+  background-color: var(--main-bg-color);
+  display: flex;
+  align-items: center;
+  position: fixed;
+  width: 100%;
+  height: auto;
+  z-index: 1000;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 50px;
 }
 .sideview {
-    display:flex;
-    padding:10px;
-    position:relative;
+  display: flex;
+  padding: 10px;
+  position: relative;
 }
 .extratools {
-    display:flex;
-    padding:10px;
-    position:relative;
-    margin-right:auto;
+  display: flex;
+  padding: 10px;
+  position: relative;
+  margin-right: auto;
 }
-.underlinescolors, .underlinecolors {
-    display: flex;
-    flex-wrap: wrap;
-    width: 180px;
+.underlinescolors,
+.underlinecolors {
+  display: flex;
+  flex-wrap: wrap;
+  width: 180px;
 }
 .thicknessselector {
-    display:flex;
-    flex-wrap:wrap;
-    width:180px;
-    position:relative;
+  display: flex;
+  flex-wrap: wrap;
+  width: 180px;
+  position: relative;
 }
 .colorselector {
-    width:30px;
-    height:30px;
-    position:relative;
+  width: 30px;
+  height: 30px;
+  position: relative;
 }
 .customcolors {
-    align-items:flex-end;
-    align-content:center;
-    justify-content:space-between;
-    display:flex;
-    align-items:center;
+  align-items: flex-end;
+  align-content: center;
+  justify-content: space-between;
+  display: flex;
+  align-items: center;
 }
 .utilities {
-    flex:none;
-    padding:10px;
-    position:relative;
-    margin-right:10px;
-    margin-left:auto;
+  flex: none;
+  padding: 10px;
+  position: relative;
+  margin-right: 10px;
+  margin-left: auto;
 }
 .toolspopup {
-    position:absolute;
-    top:50px;
-    background:var(--main-bg-color);
-    border:1px solid #ccc;
-    padding:10px;
-    box-shadow:0 4px 10px rgba(0, 0, 0, 0.1);
-    z-index:999;
-    display:none;
-    font-size:20px;
+  position: absolute;
+  top: 50px;
+  background: var(--main-bg-color);
+  border: 1px solid #ccc;
+  padding: 10px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  z-index: 999;
+  display: none;
+  font-size: 20px;
 }
-.btn, .tools-color, .colorselector {
-    border:var(--main-btn-border);
-    pointer-events: auto;
-    cursor:pointer;
-    justify-content:center;
-    position:center;
-    align-items:center;
-    align-content: center;
-    padding:none;
-    background: none;
-    color: var(--main-text-color);
+.btn,
+.tools-color,
+.colorselector {
+  border: var(--main-btn-border);
+  pointer-events: auto;
+  cursor: pointer;
+  justify-content: center;
+  position: center;
+  align-items: center;
+  align-content: center;
+  padding: none;
+  background: none;
+  color: var(--main-text-color);
 }
 .inputcontainer {
-    background:var(--main-body-bg-color);
-    border:var(--main-input-border);
-    height:20px;
-    width:150px;
-    height:fit-content;
-    color: var(--main-text-color);
+  background: var(--main-body-bg-color);
+  border: var(--main-input-border);
+  height: 20px;
+  width: 150px;
+  height: fit-content;
+  color: var(--main-text-color);
 }
 .newbtn-nav {
-    padding:none;
-    padding-top:0;
-    padding-bottom:0;
-    cursor:pointer;
-    font-size:16px;
-    border:var(--main-btn-border);
-    color: var(--main-text-color);
+  padding: none;
+  padding-top: 0;
+  padding-bottom: 0;
+  cursor: pointer;
+  font-size: 16px;
+  border: var(--main-btn-border);
+  color: var(--main-text-color);
 }
 .newbtn {
-    top:6px;
-    padding-top: 0cap;
-    margin-bottom:0;
-    align-items:center;
-    border:none;
-    background:none;
-    cursor:pointer;
-    position:relative;
-    color: var(--main-text-color);
+  top: 6px;
+  padding-top: 0cap;
+  margin-bottom: 0;
+  align-items: center;
+  border: none;
+  background: none;
+  cursor: pointer;
+  position: relative;
+  color: var(--main-text-color);
 }
 .viewerbox {
-    justify-content: center;
-    align-items:center;
-    margin-left:auto;
-    margin-right:auto;
-    transform-origin:center center;
-    border: none;
-    height: 100%;
-    position: relative;
+  justify-content: center;
+  align-items: center;
+  margin-left: auto;
+  margin-right: auto;
+  transform-origin: center center;
+  border: none;
+  height: 100%;
+  position: relative;
 }
 #centraltools {
-    position:relative;
-    display:flex;
-    padding:10px;
-    justify-content:center;
+  position: relative;
+  display: flex;
+  padding: 10px;
+  justify-content: center;
 }
 #filename {
-    width:100px;
-    height:20px;
-    color: var(--main-text-color);
+  width: 100px;
+  height: 20px;
+  color: var(--main-text-color);
 }
 #underliner {
-    right:85px;
+  right: 85px;
 }
 #highlighter {
-    right:125px;
+  right: 125px;
 }
 #imagecontainer {
-    position:absolute;
-    right:50px;
+  position: absolute;
+  right: 50px;
 }
 #pagecounter {
-    position:relative;
-    display:flex;
-    justify-content:center;
-    align-items:center;
-    font-size:var(--main-font-size);
-    color: var(--main-text-color);
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: var(--main-font-size);
+  color: var(--main-text-color);
 }
 #explanation {
-    display:flex;
-    width:80px;
-    color: var(--main-text-color);
+  display: flex;
+  width: 80px;
+  color: var(--main-text-color);
 }
-#defaultcolors, #customizedcolors {
-    display:flex;
-    flex-wrap:wrap;
-    width:180px;
+#defaultcolors,
+#customizedcolors {
+  display: flex;
+  flex-wrap: wrap;
+  width: 180px;
 }
 #pageinput {
-    width:40px;
-    height:20px;
-    border: var(--main-input-border);
-    text-align: right;
-    color: var(--main-text-color);
-    background: var(--main-body-bg-color);
+  width: 40px;
+  height: 20px;
+  border: var(--main-input-border);
+  text-align: right;
+  color: var(--main-text-color);
+  background: var(--main-body-bg-color);
 }
 #searchingcontainer {
-    position:absolute;
-    left:160px;
-    width:450px;
-    height:40px;
-    font-size:30px;
-    padding-top:0%;
-    background: var(--main-bg-color)
+  position: absolute;
+  left: 160px;
+  width: 450px;
+  height: 40px;
+  font-size: 30px;
+  padding-top: 0%;
+  background: var(--main-bg-color);
 }
 #searchwords {
-    height:100%;
-    border:var(--main-input-border);
-    box-sizing:border-box;
-    font-size:var(--main-font);
-    color: var(--main-text-color);
-    background: var(--main-body-bg-color);
+  height: 100%;
+  border: var(--main-input-border);
+  box-sizing: border-box;
+  font-size: var(--main-font);
+  color: var(--main-text-color);
+  background: var(--main-body-bg-color);
 }
 #searchingcontainer {
-    box-sizing:border-box;
-    padding:0%;
-    display:none;
-    padding-top:0%;
-    align-content:center;
-    position:center;
-    align-items:center;
-    font-size:20px;
+  box-sizing: border-box;
+  padding: 0%;
+  display: none;
+  padding-top: 0%;
+  align-content: center;
+  position: center;
+  align-items: center;
+  font-size: 20px;
 }
 #imagecontainer {
-    box-sizing:border-box;
-    padding:0%;
-    display:none;
-    padding-top:0%;
-    align-content:center;
-    position:center;
-    align-items:center;
-    font-size:16px;
-    width:auto;
-    height:20px;
-    bottom:auto;
-    height:fit-content;
+  box-sizing: border-box;
+  padding: 0%;
+  display: none;
+  padding-top: 0%;
+  align-content: center;
+  position: center;
+  align-items: center;
+  font-size: 16px;
+  width: auto;
+  height: 20px;
+  bottom: auto;
+  height: fit-content;
 }
 #uploadimage {
-    cursor:pointer;
-    padding:0%;
-    border:var(--main-btn-border);
-    background:none;
-    box-sizing:border-box;
-    height:fit-content;
-    margin-left:0;
-    bottom:none;
-    color: var(--main-text-color);
+  cursor: pointer;
+  padding: 0%;
+  border: var(--main-btn-border);
+  background: none;
+  box-sizing: border-box;
+  height: fit-content;
+  margin-left: 0;
+  bottom: none;
+  color: var(--main-text-color);
 }
 #textlabel {
-    box-sizing:border-box;
-    font-size:var(--main-font-size);
-    bottom:6px;
-    padding-top:0%;
-    height:auto;
-    border:none;
-    margin-top:auto;
-    position:relative;
-    padding-right:3px;
-    color: var(--main-text-color);
+  box-sizing: border-box;
+  font-size: var(--main-font-size);
+  bottom: 6px;
+  padding-top: 0%;
+  height: auto;
+  border: none;
+  margin-top: auto;
+  position: relative;
+  padding-right: 3px;
+  color: var(--main-text-color);
 }
 body.dark-mode svg,
 body.dark-mode svg path {
-    stroke: white !important;
+  stroke: white !important;
 }
 body:not(.dark-mode) svg,
 body:not(.dark-mode) svg path {
-    stroke: black !important;
+  stroke: black !important;
 }
 .btn svg {
-    pointer-events: none;
+  pointer-events: none;
 }
 .theme-toggle-btn svg {
-    display: none;
-    stroke: var(--main-text-color);
+  display: none;
+  stroke: var(--main-text-color);
 }
 
 body.dark-mode #icon-sun {
-    display: block;
+  display: block;
 }
 
 body:not(.dark-mode) #icon-moon {
-    display: block;
+  display: block;
 }
 .newbtn-nav {
-    background: none;
+  background: none;
 }

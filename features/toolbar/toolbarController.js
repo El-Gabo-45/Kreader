@@ -9,68 +9,66 @@
  * No contiene lógica de render directa, solo conecta capas.
  */
 
-import { setTool } from "../../shared/state/viewerState.js"
+import { setTool } from "../../shared/state/viewerState.js";
+import { clearActiveTool, removeActiveButton, toggleButton, reset } from "./toolbarState.js";
 import {
-  getActiveTool, setActiveTool, clearActiveTool,
-  addActiveButton, removeActiveButton, toggleButton,
-  getActiveButtons, reset
-} from "./toolbarState.js"
-import {
-  setupButtonClick, setButtonActive, setupGlobalClickHandler,
-  setupEscapeHandler, deactivateButtons
-} from "./toolbarUI.js"
+  setupButtonClick,
+  setButtonActive,
+  setupGlobalClickHandler,
+  setupEscapeHandler,
+  deactivateButtons,
+} from "./toolbarUI.js";
 
 export function createToolbarController({ highlightBtn, underlineBtn }) {
+  if (!highlightBtn || !underlineBtn) return;
 
-  if (!highlightBtn || !underlineBtn) return
-
-  reset()
+  reset();
 
   const allButtons = document.querySelectorAll(
-    ".toolbar__button--highlight, .toolbar__button--underline, .toolbar__button--grab, .toolbar__button--signature"
-  )
+    ".toolbar__button--highlight, .toolbar__button--underline, .toolbar__button--grab, .toolbar__button--signature",
+  );
 
   function deactivateAll() {
-    clearActiveTool()
-    deactivateButtons(allButtons)
-    setTool(null)
+    clearActiveTool();
+    deactivateButtons(allButtons);
+    setTool(null);
   }
 
   // --- Highlight ---
   setupButtonClick(highlightBtn, () => {
-    const wasToggled = toggleButton(highlightBtn, "highlight")
-    setButtonActive(highlightBtn, wasToggled)
-    setButtonActive(underlineBtn, false)
-    removeActiveButton(underlineBtn)
+    const wasToggled = toggleButton(highlightBtn, "highlight");
+    setButtonActive(highlightBtn, wasToggled);
+    setButtonActive(underlineBtn, false);
+    removeActiveButton(underlineBtn);
 
     if (wasToggled) {
-      setTool("highlight")
+      setTool("highlight");
     } else {
-      setTool(null)
+      setTool(null);
     }
-  })
+  });
 
   // --- Underline ---
   setupButtonClick(underlineBtn, () => {
-    const wasToggled = toggleButton(underlineBtn, "underline")
-    setButtonActive(underlineBtn, wasToggled)
-    setButtonActive(highlightBtn, false)
-    removeActiveButton(highlightBtn)
+    const wasToggled = toggleButton(underlineBtn, "underline");
+    setButtonActive(underlineBtn, wasToggled);
+    setButtonActive(highlightBtn, false);
+    removeActiveButton(highlightBtn);
 
     if (wasToggled) {
-      setTool("underline")
+      setTool("underline");
     } else {
-      setTool(null)
+      setTool(null);
     }
-  })
+  });
 
   // --- Click fuera del toolbar desactiva todo ---
   setupGlobalClickHandler(
     [".toolbar", ".pdfviewer", ".clr-picker"],
     deactivateAll,
-    Array.from(allButtons)
-  )
+    Array.from(allButtons),
+  );
 
   // --- Escape desactiva todo ---
-  setupEscapeHandler(deactivateAll)
+  setupEscapeHandler(deactivateAll);
 }

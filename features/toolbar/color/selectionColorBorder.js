@@ -1,19 +1,19 @@
-let lastSelected = null
+let lastSelected = null;
 
 export function selectionColorBorder(svg) {
-  if (!svg) return
+  if (!svg) return;
 
   if (lastSelected && lastSelected !== svg) {
-    lastSelected.classList.remove("selected")
+    lastSelected.classList.remove("selected");
   }
 
-  svg.classList.add("selected")
-  lastSelected = svg
+  svg.classList.add("selected");
+  lastSelected = svg;
 }
 
 export function clearColorSelection() {
-  if (!lastSelected) return
+  if (!lastSelected) return;
 
-  lastSelected.classList.remove("selected")
-  lastSelected = null
+  lastSelected.classList.remove("selected");
+  lastSelected = null;
 }

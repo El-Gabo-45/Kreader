@@ -1,35 +1,35 @@
-let scrollMode = null
-const listeners = new Set()
+let scrollMode = null;
+const listeners = new Set();
 
 export function setScrollMode(api) {
-  scrollMode = api
-  notifyListeners(isScrollMode())
+  scrollMode = api;
+  notifyListeners(isScrollMode());
 }
 
 export function getScrollMode() {
-  return scrollMode
+  return scrollMode;
 }
 
 export function isScrollMode() {
-  return scrollMode !== null
+  return scrollMode !== null;
 }
 
 export function onScrollModeChange(fn) {
-  if (typeof fn !== "function") return () => {}
+  if (typeof fn !== "function") return () => {};
 
-  listeners.add(fn)
+  listeners.add(fn);
 
   return () => {
-    listeners.delete(fn)
-  }
+    listeners.delete(fn);
+  };
 }
 
 function notifyListeners(isActive) {
   for (const fn of listeners) {
     try {
-      fn(isActive)
+      fn(isActive);
     } catch (err) {
-      console.error("ScrollMode listener error:", err)
+      console.error("ScrollMode listener error:", err);
     }
   }
 }

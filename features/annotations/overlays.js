@@ -1,27 +1,27 @@
-const ANNOTATION_CLASS = "annotation-overlay"
+const ANNOTATION_CLASS = "annotation-overlay";
 
 // rect ahora es { left, top, width, height } ya calculado por renderer.js
 export function createOverlay(rect, ann) {
-  const overlay = document.createElement("div")
-  overlay.className = ANNOTATION_CLASS
+  const overlay = document.createElement("div");
+  overlay.className = ANNOTATION_CLASS;
 
   overlay.style.cssText = buildOverlayStyle({
-    tool:      ann.tool,
-    color:     ann.color,
-    left:      rect.left,
-    top:       rect.top,
-    width:     rect.width,
-    height:    rect.height,
-    thickness: ann.thickness
-  })
+    tool: ann.tool,
+    color: ann.color,
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    thickness: ann.thickness,
+  });
 
-  return overlay
+  return overlay;
 }
 
 function buildOverlayStyle({ tool, color, left, top, width, height, thickness }) {
   if (tool === "highlight") {
-    const h = height * (thickness / 10)
-    const t = top + height - h
+    const h = height * (thickness / 10);
+    const t = top + height - h;
     return `
       position:absolute;
       left:${left}px;
@@ -32,7 +32,7 @@ function buildOverlayStyle({ tool, color, left, top, width, height, thickness })
       mix-blend-mode:multiply;
       pointer-events:none;
       z-index:5;
-    `
+    `;
   }
 
   if (tool === "underline") {
@@ -45,8 +45,8 @@ function buildOverlayStyle({ tool, color, left, top, width, height, thickness })
       background-color:${color};
       pointer-events:none;
       z-index:5;
-    `
+    `;
   }
 
-  return ""
+  return "";
 }

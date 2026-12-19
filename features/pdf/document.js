@@ -6,41 +6,45 @@
  * No toca el DOM, no renderiza canvas, no gestiona textLayer.
  */
 
-let pdfDoc = null
-let url = null
+let pdfDoc = null;
+let url = null;
 
 export async function loadPDF(pdfjsLib, pdfUrl) {
   if (!pdfjsLib) {
-    throw new Error("pdf.js library not loaded. Ensure the pdf.js CDN script is included.")
+    throw new Error("pdf.js library not loaded. Ensure the pdf.js CDN script is included.");
   }
 
   pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
   try {
-    const result = await pdfjsLib.getDocument(pdfUrl)
+    const result = await pdfjsLib.getDocument(pdfUrl);
     // pdf.js real: getDocument() devuelve { promise: Promise<PDFDocument> }
     // Algunos mocks: getDocument() es async y devuelve Promise<{ promise: PDFDocument }>
-    pdfDoc = result.promise ? await result.promise : await result
-    url = pdfUrl
+    pdfDoc = result.promise ? await result.promise : await result;
+    url = pdfUrl;
   } catch (err) {
-    throw new Error(`Failed to load PDF: ${err.message}`)
+    throw new Error(`Failed to load PDF: ${err.message}`);
   }
 
-  return pdfDoc
+  return pdfDoc;
 }
 
 export function getPdfDoc() {
   if (!pdfDoc) {
-    throw new Error("PDF document not loaded. Call loadPDF() first.")
+    throw new Error("PDF document not loaded. Call loadPDF() first.");
   }
-  return pdfDoc
+  return pdfDoc;
 }
 
-export function getPdfUrl() { return url }
+export function getPdfUrl() {
+  return url;
+}
 export function getTotalPages() {
-  if (!pdfDoc) return 0
-  return pdfDoc.numPages
+  if (!pdfDoc) return 0;
+  return pdfDoc.numPages;
 }
 
-export function isLoaded() { return pdfDoc !== null }
+export function isLoaded() {
+  return pdfDoc !== null;
+}

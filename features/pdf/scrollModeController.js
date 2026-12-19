@@ -1,59 +1,59 @@
-import { setScrollMode } from "../../shared/state/scrollModeState.js"
-import { renderAnnotations } from "../annotations/renderer.js"
-import { renderSearchAnnotations } from "../search/engine.js"
+import { setScrollMode } from "../../shared/state/scrollModeState.js";
+import { renderAnnotations } from "../annotations/renderer.js";
+import { renderSearchAnnotations } from "../search/engine.js";
 
-const PAGE_STORAGE_KEY = "pdf_last_page"
-const DEFAULT_SCALE = 1.5
-const MIN_SCALE = 0.5
-const MAX_SCALE = 4.0
-const SCALE_STEP = 0.25
+const PAGE_STORAGE_KEY = "pdf_last_page";
+const DEFAULT_SCALE = 1.5;
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 4.0;
+const SCALE_STEP = 0.25;
 
 export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
-  const btn = document.querySelector(".toolbar__button--scroll-mode")
-  if (!btn) return
+  const btn = document.querySelector(".toolbar__button--scroll-mode");
+  if (!btn) return;
 
   // Retrocompatibilidad: aceptar url o pdfDoc. Si solo hay url, cargar el PDF.
-  let doc = pdfDoc
-  let pdfLoading = null
+  let doc = pdfDoc;
+  let pdfLoading = null;
   if (!doc && url) {
-    const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"]
+    const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
     if (pdfjsLib) {
-      const getDocResult = pdfjsLib.getDocument(url)
+      const getDocResult = pdfjsLib.getDocument(url);
       // Patrón real de pdf.js: getDocument() devuelve { promise: Promise<PDF> }
       // Patrón de mock async: getDocument() es async y devuelve Promise<{ promise: PDF }>
       if (getDocResult instanceof Promise) {
-        pdfLoading = getDocResult.then(r => (r.promise ? r.promise : r))
+        pdfLoading = getDocResult.then((r) => (r.promise ? r.promise : r));
       } else {
-        pdfLoading = Promise.resolve(getDocResult.promise ? getDocResult.promise : getDocResult)
+        pdfLoading = Promise.resolve(getDocResult.promise ? getDocResult.promise : getDocResult);
       }
     }
   }
-  if (!doc && !pdfLoading) return
+  if (!doc && !pdfLoading) return;
 
-  let isScroll = false
-  let observer = null
-  let pageTracker = null
-  let scale = DEFAULT_SCALE
+  let isScroll = false;
+  let observer = null;
+  let pageTracker = null;
+  let scale = DEFAULT_SCALE;
 
   btn.addEventListener("click", async () => {
     if (!doc && pdfLoading) {
-      doc = await pdfLoading
+      doc = await pdfLoading;
     }
-    isScroll = !isScroll
-    btn.classList.toggle("toolbar__button--active", isScroll)
-    if (isScroll) enterScrollMode()
-    else exitScrollMode()
-  })
+    isScroll = !isScroll;
+    btn.classList.toggle("toolbar__button--active", isScroll);
+    if (isScroll) enterScrollMode();
+    else exitScrollMode();
+  });
 
   async function enterScrollMode() {
-    const pageInput = document.querySelector(".toolbar__input--page")
-    const startPage = parseInt(pageInput?.value) || getCurrentPage()
+    const pageInput = document.querySelector(".toolbar__input--page");
+    const startPage = parseInt(pageInput?.value) || getCurrentPage();
 
-    const viewerEl = document.getElementById("viewer")
-    if (viewerEl) viewerEl.style.display = "none"
+    const viewerEl = document.getElementById("viewer");
+    if (viewerEl) viewerEl.style.display = "none";
 
-    const container = document.createElement("div")
-    container.id = "scroll-container"
+    const container = document.createElement("div");
+    container.id = "scroll-container";
     container.style.cssText = `
       display: flex;
       flex-direction: column;
@@ -62,101 +62,107 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
       padding: 1rem;
       width: 100%;
       box-sizing: border-box;
-    `
+    `;
 
     for (let i = 1; i <= doc.numPages; i++) {
-      const wrapper = document.createElement("div")
-      wrapper.dataset.page = i
-      wrapper.id = `scroll-page-${i}`
+      const wrapper = document.createElement("div");
+      wrapper.dataset.page = i;
+      wrapper.id = `scroll-page-${i}`;
       wrapper.style.cssText = `
         position: relative;
         background: #fff;
         box-shadow: 0 2px 8px rgba(0,0,0,0.2);
         width: 816px;
         height: 1056px;
-      `
+      `;
       // Fix shift: PDF.js usa --scale-factor para posicionar los spans del
       // textLayer. Sin esto los spans quedan desplazados respecto a donde
       // getBoundingClientRect los busca al renderizar anotaciones.
-      wrapper.style.setProperty("--scale-factor", scale)
-      container.appendChild(wrapper)
+      wrapper.style.setProperty("--scale-factor", scale);
+      container.appendChild(wrapper);
     }
 
-    const pdfviewer = document.querySelector(".pdfviewer")
-    if (pdfviewer) pdfviewer.appendChild(container)
-    setScrollMode({ zoomIn, zoomOut, goToPage })
-    setupObserver(container)
-    migrateImagesToScroll()
+    const pdfviewer = document.querySelector(".pdfviewer");
+    if (pdfviewer) pdfviewer.appendChild(container);
+    setScrollMode({ zoomIn, zoomOut, goToPage });
+    setupObserver(container);
+    migrateImagesToScroll();
 
     requestAnimationFrame(() => {
-      const target = document.getElementById(`scroll-page-${startPage}`)
-      if (target) target.scrollIntoView({ behavior: "instant" })
+      const target = document.getElementById(`scroll-page-${startPage}`);
+      if (target) target.scrollIntoView({ behavior: "instant" });
 
       requestAnimationFrame(() => {
-        setupPageTracker(container)
-      })
-    })
+        setupPageTracker(container);
+      });
+    });
   }
 
   function setupPageTracker(container) {
-    if (pageTracker) pageTracker.disconnect()
+    if (pageTracker) pageTracker.disconnect();
 
-    const pageInput = document.querySelector(".toolbar__input--page")
+    const pageInput = document.querySelector(".toolbar__input--page");
 
-    pageTracker = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const page = parseInt(entry.target.dataset.page)
-          if (pageInput && document.activeElement !== pageInput) {
-            pageInput.value = page
+    pageTracker = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const page = parseInt(entry.target.dataset.page);
+            if (pageInput && document.activeElement !== pageInput) {
+              pageInput.value = page;
+            }
+            localStorage.setItem(PAGE_STORAGE_KEY, page);
           }
-          localStorage.setItem(PAGE_STORAGE_KEY, page)
-        }
-      })
-    }, { threshold: 0.5 })
+        });
+      },
+      { threshold: 0.5 },
+    );
 
-    container.querySelectorAll("[data-page]").forEach(w => pageTracker.observe(w))
+    container.querySelectorAll("[data-page]").forEach((w) => pageTracker.observe(w));
   }
 
   function setupObserver(container) {
-    if (observer) observer.disconnect()
+    if (observer) observer.disconnect();
 
-    observer = new IntersectionObserver(async (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        const wrapper = entry.target
-        if (wrapper.dataset.rendered === String(scale)) continue
-        wrapper.dataset.rendered = String(scale)
-        observer.unobserve(wrapper)
-        await renderWrapper(wrapper)
-        const page = parseInt(wrapper.dataset.page)
-        renderAnnotations(document.getElementById("viewer"), page)
-        renderSearchAnnotations()
-      }
-    }, { rootMargin: "200px" })
+    observer = new IntersectionObserver(
+      async (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const wrapper = entry.target;
+          if (wrapper.dataset.rendered === String(scale)) continue;
+          wrapper.dataset.rendered = String(scale);
+          observer.unobserve(wrapper);
+          await renderWrapper(wrapper);
+          const page = parseInt(wrapper.dataset.page);
+          renderAnnotations(document.getElementById("viewer"), page);
+          renderSearchAnnotations();
+        }
+      },
+      { rootMargin: "200px" },
+    );
 
-    container.querySelectorAll("[data-page]").forEach(w => observer.observe(w))
+    container.querySelectorAll("[data-page]").forEach((w) => observer.observe(w));
   }
 
   async function renderWrapper(wrapper) {
-    const pageNum = parseInt(wrapper.dataset.page)
-    const page = await doc.getPage(pageNum)
-    const viewport = page.getViewport({ scale })
+    const pageNum = parseInt(wrapper.dataset.page);
+    const page = await doc.getPage(pageNum);
+    const viewport = page.getViewport({ scale });
 
-    const savedImages = Array.from(wrapper.querySelectorAll(".annotation-image"))
+    const savedImages = Array.from(wrapper.querySelectorAll(".annotation-image"));
 
-    wrapper.style.width = viewport.width + "px"
-    wrapper.style.height = viewport.height + "px"
-    wrapper.style.setProperty("--scale-factor", scale)
-    wrapper.innerHTML = ""
+    wrapper.style.width = viewport.width + "px";
+    wrapper.style.height = viewport.height + "px";
+    wrapper.style.setProperty("--scale-factor", scale);
+    wrapper.innerHTML = "";
 
-    const canvas = document.createElement("canvas")
-    canvas.width = viewport.width
-    canvas.height = viewport.height
-    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise
+    const canvas = document.createElement("canvas");
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
 
-    const textLayer = document.createElement("div")
-    textLayer.className = "textLayer"
+    const textLayer = document.createElement("div");
+    textLayer.className = "textLayer";
     textLayer.style.cssText = `
       position: absolute;
       left: 0; top: 0;
@@ -164,127 +170,133 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
       height: ${viewport.height}px;
       pointer-events: auto;
       user-select: text;
-    `
+    `;
 
-    const textContent = await page.getTextContent()
+    const textContent = await page.getTextContent();
     await window["pdfjs-dist/build/pdf"].renderTextLayer({
       textContentSource: textContent,
       container: textLayer,
-      viewport
-    }).promise
+      viewport,
+    }).promise;
 
-    wrapper.appendChild(canvas)
-    wrapper.appendChild(textLayer)
+    wrapper.appendChild(canvas);
+    wrapper.appendChild(textLayer);
 
-    for (const img of savedImages) wrapper.appendChild(img)
+    for (const img of savedImages) wrapper.appendChild(img);
   }
 
   async function rerenderAll() {
-    const container = document.getElementById("scroll-container")
-    if (!container) return
+    const container = document.getElementById("scroll-container");
+    if (!container) return;
 
     // Actualizar --scale-factor en todos los wrappers al hacer zoom
-    container.querySelectorAll("[data-page]").forEach(w => {
-      w.dataset.rendered = ""
-      w.style.setProperty("--scale-factor", scale)
-    })
+    container.querySelectorAll("[data-page]").forEach((w) => {
+      w.dataset.rendered = "";
+      w.style.setProperty("--scale-factor", scale);
+    });
 
-    setupObserver(container)
-    setupPageTracker(container)
+    setupObserver(container);
+    setupPageTracker(container);
   }
 
   function zoomIn() {
-    scale = Math.min(scale + SCALE_STEP, MAX_SCALE)
-    rerenderAll()
+    scale = Math.min(scale + SCALE_STEP, MAX_SCALE);
+    rerenderAll();
   }
 
   function zoomOut() {
-    scale = Math.max(scale - SCALE_STEP, MIN_SCALE)
-    rerenderAll()
+    scale = Math.max(scale - SCALE_STEP, MIN_SCALE);
+    rerenderAll();
   }
 
   function goToPage(page) {
-    const target = document.getElementById(`scroll-page-${page}`)
-    if (target) target.scrollIntoView({ behavior: "smooth" })
+    const target = document.getElementById(`scroll-page-${page}`);
+    if (target) target.scrollIntoView({ behavior: "smooth" });
   }
 
   function getVisiblePage() {
-    const pageInput = document.querySelector(".toolbar__input--page")
-    const page      = parseInt(pageInput?.value)
-    return Number.isNaN(page) ? getCurrentPage() : page
+    const pageInput = document.querySelector(".toolbar__input--page");
+    const page = parseInt(pageInput?.value);
+    return Number.isNaN(page) ? getCurrentPage() : page;
   }
 
   function exitScrollMode() {
-    if (observer)    { observer.disconnect();    observer    = null }
-    if (pageTracker) { pageTracker.disconnect(); pageTracker = null }
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    if (pageTracker) {
+      pageTracker.disconnect();
+      pageTracker = null;
+    }
 
-    const visiblePage = getVisiblePage()
+    const visiblePage = getVisiblePage();
 
-    migrateImagesToViewer()
+    migrateImagesToViewer();
 
-    const container = document.getElementById("scroll-container")
-    if (container) container.remove()
+    const container = document.getElementById("scroll-container");
+    if (container) container.remove();
 
-    const viewerEl = document.getElementById("viewer")
-    if (viewerEl) viewerEl.style.display = ""
-    setScrollMode(null)
+    const viewerEl = document.getElementById("viewer");
+    if (viewerEl) viewerEl.style.display = "";
+    setScrollMode(null);
 
-    const pageInput = document.querySelector(".toolbar__input--page")
-    if (pageInput) pageInput.value = visiblePage
+    const pageInput = document.querySelector(".toolbar__input--page");
+    if (pageInput) pageInput.value = visiblePage;
 
-    renderCurrentPageInViewer(visiblePage)
+    renderCurrentPageInViewer(visiblePage);
   }
 
   async function renderCurrentPageInViewer(pageNumber) {
     try {
-      const page = await doc.getPage(pageNumber)
-      const viewport = page.getViewport({ scale: DEFAULT_SCALE })
-      const canvas = document.getElementById("pdf-canvas")
-      const viewer = document.getElementById("viewer")
-      const textLayer = document.getElementById("text-layer")
+      const page = await doc.getPage(pageNumber);
+      const viewport = page.getViewport({ scale: DEFAULT_SCALE });
+      const canvas = document.getElementById("pdf-canvas");
+      const viewer = document.getElementById("viewer");
+      const textLayer = document.getElementById("text-layer");
 
-      if (!canvas || !viewer || !textLayer) return
+      if (!canvas || !viewer || !textLayer) return;
 
-      canvas.width = viewport.width
-      canvas.height = viewport.height
-      viewer.style.width = viewport.width + "px"
-      viewer.style.height = viewport.height + "px"
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      viewer.style.width = viewport.width + "px";
+      viewer.style.height = viewport.height + "px";
 
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
 
-      const textContent = await page.getTextContent()
-      textLayer.innerHTML = ""
+      const textContent = await page.getTextContent();
+      textLayer.innerHTML = "";
       await window["pdfjs-dist/build/pdf"].renderTextLayer({
         textContentSource: textContent,
         container: textLayer,
-        viewport
-      }).promise
+        viewport,
+      }).promise;
 
-      renderAnnotations(viewer, pageNumber)
-      renderSearchAnnotations(pageNumber)
+      renderAnnotations(viewer, pageNumber);
+      renderSearchAnnotations(pageNumber);
     } catch (err) {
-      console.error("Error re-rendering page after scroll mode exit:", err)
+      console.error("Error re-rendering page after scroll mode exit:", err);
     }
   }
 }
 
 function migrateImagesToScroll() {
-  const viewer = document.getElementById("viewer")
-  if (!viewer) return
+  const viewer = document.getElementById("viewer");
+  if (!viewer) return;
 
   for (const img of Array.from(viewer.querySelectorAll(".annotation-image"))) {
-    const page    = parseInt(img.dataset.page) || 1
-    const wrapper = document.getElementById(`scroll-page-${page}`)
-    if (wrapper) wrapper.appendChild(img)
+    const page = parseInt(img.dataset.page) || 1;
+    const wrapper = document.getElementById(`scroll-page-${page}`);
+    if (wrapper) wrapper.appendChild(img);
   }
 }
 
 function migrateImagesToViewer() {
-  const viewer    = document.getElementById("viewer")
-  const container = document.getElementById("scroll-container")
-  if (!viewer || !container) return
+  const viewer = document.getElementById("viewer");
+  const container = document.getElementById("scroll-container");
+  if (!viewer || !container) return;
 
   for (const img of Array.from(container.querySelectorAll(".annotation-image"))) {
-    viewer.appendChild(img)
+    viewer.appendChild(img);
   }
 }

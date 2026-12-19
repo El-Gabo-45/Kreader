@@ -101,13 +101,25 @@
 }
 
 @keyframes popup-in {
-  from { opacity: 0; transform: translateY(-6px) translateX(-50%); }
-  to   { opacity: 1; transform: translateY(0)    translateX(-50%); }
+  from {
+    opacity: 0;
+    transform: translateY(-6px) translateX(-50%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) translateX(-50%);
+  }
 }
 
 @keyframes popup-in-edge {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0);    }
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .toolbar__popup--visible {
@@ -173,9 +185,7 @@
 }
 
 .toolbar__popup__color svg.selected {
-  filter:
-    drop-shadow(0 0 2px rgb(71, 96, 179))
-    drop-shadow(0 0 4px rgb(71, 96, 179))
+  filter: drop-shadow(0 0 2px rgb(71, 96, 179)) drop-shadow(0 0 4px rgb(71, 96, 179))
     drop-shadow(0 0 6px rgb(71, 96, 179));
 }
 

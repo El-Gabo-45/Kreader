@@ -11,18 +11,18 @@
  */
 
 // --- Herramienta activa ---
-let tool = null
+let tool = null;
 let color = {
   highlight: "#ffff00",
   underline: "#000000",
-  default:   "#ffff00"
-}
-let thickness = { highlight: 10, underline: 2 }
+  default: "#ffff00",
+};
+let thickness = { highlight: 10, underline: 2 };
 
 // --- Página y zoom ---
-let page = 1
-let zoom = 1.5
-let rotation = 0
+let page = 1;
+let zoom = 1.5;
+let rotation = 0;
 
 // --- Búsqueda ---
 const searchState = {
@@ -30,78 +30,106 @@ const searchState = {
   currentIndex: -1,
   overlays: [],
   container: document.body,
-  getCurrentPageFn: () => 1
-}
+  getCurrentPageFn: () => 1,
+};
 
 // --- Anotaciones ---
-const annotations = []
+const annotations = [];
 
 // =====================================================================
 // Herramienta activa
 // =====================================================================
-export function getTool() { return tool }
-export function setTool(t) { tool = t }
+export function getTool() {
+  return tool;
+}
+export function setTool(t) {
+  tool = t;
+}
 
 export function getColor() {
-  const t = tool
-  if (t && t in color) return color[t]
-  return color.default
+  const t = tool;
+  if (t && t in color) return color[t];
+  return color.default;
 }
 
 export function setColor(c) {
-  const t = tool
-  if (t && t in color) color[t] = c
-  else color.default = c
+  const t = tool;
+  if (t && t in color) color[t] = c;
+  else color.default = c;
 }
 
 export function setColors(newColors) {
-  color = { ...color, ...newColors }
+  color = { ...color, ...newColors };
 }
 
-export function getThickness() { return { ...thickness } }
-export function setThickness(t, v) { thickness[t] = v }
+export function getThickness() {
+  return { ...thickness };
+}
+export function setThickness(t, v) {
+  thickness[t] = v;
+}
 
 // =====================================================================
 // Página, zoom, rotación
 // =====================================================================
-export function getPage() { return page }
-export function setPage(p) { page = p }
+export function getPage() {
+  return page;
+}
+export function setPage(p) {
+  page = p;
+}
 
-export function getZoom() { return zoom }
-export function setZoom(z) { zoom = z }
+export function getZoom() {
+  return zoom;
+}
+export function setZoom(z) {
+  zoom = z;
+}
 
-export function getRotation() { return rotation }
-export function setRotation(r) { rotation = r }
+export function getRotation() {
+  return rotation;
+}
+export function setRotation(r) {
+  rotation = r;
+}
 
 // =====================================================================
 // Estado de búsqueda
 // =====================================================================
-export function getSearchState() { return searchState }
+export function getSearchState() {
+  return searchState;
+}
 
 export function setCurrentPageGetter(fn) {
-  if (typeof fn === "function") searchState.getCurrentPageFn = fn
+  if (typeof fn === "function") searchState.getCurrentPageFn = fn;
 }
 
 export function setOverlayContainer(el) {
-  if (el instanceof HTMLElement) searchState.container = el
+  if (el instanceof HTMLElement) searchState.container = el;
 }
 
 // =====================================================================
 // Anotaciones
 // =====================================================================
-export function getAnnotations() { return annotations }
-export function clearAnnotations() { annotations.length = 0 }
-export function addAnnotation(ann) { annotations.push(ann) }
+export function getAnnotations() {
+  return annotations;
+}
+export function clearAnnotations() {
+  annotations.length = 0;
+}
+export function addAnnotation(ann) {
+  annotations.push(ann);
+}
 export function removeAnnotations(predicate) {
-  let removed = 0
+  let removed = 0;
   for (let i = annotations.length - 1; i >= 0; i--) {
     if (predicate(annotations[i])) {
-      annotations.splice(i, 1)
-      removed++
+      annotations.splice(i, 1);
+      removed++;
     }
   }
-  return removed
+  return removed;
 }
 export function findAnnotations(predicate) {
-  return annotations.filter(predicate)
+  return annotations.filter(predicate);
 }

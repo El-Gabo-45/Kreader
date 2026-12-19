@@ -1,48 +1,48 @@
-import { selectionColorBorder, clearColorSelection } from "./selectionColorBorder.js"
-import { setColor } from "../../../shared/state/viewerState.js"
+import { selectionColorBorder, clearColorSelection } from "./selectionColorBorder.js";
+import { setColor } from "../../../shared/state/viewerState.js";
 
-const COLOR_BUTTON_SELECTOR = ".toolbar__popup__color"
-const POPUP_SELECTOR = ".toolbar__popup--highlight, .toolbar__popup--underline"
+const COLOR_BUTTON_SELECTOR = ".toolbar__popup__color";
+const POPUP_SELECTOR = ".toolbar__popup--highlight, .toolbar__popup--underline";
 
 export function initColorSelection() {
-  initColorButtonSelection()
-  initPopupClearBehavior()
+  initColorButtonSelection();
+  initPopupClearBehavior();
 }
 
 function initColorButtonSelection() {
-  document.addEventListener("click", handleColorClick)
+  document.addEventListener("click", handleColorClick);
 }
 
 function handleColorClick(event) {
-  const button = event.target.closest(COLOR_BUTTON_SELECTOR)
-  if (!button) return
+  const button = event.target.closest(COLOR_BUTTON_SELECTOR);
+  if (!button) return;
 
-  const svg = button.querySelector("svg")
-  const circle = button.querySelector("circle")
+  const svg = button.querySelector("svg");
+  const circle = button.querySelector("circle");
 
   if (svg) {
-    selectionColorBorder(svg)
+    selectionColorBorder(svg);
   }
 
-  if (!circle) return
+  if (!circle) return;
 
-  const color = circle.getAttribute("fill")
+  const color = circle.getAttribute("fill");
   if (color) {
-    setColor(color)
+    setColor(color);
   }
 }
 
 function initPopupClearBehavior() {
-  const popups = document.querySelectorAll(POPUP_SELECTOR)
+  const popups = document.querySelectorAll(POPUP_SELECTOR);
 
-  popups.forEach(popup => {
-    popup.addEventListener("click", handlePopupClick)
-  })
+  popups.forEach((popup) => {
+    popup.addEventListener("click", handlePopupClick);
+  });
 }
 
 function handlePopupClick(event) {
-  if (shouldIgnoreClick(event.target)) return
-  clearColorSelection()
+  if (shouldIgnoreClick(event.target)) return;
+  clearColorSelection();
 }
 
 function shouldIgnoreClick(target) {
@@ -51,5 +51,5 @@ function shouldIgnoreClick(target) {
     target.closest(".clr-picker") ||
     target.id === "clr-close" ||
     target.closest("[id^='clr']")
-  )
+  );
 }

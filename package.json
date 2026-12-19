@@ -1,25 +1,47 @@
 {
   "name": "reader",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "type": "module",
-  "description": "PDF reader (vanilla JS)",
-  "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
-  },
-  "main": "main.js",
+  "description": "PDF reader (vanilla JS) - Professional quality",
+  "keywords": [],
+  "license": "ISC",
+  "author": "",
   "directories": {
     "test": "tests"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "dependencies": {
-    "vitest": "^5.0.5"
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "preview": "vp preview",
+    "test": "vp test",
+    "test:watch": "vp test",
+    "test:coverage": "vp test --coverage",
+    "check": "vp check",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
+    "format": "vp fmt",
+    "format:check": "vp fmt --check",
+    "ci": "vp check && vp test --coverage",
+    "pack": "vp pack"
   },
   "devDependencies": {
-    "jsdom": "^30.1.3"
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-vitest": "^0.5.4",
+    "globals": "^15.15.0",
+    "jsdom": "^30.1.3",
+    "prettier": "^3.10.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   }
 }
