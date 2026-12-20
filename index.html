@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kreader — Lector PDF</title>
+    <meta name="color-scheme" content="light dark" />
+    <title>Kreader — Lector de documentos</title>
     <link rel="stylesheet" href="styles/main.css" />
     <link
       rel="stylesheet"
@@ -16,7 +17,7 @@
     <script type="module" src="./main.js" defer></script>
   </head>
   <body>
-    <nav class="toolbar">
+    <nav class="toolbar" aria-label="Herramientas del lector">
       <button
         class="toolbar__button toolbar__button--sidebar"
         aria-label="Toggle sidebar"
@@ -48,10 +49,15 @@
         <button
           class="toolbar__button toolbar__button--open"
           id="pdf-open-btn"
-          aria-label="Open PDF"
+          aria-label="Open file"
           data-icon="upload"
         ></button>
-        <input type="file" id="pdf-file-input" accept="application/pdf" style="display: none" />
+        <input
+          type="file"
+          id="pdf-file-input"
+          accept="application/pdf,application/epub+zip,.epub,.mobi,.azw,.azw3,.fb2,.cbz"
+          style="display: none"
+        />
         <input
           type="text"
           class="toolbar__input toolbar__input--filename"
@@ -375,6 +381,7 @@
         <canvas id="pdf-canvas"></canvas>
         <div id="text-layer" class="textLayer"></div>
       </div>
+      <div id="epub-viewer" class="epub-viewer" hidden></div>
     </main>
   </body>
 </html>

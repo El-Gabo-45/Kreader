@@ -1,9 +1,11 @@
 import { createDomMap } from "./shared/dom/domMap.js";
 import { createPdfRenderer } from "./features/pdf/pdfRenderer.js";
+import { createEpubRenderer } from "./features/epub/epubRenderer.js";
 import { renderAnnotations } from "./features/annotations/index.js";
 import { renderSearchAnnotations } from "./features/search/engine.js";
 import { initApp } from "./app.js";
 import { loadIcons } from "./shared/dom/iconLoader.js";
+import { setScrollMode } from "./shared/state/scrollModeState.js";
 
 document.addEventListener("DOMContentLoaded", async () => {
   await loadIcons();
@@ -15,31 +17,228 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (!fileInput || !openBtn) return;
 
+  let currentDoc = null; // { type: 'pdf'|'epub', api, url }
+  let appInitialized = false;
+
+  // Stable proxy so controllers bound once keep working after doc switches.
+  const rendererProxy = {
+    type: "pdf",
+    _impl: null,
+    renderPage: (...args) => rendererProxy._impl?.renderPage?.(...args),
+    zoomIn: (...args) => rendererProxy._impl?.zoomIn?.(...args),
+    zoomOut: (...args) => rendererProxy._impl?.zoomOut?.(...args),
+    rotateLeft: (...args) => rendererProxy._impl?.rotateLeft?.(...args),
+    rotateRight: (...args) => rendererProxy._impl?.rotateRight?.(...args),
+    flip: (...args) => rendererProxy._impl?.flip?.(...args),
+    get totalPages() {
+      return rendererProxy._impl?.totalPages ?? 0;
+    },
+    getCurrentPage: () => rendererProxy._impl?.getCurrentPage?.() ?? 1,
+    getCurrentRotation: () => rendererProxy._impl?.getCurrentRotation?.() ?? 0,
+    getPdfDoc: () => rendererProxy._impl?.getPdfDoc?.() ?? null,
+    getPdfUrl: () => rendererProxy._impl?.getPdfUrl?.() ?? null,
+    isLoaded: () => rendererProxy._impl?.isLoaded?.() ?? false,
+    runOCR: (...args) => rendererProxy._impl?.runOCR?.(...args),
+    next: (...args) => rendererProxy._impl?.next?.(...args),
+    prev: (...args) => rendererProxy._impl?.prev?.(...args),
+    getBook: () => rendererProxy._impl?.getBook?.() ?? null,
+  };
+
   openBtn.addEventListener("click", () => fileInput.click());
 
   fileInput.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const isEpub = isEpubFile(file);
+
+    // Tear down previous document.
+    cleanupScrollMode();
+    if (currentDoc?.api?.destroy) {
+      try {
+        currentDoc.api.destroy();
+      } catch {
+        // ignore
+      }
+    }
+    if (currentDoc?.url) {
+      try {
+        URL.revokeObjectURL(currentDoc.url);
+      } catch {
+        // ignore
+      }
+    }
+    resetViewerDom(dom);
+
     const url = URL.createObjectURL(file);
 
     try {
-      const pdf = await createPdfRenderer({
-        canvas: dom.canvas,
-        textLayer: dom.textLayer,
-        viewer: dom.viewer,
-        url,
-        onPageRendered: (page) => {
-          renderAnnotations(dom.viewer, page);
-          renderSearchAnnotations(page);
-        },
-      });
+      if (isEpub) {
+        showEpubMode(dom);
 
-      initApp({ dom, pdf, url });
+        const epub = await createEpubRenderer({
+          container: document.getElementById("epub-viewer"),
+          file,
+          onRelocate: ({ page, total }) => {
+            updatePageUI(page, total);
+            document.dispatchEvent(new CustomEvent("kreader:page-sync", { detail: { page, total } }));
+          },
+        });
+
+        currentDoc = { type: "epub", api: epub, url };
+        rendererProxy._impl = epub;
+        rendererProxy.type = "epub";
+
+        if (!appInitialized) {
+          initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "epub" });
+          appInitialized = true;
+        } else {
+          // Refresh per-doc UI bits.
+          syncPerDocUi({ url, fileName: file.name, totalPages: epub.totalPages, docType: "epub" });
+        }
+      } else {
+        showPdfMode(dom);
+
+        const pdf = await createPdfRenderer({
+          canvas: dom.canvas,
+          textLayer: dom.textLayer,
+          viewer: dom.viewer,
+          url,
+          onPageRendered: (page) => {
+            renderAnnotations(dom.viewer, page);
+            renderSearchAnnotations(page);
+          },
+        });
+
+        currentDoc = { type: "pdf", api: pdf, url };
+        rendererProxy._impl = pdf;
+        rendererProxy.type = "pdf";
+
+        if (!appInitialized) {
+          initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "pdf" });
+          appInitialized = true;
+        } else {
+          syncPerDocUi({ url, fileName: file.name, totalPages: pdf.totalPages, docType: "pdf" });
+          // Render first page for the newly loaded PDF.
+          await pdf.renderPage(1);
+        }
+      }
     } catch (err) {
-      console.error("Failed to load PDF:", err);
-      alert(`Error al cargar el PDF: ${err.message}`);
+      console.error("Failed to load document:", err);
+      alert(`Error al cargar el archivo: ${err.message}`);
       URL.revokeObjectURL(url);
+    } finally {
+      // Allow re-opening the same file.
+      fileInput.value = "";
     }
   });
 });
+
+function isEpubFile(file) {
+  const name = (file.name || "").toLowerCase();
+  if (file.type === "application/epub+zip") return true;
+  return [".epub", ".mobi", ".azw", ".azw3", ".fb2", ".fbz", ".cbz"].some((ext) =>
+    name.endsWith(ext),
+  );
+}
+
+function showEpubMode(dom) {
+  const pdfViewer = document.querySelector(".pdfviewer");
+  const epubViewer = document.getElementById("epub-viewer");
+  if (pdfViewer) pdfViewer.classList.add("pdfviewer--epub");
+  if (dom.viewer) dom.viewer.style.display = "none";
+  if (epubViewer) {
+    epubViewer.hidden = false;
+    epubViewer.style.display = "block";
+  }
+  togglePdfOnlyControls(false);
+}
+
+function showPdfMode(dom) {
+  const pdfViewer = document.querySelector(".pdfviewer");
+  const epubViewer = document.getElementById("epub-viewer");
+  if (pdfViewer) pdfViewer.classList.remove("pdfviewer--epub");
+  if (dom.viewer) dom.viewer.style.display = "";
+  if (epubViewer) {
+    epubViewer.hidden = true;
+    epubViewer.style.display = "none";
+    epubViewer.innerHTML = "";
+  }
+  togglePdfOnlyControls(true);
+}
+
+function togglePdfOnlyControls(enabled) {
+  // Controls that only make sense for PDF canvas rendering.
+  const selectors = [
+    ".toolbar__button--rotateleft",
+    ".toolbar__button--rotateright",
+    ".toolbar__button--flip",
+    ".toolbar__button--scroll-mode",
+    ".toolbar__button--presentation",
+    ".toolbar__button--ocr",
+    "#pdf-ocr-language",
+    ".toolbar__button--highlight",
+    ".toolbar__button--underline",
+    ".toolbar__button--squiggly",
+    ".toolbar__button--strikeout",
+    ".toolbar__button--add-image",
+    ".toolbar__button--signature",
+    ".toolbar__button--search",
+    ".toolbar__button--grab",
+  ];
+
+  for (const sel of selectors) {
+    const el = document.querySelector(sel);
+    if (!el) continue;
+    el.disabled = !enabled;
+    el.style.opacity = enabled ? "" : "0.45";
+    el.title = enabled ? "" : "Disponible solo para PDF";
+  }
+}
+
+function resetViewerDom(dom) {
+  // Reset PDF canvas/text layer for a fresh load.
+  if (dom.textLayer) dom.textLayer.innerHTML = "";
+  if (dom.canvas) {
+    const ctx = dom.canvas.getContext("2d");
+    ctx?.clearRect(0, 0, dom.canvas.width, dom.canvas.height);
+    // Reset canvas pixel size so old PDF dimensions don't linger.
+    dom.canvas.width = 0;
+    dom.canvas.height = 0;
+  }
+}
+
+function cleanupScrollMode() {
+  const container = document.getElementById("scroll-container");
+  if (container) container.remove();
+  const viewerEl = document.getElementById("viewer");
+  if (viewerEl) viewerEl.style.display = "";
+  const scrollBtn = document.querySelector(".toolbar__button--scroll-mode");
+  if (scrollBtn) scrollBtn.classList.remove("toolbar__button--active");
+  setScrollMode(null);
+}
+
+function updatePageUI(page, total) {
+  const pageInput = document.querySelector(".toolbar__input--page");
+  const totalLabel = document.querySelector(".toolbar__input__label");
+  if (pageInput && typeof page === "number") {
+    pageInput.value = page;
+    if (typeof total === "number") pageInput.max = String(total);
+  }
+  if (totalLabel && typeof total === "number") {
+    totalLabel.textContent = `/ ${total}`;
+  }
+}
+
+function syncPerDocUi({ fileName, totalPages }) {
+  const input = document.querySelector(".toolbar__input--filename");
+  if (input && fileName) {
+    input.value = stripBookExtension(fileName).replaceAll("-", " ").trim();
+  }
+  updatePageUI(1, totalPages);
+  document.dispatchEvent(new CustomEvent("kreader:page-sync", { detail: { page: 1, total: totalPages } }));
+}
+
+function stripBookExtension(name) {
+  return name.replace(/\.(pdf|epub|mobi|azw3?|fb2|fbz|cbz)$/i, "");
+}

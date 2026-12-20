@@ -1,7 +1,7 @@
 export function initTheme() {
   const btn = document.querySelector(".toolbar__button--themeswitch");
-  const moon = document.querySelector("#moon");
-  const sun = document.querySelector("#sun");
+  const moon = document.querySelector("#moon") || btn?.querySelector('[data-icon="moon"]');
+  const sun = document.querySelector("#sun") || btn?.querySelector('[data-icon="sun"]');
 
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -11,6 +11,12 @@ export function initTheme() {
 
     if (moon) moon.style.display = isDark ? "none" : "block";
     if (sun) sun.style.display = isDark ? "block" : "none";
+
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(isDark));
+      btn.setAttribute("aria-label", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+      btn.title = isDark ? "Tema claro" : "Tema oscuro";
+    }
   }
 
   function handleSystemChange(e) {

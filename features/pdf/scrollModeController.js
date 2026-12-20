@@ -15,22 +15,27 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
   if (!btn) return;
 
   // Retrocompatibilidad: aceptar url o pdfDoc. Si solo hay url, cargar el PDF.
-  let doc = pdfDoc;
+  let doc = pdfDoc ?? (pdf?.getPdfDoc ? pdf.getPdfDoc() : null);
   let pdfLoading = null;
-  if (!doc && url) {
-    const pdfjsLibInstance = pdfjsLib;
-    if (pdfjsLibInstance) {
+  const ensureDoc = async () => {
+    // Support proxy/switching: prefer the currently loaded renderer's doc.
+    const fromRenderer = pdf?.getPdfDoc ? pdf.getPdfDoc() : null;
+    if (fromRenderer) {
+      doc = fromRenderer;
+      return doc;
+    }
+    if (doc) return doc;
+    if (!pdfLoading && url) {
       const getDocResult = pdfjsLib.getDocument(url);
-      // Patrón real de pdf.js: getDocument() devuelve { promise: Promise<PDF> }
-      // Patrón de mock async: getDocument() es async y devuelve Promise<{ promise: PDF }>
       if (getDocResult instanceof Promise) {
         pdfLoading = getDocResult.then((r) => (r.promise ? r.promise : r));
       } else {
         pdfLoading = Promise.resolve(getDocResult.promise ? getDocResult.promise : getDocResult);
       }
     }
-  }
-  if (!doc && !pdfLoading) return;
+    if (pdfLoading) doc = await pdfLoading;
+    return doc;
+  };
 
   let isScroll = false;
   let observer = null;
@@ -38,9 +43,8 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
   let scale = DEFAULT_SCALE;
 
   btn.addEventListener("click", async () => {
-    if (!doc && pdfLoading) {
-      doc = await pdfLoading;
-    }
+    doc = await ensureDoc();
+    if (!doc) return; // Not a PDF (e.g. EPUB) or not loaded.
     isScroll = !isScroll;
     btn.classList.toggle("toolbar__button--active", isScroll);
     if (isScroll) enterScrollMode();

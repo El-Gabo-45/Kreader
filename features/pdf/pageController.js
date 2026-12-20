@@ -7,15 +7,39 @@ export function initPageController({ pdf, totalPages }) {
   if (!elements.pageInput) return;
 
   const state = { currentPage: 1 };
+  const getTotal = () => {
+    const t = typeof totalPages === "number" ? totalPages : pdf?.totalPages;
+    const dyn = pdf?.totalPages;
+    // Prefer dynamic value from renderer when available (supports doc switching).
+    const value = typeof dyn === "number" && dyn > 0 ? dyn : t;
+    return typeof value === "number" && value > 0 ? value : 1;
+  };
 
-  initUI(elements, totalPages);
-  initEvents(elements, state, pdf, totalPages);
+  initUI(elements, getTotal());
+  initEvents(elements, state, pdf, getTotal);
 
-  const startPage = loadSavedPage(totalPages);
-  goToPage(startPage, elements, state, pdf, totalPages);
+  // Allow external updates (EPUB relocate, doc switching).
+  document.addEventListener("kreader:page-sync", (e) => {
+    const { page, total } = e.detail || {};
+    const t = typeof total === "number" && total > 0 ? total : getTotal();
+    if (typeof page === "number" && Number.isFinite(page)) {
+      state.currentPage = clamp(page, 1, t);
+      elements.pageInput.value = state.currentPage;
+    }
+    elements.pageInput.max = t;
+    if (elements.totalLabel) elements.totalLabel.textContent = `/ ${t}`;
+  });
+
+  if (pdf?.type !== "epub") {
+    const startPage = loadSavedPage(getTotal(), pdf);
+    goToPage(startPage, elements, state, pdf, getTotal);
+  } else {
+    // EPUB initial position is managed by foliate; UI will sync on relocate.
+    elements.pageInput.value = 1;
+  }
 
   return {
-    setPage: (page) => goToPage(page, elements, state, pdf, totalPages),
+    setPage: (page) => goToPage(page, elements, state, pdf, getTotal),
   };
 }
 
@@ -34,8 +58,10 @@ function initUI({ pageInput, totalLabel }, totalPages) {
   pageInput.max = totalPages;
 }
 
-function initEvents(elements, state, pdf, totalPages) {
+function initEvents(elements, state, pdf, totalPagesOrGetTotal) {
   const { pageInput, prevBtn, nextBtn } = elements;
+  const total = () =>
+    typeof totalPagesOrGetTotal === "function" ? totalPagesOrGetTotal() : totalPagesOrGetTotal;
 
   // Solo navegar al perder foco o Enter, nunca mientras escribe
   pageInput.addEventListener("blur", () => {
@@ -44,7 +70,7 @@ function initEvents(elements, state, pdf, totalPages) {
       pageInput.value = state.currentPage;
       return;
     }
-    goToPage(page, elements, state, pdf, totalPages);
+    goToPage(page, elements, state, pdf, total());
   });
 
   pageInput.addEventListener("keydown", (e) => {
@@ -69,22 +95,34 @@ function initEvents(elements, state, pdf, totalPages) {
     pageInput.select();
   });
 
-  prevBtn?.addEventListener("click", () =>
-    goToPage(state.currentPage - 1, elements, state, pdf, totalPages),
-  );
+  prevBtn?.addEventListener("click", () => {
+    // EPUB: prefer real page-by-page navigation.
+    if (!isScrollMode() && pdf?.type === "epub" && typeof pdf.prev === "function") {
+      pdf.prev();
+      return;
+    }
+    goToPage(state.currentPage - 1, elements, state, pdf, total());
+  });
 
-  nextBtn?.addEventListener("click", () =>
-    goToPage(state.currentPage + 1, elements, state, pdf, totalPages),
-  );
+  nextBtn?.addEventListener("click", () => {
+    if (!isScrollMode() && pdf?.type === "epub" && typeof pdf.next === "function") {
+      pdf.next();
+      return;
+    }
+    goToPage(state.currentPage + 1, elements, state, pdf, total());
+  });
 }
 
-function goToPage(page, elements, state, pdf, totalPages) {
-  const { pageInput } = elements;
-  const clamped = clamp(page, 1, totalPages);
+function goToPage(page, elements, state, pdf, totalPagesOrGetTotal) {
+  const { pageInput, totalLabel } = elements;
+  const total = typeof totalPagesOrGetTotal === "function" ? totalPagesOrGetTotal() : totalPagesOrGetTotal;
+  const clamped = clamp(page, 1, total);
 
   state.currentPage = clamped;
   pageInput.value = clamped;
-  savePage(clamped);
+  pageInput.max = total;
+  if (totalLabel) totalLabel.textContent = `/ ${total}`;
+  savePage(clamped, pdf);
 
   if (isScrollMode()) getScrollMode().goToPage(clamped);
   else pdf.renderPage(clamped);
@@ -94,12 +132,14 @@ function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
 }
 
-function loadSavedPage(totalPages) {
-  const saved = Number(localStorage.getItem(STORAGE_KEY));
+function loadSavedPage(totalPages, pdf) {
+  const key = pdf?.type === "epub" ? "epub_last_page" : STORAGE_KEY;
+  const saved = Number(localStorage.getItem(key));
   if (!Number.isNaN(saved) && saved >= 1 && saved <= totalPages) return saved;
   return 1;
 }
 
-function savePage(page) {
-  localStorage.setItem(STORAGE_KEY, page);
+function savePage(page, pdf) {
+  const key = pdf?.type === "epub" ? "epub_last_page" : STORAGE_KEY;
+  localStorage.setItem(key, page);
 }

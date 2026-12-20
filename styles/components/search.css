@@ -1,42 +1,37 @@
-.toolbar__input--filename,
 .toolbar__popup__search-input {
-  width: 8rem;
-  background-color: var(--input-bg);
-  color: var(--text-color);
-  border: none;
-  outline: none;
-}
-
-.toolbar__popup__search-input {
-  height: 30px;
-}
-
-.toolbar__input--page {
-  width: 3rem;
+  min-width: 10rem;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.6rem;
   background-color: var(--input-bg);
   color: var(--text-color);
   border: 1px solid var(--border-color);
-}
-
-.toolbar__popup__customcolor-input {
-  height: 2rem;
-  width: 2rem;
+  border-radius: var(--radius-sm);
 }
 
 .toolbar__popup__search-button {
-  background: none;
-  border: none;
+  background: transparent;
+  border: 1px solid transparent;
   cursor: pointer;
   color: var(--icon-color);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.2rem 0.4rem;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: var(--radius-sm);
 }
 
 .toolbar__popup__search-button:hover {
   background-color: var(--button-hover);
-  border-radius: 4px;
+}
+
+.toolbar__popup__search-button--highlight,
+.toolbar__popup__search-button--underline {
+  font-size: 0.8rem;
+  padding-inline: 0.6rem;
+  border-color: var(--border-color);
+  background-color: var(--input-bg);
 }
 
 .search-overlay {

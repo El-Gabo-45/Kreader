@@ -27,6 +27,7 @@
     "pack": "vp pack"
   },
   "dependencies": {
+    "foliate-js": "github:johnfactotum/foliate-js",
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {

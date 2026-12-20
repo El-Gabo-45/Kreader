@@ -17,14 +17,19 @@ import { initGrab } from "./features/viewer/grabController.js";
 import pdfDebug from "./features/pdf/debug.js";
 import { initOCRController } from "./features/pdf/ocrController.js";
 
-function initFilename(url) {
+function initFilename(url, fileName) {
   const input = document.querySelector(".toolbar__input--filename");
-  if (!input || !url) return;
-  input.value = url.split("/").pop().replace(".pdf", "").replaceAll("-", " ").trim();
+  if (!input) return;
+  const raw = fileName || (url ? url.split("/").pop() : "") || "";
+  const clean = raw
+    .replace(/\.(pdf|epub|mobi|azw3?|fb2|fbz|cbz)$/i, "")
+    .replaceAll("-", " ")
+    .trim();
+  input.value = clean;
 }
 
-export async function initApp({ dom, pdf, url }) {
-  initFilename(url);
+export async function initApp({ dom, pdf, url, fileName, docType = "pdf" }) {
+  initFilename(url, fileName);
   setOverlayContainer(dom.viewer);
   setCurrentPageGetter(pdf.getCurrentPage);
 
@@ -51,6 +56,7 @@ export async function initApp({ dom, pdf, url }) {
   if (url) initPresentation({ pdf, pdfDoc, url });
   initTheme();
   initThickness();
-  if (url) initScrollMode({ pdf, pdfDoc, getCurrentPage: pdf.getCurrentPage });
+  // Always init scroll mode; it no-ops until a PDF with a document is active.
+  initScrollMode({ pdf, pdfDoc, url, getCurrentPage: pdf.getCurrentPage });
   initGrab();
 }
