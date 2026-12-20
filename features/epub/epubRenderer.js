@@ -28,7 +28,11 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
     if (typeof detail.section?.current === "number") {
       currentSection = clamp(detail.section.current, 0, Math.max(totalSections - 1, 0));
     } else if (fraction !== null) {
-      currentSection = clamp(Math.floor(fraction * totalSections), 0, Math.max(totalSections - 1, 0));
+      currentSection = clamp(
+        Math.floor(fraction * totalSections),
+        0,
+        Math.max(totalSections - 1, 0),
+      );
     }
 
     const page = totalSections > 0 ? currentSection + 1 : 1;

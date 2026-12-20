@@ -115,7 +115,8 @@ function initEvents(elements, state, pdf, totalPagesOrGetTotal) {
 
 function goToPage(page, elements, state, pdf, totalPagesOrGetTotal) {
   const { pageInput, totalLabel } = elements;
-  const total = typeof totalPagesOrGetTotal === "function" ? totalPagesOrGetTotal() : totalPagesOrGetTotal;
+  const total =
+    typeof totalPagesOrGetTotal === "function" ? totalPagesOrGetTotal() : totalPagesOrGetTotal;
   const clamped = clamp(page, 1, total);
 
   state.currentPage = clamped;

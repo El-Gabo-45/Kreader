@@ -81,7 +81,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           file,
           onRelocate: ({ page, total }) => {
             updatePageUI(page, total);
-            document.dispatchEvent(new CustomEvent("kreader:page-sync", { detail: { page, total } }));
+            document.dispatchEvent(
+              new CustomEvent("kreader:page-sync", { detail: { page, total } }),
+            );
           },
         });
 
@@ -236,7 +238,9 @@ function syncPerDocUi({ fileName, totalPages }) {
     input.value = stripBookExtension(fileName).replaceAll("-", " ").trim();
   }
   updatePageUI(1, totalPages);
-  document.dispatchEvent(new CustomEvent("kreader:page-sync", { detail: { page: 1, total: totalPages } }));
+  document.dispatchEvent(
+    new CustomEvent("kreader:page-sync", { detail: { page: 1, total: totalPages } }),
+  );
 }
 
 function stripBookExtension(name) {
