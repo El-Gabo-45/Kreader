@@ -62,7 +62,7 @@ export function renderTextLayer({ textContentSource, container, viewport }) {
 
     // Convertir origen del texto al espacio de pantalla usando el transform del viewport
     const x = va * te + vc * tf + ve;
-    const y = vb * te + vd * tf + vf;
+    const y = _vb * te + vd * tf + vf;
 
     // Escala del texto combinando el transform del item con el del viewport
     const scaleX = va * ta;
