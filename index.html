@@ -13,7 +13,6 @@
       src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"
       defer
     ></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
     <script type="module" src="./main.js" defer></script>
   </head>
   <body>
@@ -81,7 +80,9 @@
             type="button"
             aria-label="Reconstruir el texto de esta página con OCR"
             title="Reconstruir el texto de la página con OCR"
-          >OCR</button>
+          >
+            OCR
+          </button>
           <select
             class="toolbar__ocr-language"
             id="pdf-ocr-language"
@@ -99,7 +100,12 @@
             <option value="kor">한국어</option>
             <option value="rus">Русский</option>
           </select>
-          <span id="pdf-ocr-status" class="toolbar__ocr-status" role="status" aria-live="polite"></span>
+          <span
+            id="pdf-ocr-status"
+            class="toolbar__ocr-status"
+            role="status"
+            aria-live="polite"
+          ></span>
         </div>
         <div class="toolbar__popup"></div>
         <button class="toolbar__button toolbar__button--themeswitch" aria-label="Toggle theme">

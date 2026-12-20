@@ -28,7 +28,6 @@
   outline: none;
 }
 
-
 .toolbar__ocr-controls {
   display: flex;
   align-items: center;
@@ -71,11 +70,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.toolbar__ocr-status[data-state="success"] { color: #238636; }
-.toolbar__ocr-status[data-state="error"] { color: #c0392b; }
+.toolbar__ocr-status[data-state="success"] {
+  color: #238636;
+}
+.toolbar__ocr-status[data-state="error"] {
+  color: #c0392b;
+}
 @media (max-width: 900px) {
-  .toolbar__ocr-status { display: none; }
+  .toolbar__ocr-status {
+    display: none;
+  }
 }
 @media (max-width: 640px) {
-  .toolbar__ocr-language { max-width: 6rem; }
+  .toolbar__ocr-language {
+    max-width: 6rem;
+  }
 }

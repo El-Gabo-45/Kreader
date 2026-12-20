@@ -7,7 +7,9 @@ describe("textQualityAnalyzer", () => {
   });
   it("no confunde cirílico o CJK con caracteres inválidos", () => {
     expect(analyzeTextQuality("Это обычный текст на русском языке.").isCorrupt).toBe(false);
-    expect(analyzeTextQuality("これは日本語の文章です。テキストを検索できます。").isCorrupt).toBe(false);
+    expect(analyzeTextQuality("これは日本語の文章です。テキストを検索できます。").isCorrupt).toBe(
+      false,
+    );
   });
   it("detecta un solo carácter de reemplazo", () => {
     const result = analyzeTextQuality("Un texto normal con un glifo: \ufffd.");

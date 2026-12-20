@@ -19,9 +19,8 @@ export function initOCRController({ pdf }) {
         languages: language?.value || "spa+eng",
         onProgress: ({ status: label, progress }) => {
           if (status) {
-            const percent = Number.isFinite(progress) && progress > 0
-              ? ` ${Math.round(progress * 100)}%`
-              : "";
+            const percent =
+              Number.isFinite(progress) && progress > 0 ? ` ${Math.round(progress * 100)}%` : "";
             status.textContent = `${label || "Procesando OCR"}${percent}`;
           }
         },
@@ -34,8 +33,9 @@ export function initOCRController({ pdf }) {
         status && (status.textContent = `Texto reconstruido: ${result.wordCount} palabras`);
         status?.setAttribute("data-state", "success");
       } else {
-        status && (status.textContent =
-          result.error || "No se detectó texto. Prueba otro idioma o una página más nítida.");
+        status &&
+          (status.textContent =
+            result.error || "No se detectó texto. Prueba otro idioma o una página más nítida.");
         status?.setAttribute("data-state", "error");
       }
     } catch (error) {

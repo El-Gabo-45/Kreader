@@ -31,5 +31,4 @@ export default defineConfig({
   format: {
     enable: true,
   },
-
 });

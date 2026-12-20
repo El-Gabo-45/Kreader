@@ -1,8 +1,13 @@
 /**
- * Carga PDF.js con sus recursos auxiliares relativos al documento.
- * Esto mantiene worker, CMaps y fuentes funcionando en /Kreader/ (GitHub Pages)
- * y en otros despliegues alojados bajo una subruta.
+ * features/pdf/document.js - Carga de documentos PDF con pdf.js local.
+ *
+ * Importa pdfjs-dist como módulo ES (sin CDN). Los recursos del worker,
+ * CMaps y fuentes se sirven desde public/pdfjs/ (100% local).
  */
+import * as pdfjsLib from "pdfjs-dist";
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdfjs/pdf.worker.mjs";
+
 let pdfDoc = null;
 let url = null;
 
@@ -10,23 +15,14 @@ function resourceUrl(path) {
   return new URL(path, document.baseURI).href;
 }
 
+export { pdfjsLib };
+
 export async function loadPDF(pdfUrl, options = {}) {
-  const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
-  if (!pdfjsLib) {
-    throw new Error("No se cargó PDF.js. Comprueba el script pdf.min.js.");
-  }
-
-  // El worker local incluido en public/pdfjs pertenece a PDF.js 3.11.174,
-  // la misma versión que carga index.html desde cdnjs.
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    options.workerSrc || resourceUrl("./pdfjs/pdf.worker.js");
-
   const documentOptions = {
     url: pdfUrl,
     cMapUrl: options.cMapUrl || resourceUrl("./pdfjs/cmaps/"),
     cMapPacked: true,
-    standardFontDataUrl:
-      options.standardFontDataUrl || resourceUrl("./pdfjs/standard_fonts/"),
+    standardFontDataUrl: options.standardFontDataUrl || resourceUrl("./pdfjs/standard_fonts/"),
     useSystemFonts: true,
     ...options.getDocumentOptions,
   };

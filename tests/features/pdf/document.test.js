@@ -8,7 +8,10 @@ describe("document.js", () => {
   });
 
   it("usa rutas que funcionan bajo una subruta de GitHub Pages", async () => {
-    document.head.insertAdjacentHTML("afterbegin", '<base href="https://example.github.io/Kreader/"/>');
+    document.head.insertAdjacentHTML(
+      "afterbegin",
+      '<base href="https://example.github.io/Kreader/"/>',
+    );
     const pdfDocument = { numPages: 2 };
     const getDocument = vi.fn(() => ({ promise: Promise.resolve(pdfDocument) }));
     window.pdfjsLib = { GlobalWorkerOptions: { workerSrc: "" }, getDocument };
@@ -17,12 +20,14 @@ describe("document.js", () => {
     expect(window.pdfjsLib.GlobalWorkerOptions.workerSrc).toBe(
       "https://example.github.io/Kreader/pdfjs/pdf.worker.js",
     );
-    expect(getDocument).toHaveBeenCalledWith(expect.objectContaining({
-      url: "./sample.pdf",
-      cMapUrl: "https://example.github.io/Kreader/pdfjs/cmaps/",
-      cMapPacked: true,
-      standardFontDataUrl: "https://example.github.io/Kreader/pdfjs/standard_fonts/",
-      useSystemFonts: true,
-    }));
+    expect(getDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "./sample.pdf",
+        cMapUrl: "https://example.github.io/Kreader/pdfjs/cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: "https://example.github.io/Kreader/pdfjs/standard_fonts/",
+        useSystemFonts: true,
+      }),
+    );
   });
 });

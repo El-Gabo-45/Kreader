@@ -10,7 +10,7 @@
  */
 
 import { getPageTextQuality } from "./pageRenderer.js";
-import { repairTextLayerIfCorrupt } from "./ocr.js";
+import { cleanTextLayer, runOCR } from "./ocr.js";
 
 let currentPdfRenderer = null;
 let currentPageNumber = 1;
@@ -93,19 +93,25 @@ export async function forceOCR(pageNumber) {
     const before = textLayer.textContent || "";
     console.log(`[DEBUG] Texto antes del OCR (página ${pageNumber}):`, before.substring(0, 200));
 
-    const repaired = await repairTextLayerIfCorrupt({
+    // Primero limpiar caracteres de control del texto embebido
+    const cleaned = cleanTextLayer(textLayer);
+    console.log(
+      `[DEBUG] Limpieza: ${cleaned.cleaned} spans limpiados, ${cleaned.removed} eliminados`,
+    );
+
+    const result = await runOCR({
       textLayer,
       page,
       viewport,
       force: true,
     });
 
-    if (repaired?.repaired) {
+    if (result.repaired) {
       const after = textLayer.textContent || "";
-      console.log(`[DEBUG] OCR completado. ${repaired.wordCount} palabras reconstruidas`);
+      console.log(`[DEBUG] OCR completado. ${result.wordCount} palabras reconstruidas`);
       console.log(`[DEBUG] Texto después del OCR:`, after.substring(0, 200));
     } else {
-      console.log("[DEBUG] OCR sin cambios:", repaired?.error || "operación cancelada o sin palabras");
+      console.log("[DEBUG] OCR sin cambios:", result.error || "operación cancelada o sin palabras");
     }
   } catch (err) {
     console.error("[DEBUG] Error forzando OCR:", err);

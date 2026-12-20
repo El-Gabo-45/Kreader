@@ -1,6 +1,3 @@
-import { analyzeTextQuality } from "./textQualityAnalyzer.js";
-import { applyCachedOCR, repairTextLayerIfCorrupt } from "./ocr.js";
-
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4;
 const SCALE_STEP = 0.25;
@@ -46,24 +43,59 @@ function isCancelled(error) {
   return ["RenderingCancelledException", "AbortException", "AbortError"].includes(error?.name);
 }
 
-function renderTextLayer(pdfjsLib, content, container, viewport) {
-  return pdfjsLib.renderTextLayer({
-    textContentSource: content,
-    container,
-    viewport,
-  }).promise;
+/**
+ * Implementación ligera de renderTextLayer (no exportada por pdf.js 6.x core).
+ * Crea spans posicionados absolutamente para cada fragmento de texto embebido.
+ */
+export function renderTextLayer({ textContentSource, container, viewport }) {
+  const fragment = document.createDocumentFragment();
+
+  for (const item of textContentSource.items) {
+    if (!item || !item.str) continue;
+
+    const span = document.createElement("span");
+    span.textContent = item.str;
+    span.className = "textLayer__word";
+
+    const [ta, _tb, _tc, td, te, tf] = item.transform || [1, 0, 0, 1, 0, 0];
+    const [va, _vb, vc, vd, ve, vf] = viewport.transform || [1, 0, 0, 1, 0, 0];
+
+    // Convertir origen del texto al espacio de pantalla usando el transform del viewport
+    const x = va * te + vc * tf + ve;
+    const y = vb * te + vd * tf + vf;
+
+    // Escala del texto combinando el transform del item con el del viewport
+    const scaleX = va * ta;
+    const scaleY = vd * td;
+
+    span.style.position = "absolute";
+    span.style.left = `${x}px`;
+    span.style.top = `${y}px`;
+    span.style.transformOrigin = "0 0";
+    span.style.transform = `matrix(${scaleX}, 0, 0, ${scaleY}, 0, 0)`;
+    span.style.whiteSpace = "pre";
+    span.style.fontSize = "1px";
+    span.style.lineHeight = "1";
+    span.style.userSelect = "text";
+    span.style.webkitUserSelect = "text";
+    span.style.pointerEvents = "auto";
+
+    fragment.appendChild(span);
+  }
+
+  container.appendChild(fragment);
+  return Promise.resolve();
 }
 
 /**
- * Renderiza la página primero; el OCR automático corre en segundo plano para
- * no bloquear navegación, zoom o rotación mientras se descarga Tesseract.
+ * Renderiza una página PDF al canvas y construye el text layer nativo.
+ * Sin OCR automático: el texto seleccionable viene directamente de PDF.js.
  */
 export async function renderPage({
   pageNumber,
   canvas,
   textLayer,
   viewer,
-  pdfjsLib,
   pdfDoc,
   onPageRendered,
   animate = false,
@@ -78,10 +110,11 @@ export async function renderPage({
 
   const page = await pdfDoc.getPage(pageNumber);
   if (token !== generation) return false;
-  const pageRotation = ((Number(page.rotate || 0) + rotation) % 360 + 360) % 360;
+  const pageRotation = (((Number(page.rotate || 0) + rotation) % 360) + 360) % 360;
   const viewport = page.getViewport({ scale, rotation: pageRotation });
 
-  textLayer.querySelectorAll(".search-overlay, .search-overlay--active")
+  textLayer
+    .querySelectorAll(".search-overlay, .search-overlay--active")
     .forEach((overlay) => overlay.remove());
   window.getSelection?.()?.removeAllRanges();
 
@@ -120,53 +153,30 @@ export async function renderPage({
   textLayer.replaceChildren();
   textLayer.style.width = `${viewport.width}px`;
   textLayer.style.height = `${viewport.height}px`;
-  await renderTextLayer(pdfjsLib, content, textLayer, viewport);
+
+  await renderTextLayer({
+    textContentSource: content,
+    container: textLayer,
+    viewport,
+  }).promise;
   if (token !== generation) return false;
 
   textLayer.dataset.pageNumber = String(pageNumber);
-  const cached = applyCachedOCR({ page, textLayer, viewport });
-  const extracted = textLayer.textContent || "";
-  const quality = analyzeTextQuality(extracted, content.items || []);
 
-  if (cached) {
-    pageQuality.set(pageNumber, {
-      ...quality,
-      ocrRepaired: true,
-      ocrWordCount: textLayer.querySelectorAll("[data-ocr-word]").length,
-    });
-  } else {
-    pageQuality.set(pageNumber, quality);
-    if (quality.isCorrupt) {
-      console.info(`[PDF] Página ${pageNumber}: capa de texto dañada; OCR en segundo plano.`);
-      repairTextLayerIfCorrupt({
-        textLayer,
-        page,
-        viewport,
-        isCurrent: () => token === generation && textLayer.isConnected,
-      }).then((result) => {
-        if (token !== generation || !result.repaired) return;
-        const repairedQuality = analyzeTextQuality(textLayer.textContent || "", content.items || []);
-        pageQuality.set(pageNumber, {
-          ...repairedQuality,
-          ocrRepaired: true,
-          ocrWordCount: result.wordCount,
-        });
-        console.info(`[OCR] Página ${pageNumber}: ${result.wordCount} palabras reconstruidas.`);
-        onPageRendered?.(pageNumber);
-      }).catch((error) => {
-        if (token !== generation) return;
-        pageQuality.set(pageNumber, { ...quality, ocrError: error.message });
-        console.error(`[OCR] Falló la reparación de la página ${pageNumber}:`, error);
-      });
-    }
-  }
+  const extracted = textLayer.textContent || "";
+  pageQuality.set(pageNumber, {
+    score: 1,
+    isCorrupt: false,
+    ocrRepaired: false,
+    wordCount: extracted.split(/\s+/).filter(Boolean).length,
+  });
 
   if (token !== generation) return false;
   onPageRendered?.(pageNumber);
   return true;
 }
 
-/** OCR manual para la página actual o para una página ya renderizada en scroll. */
+/** OCR manual bajo demanda para una página ya renderizada. */
 export async function runOCRForPage({
   pageNumber,
   pdfDoc,
@@ -195,34 +205,35 @@ export async function runOCRForPage({
 
   const pageRotation = inScroll
     ? Number(page.rotate || 0)
-    : ((Number(page.rotate || 0) + rotation) % 360 + 360) % 360;
+    : (((Number(page.rotate || 0) + rotation) % 360) + 360) % 360;
   const baseViewport = page.getViewport({ scale: 1, rotation: pageRotation });
-  const measuredScale = inScroll && targetCanvas.width
-    ? targetCanvas.width / baseViewport.width
-    : scale;
+  const measuredScale =
+    inScroll && targetCanvas.width ? targetCanvas.width / baseViewport.width : scale;
   const viewport = page.getViewport({ scale: measuredScale, rotation: pageRotation });
-  const token = generation;
-  const renderToken = wrapper?.dataset.renderToken;
 
-  const result = await repairTextLayerIfCorrupt({
-    textLayer: targetLayer,
-    page,
-    viewport,
-    force: true,
-    languages,
-    onProgress,
-    isCurrent: () =>
-      targetLayer.isConnected &&
-      (inScroll
-        ? wrapper.dataset.renderToken === renderToken && wrapper.contains(targetLayer)
-        : token === generation),
-  });
+  const result = await import("./ocr.js").then(({ runOCR }) =>
+    runOCR({
+      textLayer: targetLayer,
+      page,
+      viewport,
+      force: true,
+      languages,
+      onProgress,
+      isCurrent: () =>
+        targetLayer.isConnected &&
+        (inScroll
+          ? wrapper.dataset.renderToken === wrapper?.dataset.renderToken &&
+            wrapper.contains(targetLayer)
+          : true),
+    }),
+  );
 
   if (result.repaired) {
     pageQuality.set(pageNumber, {
-      ...analyzeTextQuality(targetLayer.textContent || ""),
+      score: 1,
+      isCorrupt: false,
       ocrRepaired: true,
-      ocrWordCount: result.wordCount,
+      wordCount: result.wordCount,
     });
     onPageRendered?.(pageNumber);
   }

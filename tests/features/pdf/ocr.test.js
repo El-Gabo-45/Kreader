@@ -9,9 +9,8 @@ describe("OCR de PDF", () => {
 
   it("reconstruye texto y vuelve a proyectarlo al cambiar el zoom", async () => {
     vi.resetModules();
-    const { applyCachedOCR, repairTextLayerIfCorrupt } = await import(
-      "../../../features/pdf/ocr.js"
-    );
+    const { applyCachedOCR, repairTextLayerIfCorrupt } =
+      await import("../../../features/pdf/ocr.js");
     const tsv = [
       "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
       "5\t1\t1\t1\t1\t1\t40\t80\t80\t40\t95\tHola",
@@ -33,7 +32,10 @@ describe("OCR de PDF", () => {
     const page = {
       rotate: 0,
       getViewport: vi.fn(({ scale, rotation = 0 }) => ({
-        scale, rotation, width: 80 * scale, height: 100 * scale,
+        scale,
+        rotation,
+        width: 80 * scale,
+        height: 100 * scale,
         convertToPdfPoint: (x, y) => [x / scale, y / scale],
         convertToViewportPoint: (x, y) => [x * scale, y * scale],
       })),
@@ -70,9 +72,7 @@ describe("OCR de PDF", () => {
 
   it("no borra la capa original si no reconoce ninguna palabra", async () => {
     vi.resetModules();
-    const { repairTextLayerIfCorrupt } = await import(
-      "../../../features/pdf/ocr.js"
-    );
+    const { repairTextLayerIfCorrupt } = await import("../../../features/pdf/ocr.js");
     window.Tesseract = {
       createWorker: vi.fn(async () => ({
         recognize: vi.fn(async () => ({ data: { tsv: "" } })),
@@ -89,7 +89,10 @@ describe("OCR de PDF", () => {
     document.body.appendChild(layer);
     const page = {
       getViewport: ({ scale }) => ({
-        scale, width: 80 * scale, height: 100 * scale, rotation: 0,
+        scale,
+        width: 80 * scale,
+        height: 100 * scale,
+        rotation: 0,
         convertToPdfPoint: (x, y) => [x / scale, y / scale],
         convertToViewportPoint: (x, y) => [x * scale, y * scale],
       }),

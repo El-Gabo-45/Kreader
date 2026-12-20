@@ -1,8 +1,8 @@
+import * as pdfjsLib from "pdfjs-dist";
 import { setScrollMode } from "../../shared/state/scrollModeState.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { renderSearchAnnotations } from "../search/engine.js";
-import { analyzeTextQuality } from "./textQualityAnalyzer.js";
-import { applyCachedOCR, repairTextLayerIfCorrupt } from "./ocr.js";
+import { renderTextLayer } from "./pageRenderer.js";
 
 const PAGE_STORAGE_KEY = "pdf_last_page";
 const DEFAULT_SCALE = 1.5;
@@ -18,8 +18,8 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
   let doc = pdfDoc;
   let pdfLoading = null;
   if (!doc && url) {
-    const pdfjsLib = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
-    if (pdfjsLib) {
+    const pdfjsLibInstance = pdfjsLib;
+    if (pdfjsLibInstance) {
       const getDocResult = pdfjsLib.getDocument(url);
       // Patrón real de pdf.js: getDocument() devuelve { promise: Promise<PDF> }
       // Patrón de mock async: getDocument() es async y devuelve Promise<{ promise: PDF }>
@@ -187,41 +187,19 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     `;
 
     const textContent = await page.getTextContent();
-    const pdfjsLibInstance = window.pdfjsLib;
-    await pdfjsLibInstance.renderTextLayer({
+    await renderTextLayer({
       textContentSource: textContent,
       container: textLayer,
       viewport,
-    }).promise;
+    });
 
     textLayer.dataset.pageNumber = String(pageNum);
-    const cached = applyCachedOCR({ page, textLayer, viewport });
-    const quality = analyzeTextQuality(textLayer.textContent || "", textContent.items || []);
 
     if (!isCurrentRender()) return;
     wrapper.appendChild(canvas);
     wrapper.appendChild(textLayer);
     textLayerAttached = true;
     for (const img of savedImages) wrapper.appendChild(img);
-
-    // OCR asíncrono después de insertar la página: el scroll no espera al motor.
-    if (!cached && quality.isCorrupt) {
-      repairTextLayerIfCorrupt({
-        textLayer,
-        page,
-        viewport,
-        isCurrent: isCurrentRender,
-      }).then((result) => {
-        if (isCurrentRender() && result.repaired) {
-          console.info(`[OCR] Página ${pageNum}: ${result.wordCount} palabras reconstruidas.`);
-          renderSearchAnnotations(pageNum);
-        } else if (isCurrentRender() && result.error) {
-          console.warn(`[OCR] Página ${pageNum}: ${result.error}`);
-        }
-      }).catch((error) => {
-        if (isCurrentRender()) console.error(`[OCR] Página ${pageNum}:`, error);
-      });
-    }
   }
 
   async function rerenderAll() {
@@ -309,14 +287,12 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
 
       const textContent = await page.getTextContent();
       textLayer.innerHTML = "";
-      const pdfjsLibInstance = window.pdfjsLib;
-      await pdfjsLibInstance.renderTextLayer({
+      await renderTextLayer({
         textContentSource: textContent,
         container: textLayer,
         viewport,
-      }).promise;
+      });
       textLayer.dataset.pageNumber = String(pageNumber);
-      applyCachedOCR({ page, textLayer, viewport });
 
       renderAnnotations(viewer, pageNumber);
       renderSearchAnnotations(pageNumber);

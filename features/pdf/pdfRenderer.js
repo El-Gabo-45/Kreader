@@ -3,7 +3,6 @@
  *
  * Orquesta document.js (carga) y pageRenderer.js (render)
  * exponiendo una API unificada para el resto de la aplicación.
- * No contiene lógica de render directa ni de carga de documento.
  */
 
 import { loadPDF } from "./document.js";
@@ -24,12 +23,6 @@ import {
 let currentPage = 1;
 
 export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered }) {
-  const pdfjsLibInstance = window.pdfjsLib || window["pdfjs-dist/build/pdf"];
-
-  if (!pdfjsLibInstance) {
-    throw new Error("pdf.js library not loaded. Ensure the pdf.js CDN script is included.");
-  }
-
   const pdfDoc = await loadPDF(url);
   setScale(1.5);
   setRotation(0);
@@ -42,7 +35,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         onPageRendered,
         animate,
@@ -57,7 +49,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
       });
     },
@@ -68,7 +59,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
       });
     },
@@ -79,7 +69,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         animate: true,
       });
@@ -91,7 +80,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         animate: true,
       });
@@ -103,7 +91,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         canvas,
         textLayer,
         viewer,
-        pdfjsLib: pdfjsLibInstance,
         pdfDoc,
         animate: true,
       });
@@ -131,6 +118,5 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   return api;
 }
 
-// Re-exportar para uso directo en tests y otros módulos
 export { loadPDF };
 export { getScale, setScale, getRotation, setRotation };
