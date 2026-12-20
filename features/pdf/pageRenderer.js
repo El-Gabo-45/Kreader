@@ -7,6 +7,7 @@
  */
 
 import { analyzeTextQuality } from "./textQualityAnalyzer.js";
+import { repairTextLayerIfCorrupt } from "./ocr.js";
 
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4.0;
@@ -104,6 +105,7 @@ export async function renderPage({
 
   canvas.style.transform = "scale(1)";
   canvas.style.opacity = "1";
+  canvas.style.pointerEvents = "none";
 
   // Construir textLayer
   const textContent = await page.getTextContent();
@@ -121,6 +123,24 @@ export async function renderPage({
   const extractedText = textLayer.textContent || "";
   const quality = analyzeTextQuality(extractedText, textContent.items || []);
   pageQualityMap.set(pageNumber, quality);
+
+  console.log(
+    `[PDF] Página ${pageNumber}: calidad=${quality.score.toFixed(2)}, corrupto=${quality.isCorrupt}, texto="${extractedText.substring(0, 80)}"`,
+  );
+
+  // Si el texto está corrupto (fuentes con ToUnicode roto), reconstruir con OCR
+  if (quality.isCorrupt) {
+    console.log(`[PDF] Página ${pageNumber}: ejecutando OCR para reconstruir texto...`);
+    const repaired = await repairTextLayerIfCorrupt({ textLayer, page, viewport });
+    if (repaired) {
+      pageQualityMap.set(pageNumber, { ...quality, ocrRepaired: true });
+      console.log(`[PDF] Página ${pageNumber}: OCR completado`);
+    } else {
+      console.log(`[PDF] Página ${pageNumber}: OCR no se pudo ejecutar`);
+    }
+  } else {
+    console.log(`[PDF] Página ${pageNumber}: texto legible, sin OCR necesario`);
+  }
 
   if (onPageRendered) onPageRendered(pageNumber);
 }

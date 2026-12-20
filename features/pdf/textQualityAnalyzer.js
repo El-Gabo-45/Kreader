@@ -124,16 +124,20 @@ export function analyzeTextQuality(extractedText, textItems = []) {
   details.textDensity = estimateTextDensity(textItems);
 
   // Puntuación compuesta: 1 = texto bueno, 0 = texto muy corrupto
-  // Penalizamos fuertemente los caracteres de reemplazo y de control
   let score = 1;
 
   score -= replacementRatio * 0.5;
-  score -= controlRatio * 0.3;
+
+  // Cualquier carácter de control es sospechoso: penalizar fuertemente
+  if (controlRatio > 0) {
+    score -= Math.min(controlRatio * 0.8, 0.6);
+  }
+
   score -= privateUseRatio * 0.2;
 
   // Si hay muy poco texto alfanumérico, bajar la puntuación
-  if (alnumRatio < 0.2 && length > 10) {
-    score -= 0.2;
+  if (alnumRatio < 0.3 && length > 10) {
+    score -= 0.3;
   }
 
   // Si la densidad de texto es muy baja, puede indicar glifos sueltos sin mapeo
@@ -143,8 +147,8 @@ export function analyzeTextQuality(extractedText, textItems = []) {
 
   score = Math.max(0, Math.min(1, score));
 
-  // Umbral: menor a 0.4 se considera corrupto
-  const isCorrupt = score < 0.4;
+  // Umbral: menor a 0.6 se considera corrupto (más sensible)
+  const isCorrupt = score < 0.6 || details.controlChars > 0;
 
   return { score, isCorrupt, details };
 }

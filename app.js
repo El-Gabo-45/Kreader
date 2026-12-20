@@ -14,6 +14,7 @@ import { initPresentation } from "./features/viewer/presentationController.js";
 import { initThickness } from "./features/annotations/thicknessController.js";
 import { initScrollMode } from "./features/pdf/scrollModeController.js";
 import { initGrab } from "./features/viewer/grabController.js";
+import pdfDebug from "./features/pdf/debug.js";
 
 function initFilename(url) {
   const input = document.querySelector(".toolbar__input--filename");
@@ -25,6 +26,8 @@ export async function initApp({ dom, pdf, url }) {
   initFilename(url);
   setOverlayContainer(dom.viewer);
   setCurrentPageGetter(pdf.getCurrentPage);
+
+  pdfDebug.registerRenderer(pdf);
 
   createToolbarController(dom.toolbar);
   createColorPickerController({ inputs: dom.colorInputs });

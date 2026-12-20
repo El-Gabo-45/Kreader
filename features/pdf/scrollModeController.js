@@ -1,6 +1,8 @@
 import { setScrollMode } from "../../shared/state/scrollModeState.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { renderSearchAnnotations } from "../search/engine.js";
+import { analyzeTextQuality } from "./textQualityAnalyzer.js";
+import { repairTextLayerIfCorrupt } from "./ocr.js";
 
 const PAGE_STORAGE_KEY = "pdf_last_page";
 const DEFAULT_SCALE = 1.5;
@@ -153,12 +155,14 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
 
     wrapper.style.width = viewport.width + "px";
     wrapper.style.height = viewport.height + "px";
+    wrapper.style.position = "relative";
     wrapper.style.setProperty("--scale-factor", scale);
     wrapper.innerHTML = "";
 
     const canvas = document.createElement("canvas");
     canvas.width = viewport.width;
     canvas.height = viewport.height;
+    canvas.style.pointerEvents = "none";
     await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
 
     const textLayer = document.createElement("div");
@@ -170,14 +174,37 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
       height: ${viewport.height}px;
       pointer-events: auto;
       user-select: text;
+      z-index: 2;
     `;
 
     const textContent = await page.getTextContent();
-    await window["pdfjs-dist/build/pdf"].renderTextLayer({
+    const pdfjsLibInstance = window.pdfjsLib;
+    await pdfjsLibInstance.renderTextLayer({
       textContentSource: textContent,
       container: textLayer,
       viewport,
     }).promise;
+
+    // Analizar calidad del texto extraído sin IA
+    const extractedText = textLayer.textContent || "";
+    const quality = analyzeTextQuality(extractedText, textContent.items || []);
+
+    console.log(
+      `[PDF] Página ${pageNum}: calidad=${quality.score.toFixed(2)}, corrupto=${quality.isCorrupt}, texto="${extractedText.substring(0, 80)}"`,
+    );
+
+    // Si el texto está corrupto (fuentes con ToUnicode roto), reconstruir con OCR
+    if (quality.isCorrupt) {
+      console.log(`[PDF] Página ${pageNum}: ejecutando OCR para reconstruir texto...`);
+      const repaired = await repairTextLayerIfCorrupt({ textLayer, page, viewport });
+      if (repaired) {
+        console.log(`[PDF] Página ${pageNum}: OCR completado`);
+      } else {
+        console.log(`[PDF] Página ${pageNum}: OCR no se pudo ejecutar`);
+      }
+    } else {
+      console.log(`[PDF] Página ${pageNum}: texto legible, sin OCR necesario`);
+    }
 
     wrapper.appendChild(canvas);
     wrapper.appendChild(textLayer);
@@ -266,7 +293,8 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
 
       const textContent = await page.getTextContent();
       textLayer.innerHTML = "";
-      await window["pdfjs-dist/build/pdf"].renderTextLayer({
+      const pdfjsLibInstance = window.pdfjsLib;
+      await pdfjsLibInstance.renderTextLayer({
         textContentSource: textContent,
         container: textLayer,
         viewport,
