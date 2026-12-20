@@ -122,9 +122,3 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
 function clamp(n, min, max) {
   return Math.min(Math.max(n, min), max);
 }
-
-function fractionToPage(fraction, total) {
-  if (typeof fraction !== "number" || !Number.isFinite(fraction) || total <= 0) return 1;
-  const page = Math.floor(fraction * total) + 1;
-  return clamp(page, 1, total);
-}

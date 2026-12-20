@@ -28,7 +28,7 @@ function initFilename(url, fileName) {
   input.value = clean;
 }
 
-export async function initApp({ dom, pdf, url, fileName, docType = "pdf" }) {
+export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pdf" }) {
   initFilename(url, fileName);
   setOverlayContainer(dom.viewer);
   setCurrentPageGetter(pdf.getCurrentPage);
