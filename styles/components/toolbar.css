@@ -27,3 +27,55 @@
 .toolbar__button:focus-visible {
   outline: none;
 }
+
+
+.toolbar__ocr-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.toolbar__button--ocr {
+  height: 2rem;
+  min-width: 2.65rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.toolbar__button--ocr:hover:not(:disabled) {
+  background: var(--input-bg);
+}
+.toolbar__button--ocr:disabled {
+  cursor: progress;
+  opacity: 0.55;
+}
+.toolbar__ocr-language {
+  box-sizing: border-box;
+  max-width: 8.25rem;
+  height: 2rem;
+  padding: 0 0.35rem;
+  border: 1px solid var(--border-color);
+  border-radius: 0.35rem;
+  color: var(--text-color);
+  background: var(--input-bg);
+  font-size: 0.68rem;
+}
+.toolbar__ocr-status {
+  max-width: 8rem;
+  overflow: hidden;
+  color: var(--text-color);
+  font-size: 0.65rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolbar__ocr-status[data-state="success"] { color: #238636; }
+.toolbar__ocr-status[data-state="error"] { color: #c0392b; }
+@media (max-width: 900px) {
+  .toolbar__ocr-status { display: none; }
+}
+@media (max-width: 640px) {
+  .toolbar__ocr-language { max-width: 6rem; }
+}

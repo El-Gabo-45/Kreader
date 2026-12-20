@@ -1,6 +1,7 @@
 import { defineConfig } from "vite-plus/config";
 
 export default defineConfig({
+  base: "./",
   // Configuración del servidor de desarrollo (Vite)
   server: {
     port: 5173,
@@ -31,9 +32,4 @@ export default defineConfig({
     enable: true,
   },
 
-  // Excluir pdfjs-dist de la optimización de dependencias porque
-  // su bundle legacy no es un módulo ES compatible con Vite.
-  optimizeDeps: {
-    exclude: ["pdfjs-dist", "pdfjs-dist/legacy"],
-  },
 });

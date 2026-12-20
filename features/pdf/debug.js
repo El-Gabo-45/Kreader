@@ -100,12 +100,12 @@ export async function forceOCR(pageNumber) {
       force: true,
     });
 
-    if (repaired) {
+    if (repaired?.repaired) {
       const after = textLayer.textContent || "";
-      console.log(`[DEBUG] OCR completado. ${after.length} caracteres reconstruidos`);
+      console.log(`[DEBUG] OCR completado. ${repaired.wordCount} palabras reconstruidas`);
       console.log(`[DEBUG] Texto después del OCR:`, after.substring(0, 200));
     } else {
-      console.log("[DEBUG] El OCR no se ejecutó o falló");
+      console.log("[DEBUG] OCR sin cambios:", repaired?.error || "operación cancelada o sin palabras");
     }
   } catch (err) {
     console.error("[DEBUG] Error forzando OCR:", err);

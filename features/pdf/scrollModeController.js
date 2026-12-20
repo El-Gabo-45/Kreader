@@ -2,7 +2,7 @@ import { setScrollMode } from "../../shared/state/scrollModeState.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { renderSearchAnnotations } from "../search/engine.js";
 import { analyzeTextQuality } from "./textQualityAnalyzer.js";
-import { repairTextLayerIfCorrupt } from "./ocr.js";
+import { applyCachedOCR, repairTextLayerIfCorrupt } from "./ocr.js";
 
 const PAGE_STORAGE_KEY = "pdf_last_page";
 const DEFAULT_SCALE = 1.5;
@@ -10,7 +10,7 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 4.0;
 const SCALE_STEP = 0.25;
 
-export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
+export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
   const btn = document.querySelector(".toolbar__button--scroll-mode");
   if (!btn) return;
 
@@ -148,13 +148,21 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
 
   async function renderWrapper(wrapper) {
     const pageNum = parseInt(wrapper.dataset.page);
-    const page = await doc.getPage(pageNum);
-    const viewport = page.getViewport({ scale });
+    const renderToken = (Number(wrapper.dataset.renderToken) || 0) + 1;
+    wrapper.dataset.renderToken = String(renderToken);
+    let textLayer = null;
+    let textLayerAttached = false;
+    const isCurrentRender = () =>
+      wrapper.dataset.renderToken === String(renderToken) &&
+      (!textLayerAttached || (textLayer && wrapper.contains(textLayer)));
 
+    const page = await doc.getPage(pageNum);
+    if (!isCurrentRender()) return;
+    const viewport = page.getViewport({ scale });
     const savedImages = Array.from(wrapper.querySelectorAll(".annotation-image"));
 
-    wrapper.style.width = viewport.width + "px";
-    wrapper.style.height = viewport.height + "px";
+    wrapper.style.width = `${viewport.width}px`;
+    wrapper.style.height = `${viewport.height}px`;
     wrapper.style.position = "relative";
     wrapper.style.setProperty("--scale-factor", scale);
     wrapper.innerHTML = "";
@@ -164,8 +172,9 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
     canvas.height = viewport.height;
     canvas.style.pointerEvents = "none";
     await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+    if (!isCurrentRender()) return;
 
-    const textLayer = document.createElement("div");
+    textLayer = document.createElement("div");
     textLayer.className = "textLayer";
     textLayer.style.cssText = `
       position: absolute;
@@ -185,31 +194,34 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
       viewport,
     }).promise;
 
-    // Analizar calidad del texto extraído sin IA
-    const extractedText = textLayer.textContent || "";
-    const quality = analyzeTextQuality(extractedText, textContent.items || []);
+    textLayer.dataset.pageNumber = String(pageNum);
+    const cached = applyCachedOCR({ page, textLayer, viewport });
+    const quality = analyzeTextQuality(textLayer.textContent || "", textContent.items || []);
 
-    console.log(
-      `[PDF] Página ${pageNum}: calidad=${quality.score.toFixed(2)}, corrupto=${quality.isCorrupt}, texto="${extractedText.substring(0, 80)}"`,
-    );
-
-    // Si el texto está corrupto (fuentes con ToUnicode roto), reconstruir con OCR
-    if (quality.isCorrupt) {
-      console.log(`[PDF] Página ${pageNum}: ejecutando OCR para reconstruir texto...`);
-      const repaired = await repairTextLayerIfCorrupt({ textLayer, page, viewport });
-      if (repaired) {
-        console.log(`[PDF] Página ${pageNum}: OCR completado`);
-      } else {
-        console.log(`[PDF] Página ${pageNum}: OCR no se pudo ejecutar`);
-      }
-    } else {
-      console.log(`[PDF] Página ${pageNum}: texto legible, sin OCR necesario`);
-    }
-
+    if (!isCurrentRender()) return;
     wrapper.appendChild(canvas);
     wrapper.appendChild(textLayer);
-
+    textLayerAttached = true;
     for (const img of savedImages) wrapper.appendChild(img);
+
+    // OCR asíncrono después de insertar la página: el scroll no espera al motor.
+    if (!cached && quality.isCorrupt) {
+      repairTextLayerIfCorrupt({
+        textLayer,
+        page,
+        viewport,
+        isCurrent: isCurrentRender,
+      }).then((result) => {
+        if (isCurrentRender() && result.repaired) {
+          console.info(`[OCR] Página ${pageNum}: ${result.wordCount} palabras reconstruidas.`);
+          renderSearchAnnotations(pageNum);
+        } else if (isCurrentRender() && result.error) {
+          console.warn(`[OCR] Página ${pageNum}: ${result.error}`);
+        }
+      }).catch((error) => {
+        if (isCurrentRender()) console.error(`[OCR] Página ${pageNum}:`, error);
+      });
+    }
   }
 
   async function rerenderAll() {
@@ -276,6 +288,10 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
 
   async function renderCurrentPageInViewer(pageNumber) {
     try {
+      if (pdf?.renderPage) {
+        await pdf.renderPage(pageNumber);
+        return;
+      }
       const page = await doc.getPage(pageNumber);
       const viewport = page.getViewport({ scale: DEFAULT_SCALE });
       const canvas = document.getElementById("pdf-canvas");
@@ -299,6 +315,8 @@ export function initScrollMode({ pdfDoc, url, getCurrentPage }) {
         container: textLayer,
         viewport,
       }).promise;
+      textLayer.dataset.pageNumber = String(pageNumber);
+      applyCachedOCR({ page, textLayer, viewport });
 
       renderAnnotations(viewer, pageNumber);
       renderSearchAnnotations(pageNumber);

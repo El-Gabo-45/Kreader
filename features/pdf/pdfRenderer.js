@@ -18,6 +18,7 @@ import {
   setScale,
   getRotation,
   setRotation,
+  runOCRForPage,
 } from "./pageRenderer.js";
 
 let currentPage = 1;
@@ -30,10 +31,13 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   }
 
   const pdfDoc = await loadPDF(url);
+  setScale(1.5);
+  setRotation(0);
+  currentPage = 1;
 
   const api = {
-    renderPage: (pageNumber, animate = false) =>
-      renderPageImpl({
+    renderPage: async (pageNumber, animate = false) => {
+      const rendered = await renderPageImpl({
         pageNumber,
         canvas,
         textLayer,
@@ -42,9 +46,10 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         pdfDoc,
         onPageRendered,
         animate,
-      }).then(() => {
-        currentPage = pageNumber;
-      }),
+      });
+      if (rendered) currentPage = pageNumber;
+      return rendered;
+    },
     zoomIn: () => {
       zoomInImpl();
       renderPageImpl({
@@ -109,6 +114,18 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     getPdfDoc: () => pdfDoc,
     getPdfUrl: () => url,
     isLoaded: () => pdfDoc !== null,
+    runOCR: (pageNumber = currentPage, options = {}) =>
+      runOCRForPage({
+        pageNumber,
+        pdfDoc,
+        canvas,
+        textLayer,
+        onPageRendered,
+        ...options,
+      }).then((result) => {
+        if (result.repaired) currentPage = pageNumber;
+        return result;
+      }),
   };
 
   return api;

@@ -1,158 +1,80 @@
 /**
- * features/pdf/textQualityAnalyzer.js
- *
- * Analiza la calidad del texto extraído por PDF.js sin usar IA.
- *
- * Detecta:
- * - Porcentaje de caracteres de reemplazo (� U+FFFD)
- * - Caracteres de control inesperados
- * - Caracteres Unicode de uso privado sospechosos (Private Use Area)
- * - Cantidad de texto recuperado
- * - Consistencia entre el texto y su distribución espacial
- *
- * Devuelve una puntuación de 0 a 1 y una bandera booleana `isCorrupt`.
- * Cuanto menor sea la puntuación, peor es la calidad del texto extraído.
+ * Analiza la fiabilidad de la capa de texto de PDF.js sin asumir que el PDF
+ * use alfabeto latino. Detecta caracteres de reemplazo, controles, PUA y
+ * secuencias típicas de texto mal decodificado (mojibake).
  */
+const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/gu;
+const PRIVATE_USE = /[\ue000-\uf8ff\u{f0000}-\u{ffffd}\u{100000}-\u{10fffd}]/gu;
+const MOJIBAKE = /(?:Ã[\u00a0-\uffff]|Â[\u00a0-\uffff]|â€|ï¿½|ðŸ)/gu;
+const ALNUM = /[\p{L}\p{N}]/gu;
 
-const REPLACEMENT_CHAR = "\ufffd";
-const CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/;
-const PRIVATE_USE_AREA_RE = /[\ue000-\uf8ff]/;
-
-function countReplacementChars(text) {
-  let count = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 0xfffd) count++;
-  }
-  return count;
+function count(text, expression) {
+  return (text.match(expression) || []).length;
 }
 
-function countControlChars(text) {
-  let count = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (CONTROL_CHAR_RE.test(text[i])) count++;
-  }
-  return count;
-}
-
-function countPrivateUseChars(text) {
-  let count = 0;
-  for (let i = 0; i < text.length; i++) {
-    if (PRIVATE_USE_AREA_RE.test(text[i])) count++;
-  }
-  return count;
-}
-
-function countAlnumChars(text) {
-  let count = 0;
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (
-      (code >= 0x30 && code <= 0x39) || // 0-9
-      (code >= 0x41 && code <= 0x5a) || // A-Z
-      (code >= 0x61 && code <= 0x7a) || // a-z
-      (code >= 0xc0 && code <= 0xff) || // Latin-1 Supplement
-      (code >= 0x100 && code <= 0x17f) // Latin Extended-A
-    ) {
-      count++;
-    }
-  }
-  return count;
-}
-
-function estimateTextDensity(textItems) {
-  if (!textItems || textItems.length === 0) return 0;
-
+function estimateTextDensity(items) {
+  if (!Array.isArray(items) || !items.length) return 0;
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
-
-  for (const item of textItems) {
-    const transform = item.transform || [1, 0, 0, 1, 0, 0];
-    const x = transform[4];
-    const y = transform[5];
-
-    if (x < minX) minX = x;
-    if (x > maxX) maxX = x;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
+  for (const item of items) {
+    const transform = item?.transform;
+    if (!Array.isArray(transform) || transform.length < 6) continue;
+    const x = Number(transform[4]);
+    const y = Number(transform[5]);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
   }
-
-  const width = maxX - minX;
-  const height = maxY - minY;
-  const area = width * height;
-
-  if (area <= 0) return 0;
-
-  return textItems.length / Math.max(area, 1);
+  if (!Number.isFinite(minX)) return 0;
+  const area = (maxX - minX) * (maxY - minY);
+  return Number.isFinite(area) && area > 0 ? items.length / Math.max(area, 1) : 0;
 }
 
-/**
- * Analiza la calidad del texto extraído de una página PDF.
- *
- * @param {string} extractedText - Texto plano extraído
- * @param {Array} textItems - Items de getTextContent().items con transform, str, dir, etc.
- * @returns {Object} { score: number, isCorrupt: boolean, details: Object }
- */
-export function analyzeTextQuality(extractedText, textItems = []) {
-  const text = extractedText || "";
-  const length = text.length;
-
+export function analyzeTextQuality(value, textItems = []) {
+  const text = String(value || "");
+  const length = Array.from(text).length;
   const details = {
     length,
-    replacementChars: 0,
-    controlChars: 0,
-    privateUseChars: 0,
-    alnumChars: 0,
-    textDensity: 0,
+    replacementChars: count(text, /\ufffd/gu),
+    controlChars: count(text, CONTROL),
+    privateUseChars: count(text, PRIVATE_USE),
+    mojibakeMarkers: count(text, MOJIBAKE),
+    alnumChars: count(text, ALNUM),
+    textDensity: estimateTextDensity(textItems),
   };
 
-  if (length === 0) {
-    return { score: 0, isCorrupt: true, details };
-  }
-
-  details.replacementChars = countReplacementChars(text);
-  details.controlChars = countControlChars(text);
-  details.privateUseChars = countPrivateUseChars(text);
-  details.alnumChars = countAlnumChars(text);
+  if (!length) return { score: 0, isCorrupt: true, details };
 
   const replacementRatio = details.replacementChars / length;
   const controlRatio = details.controlChars / length;
-  const privateUseRatio = details.privateUseChars / length;
+  const privateRatio = details.privateUseChars / length;
   const alnumRatio = details.alnumChars / length;
 
-  details.textDensity = estimateTextDensity(textItems);
-
-  // Puntuación compuesta: 1 = texto bueno, 0 = texto muy corrupto
   let score = 1;
+  score -= replacementRatio * 0.7;
+  score -= Math.min(controlRatio * 1.2, 0.8);
+  score -= Math.min(privateRatio * 0.8, 0.6);
+  score -= Math.min(details.mojibakeMarkers / length, 0.5);
 
-  score -= replacementRatio * 0.5;
+  if (alnumRatio < 0.25 && length > 12) score -= 0.35;
+  else if (alnumRatio < 0.4 && length > 80) score -= 0.15;
 
-  // Cualquier carácter de control es sospechoso: penalizar fuertemente
-  if (controlRatio > 0) {
-    score -= Math.min(controlRatio * 0.8, 0.6);
-  }
-
-  score -= privateUseRatio * 0.2;
-
-  // Si hay muy poco texto alfanumérico, bajar la puntuación
-  if (alnumRatio < 0.3 && length > 10) {
-    score -= 0.3;
-  }
-
-  // Si la densidad de texto es muy baja, puede indicar glifos sueltos sin mapeo
-  if (details.textDensity < 0.001 && textItems.length > 5) {
-    score -= 0.1;
-  }
-
+  // La densidad es solo una señal débil: tablas y diagramas suelen ser dispersos.
+  if (details.textDensity < 0.0001 && textItems.length > 10) score -= 0.05;
   score = Math.max(0, Math.min(1, score));
 
-  // Umbral: menor a 0.6 se considera corrupto (más sensible)
-  const isCorrupt = score < 0.6 || details.controlChars > 0;
+  const isCorrupt =
+    score < 0.7 ||
+    details.replacementChars > 0 ||
+    details.controlChars > 0 ||
+    details.privateUseChars > Math.max(2, length * 0.05) ||
+    details.mojibakeMarkers > 0;
 
   return { score, isCorrupt, details };
 }
 
-export default {
-  analyzeTextQuality,
-};
+export default { analyzeTextQuality };

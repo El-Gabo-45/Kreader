@@ -15,6 +15,7 @@ import { initThickness } from "./features/annotations/thicknessController.js";
 import { initScrollMode } from "./features/pdf/scrollModeController.js";
 import { initGrab } from "./features/viewer/grabController.js";
 import pdfDebug from "./features/pdf/debug.js";
+import { initOCRController } from "./features/pdf/ocrController.js";
 
 function initFilename(url) {
   const input = document.querySelector(".toolbar__input--filename");
@@ -36,6 +37,7 @@ export async function initApp({ dom, pdf, url }) {
   initPopups();
   initZoom({ pdf });
   initPageController({ pdf, totalPages: pdf.totalPages });
+  initOCRController({ pdf });
   initRotation({ pdf });
   initColorSelection();
   initSelection({
@@ -49,6 +51,6 @@ export async function initApp({ dom, pdf, url }) {
   if (url) initPresentation({ pdf, pdfDoc, url });
   initTheme();
   initThickness();
-  if (url) initScrollMode({ pdfDoc, getCurrentPage: pdf.getCurrentPage });
+  if (url) initScrollMode({ pdf, pdfDoc, getCurrentPage: pdf.getCurrentPage });
   initGrab();
 }

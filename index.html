@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Web Page</title>
+    <title>Kreader — Lector PDF</title>
     <link rel="stylesheet" href="styles/main.css" />
     <link
       rel="stylesheet"
@@ -74,6 +74,33 @@
           aria-label="Text to speech"
           data-icon="speaker"
         ></button>
+        <div class="toolbar__ocr-controls">
+          <button
+            class="toolbar__button toolbar__button--ocr"
+            id="pdf-ocr-btn"
+            type="button"
+            aria-label="Reconstruir el texto de esta página con OCR"
+            title="Reconstruir el texto de la página con OCR"
+          >OCR</button>
+          <select
+            class="toolbar__ocr-language"
+            id="pdf-ocr-language"
+            aria-label="Idioma del reconocimiento OCR"
+          >
+            <option value="spa+eng">Español + inglés</option>
+            <option value="spa">Español</option>
+            <option value="eng">Inglés</option>
+            <option value="por">Português</option>
+            <option value="fra">Français</option>
+            <option value="deu">Deutsch</option>
+            <option value="ita">Italiano</option>
+            <option value="jpn">日本語</option>
+            <option value="chi_sim">中文简体</option>
+            <option value="kor">한국어</option>
+            <option value="rus">Русский</option>
+          </select>
+          <span id="pdf-ocr-status" class="toolbar__ocr-status" role="status" aria-live="polite"></span>
+        </div>
         <div class="toolbar__popup"></div>
         <button class="toolbar__button toolbar__button--themeswitch" aria-label="Toggle theme">
           <span data-icon="moon"></span>
