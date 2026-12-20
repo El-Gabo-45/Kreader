@@ -28,7 +28,8 @@
   },
   "dependencies": {
     "foliate-js": "github:johnfactotum/foliate-js",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

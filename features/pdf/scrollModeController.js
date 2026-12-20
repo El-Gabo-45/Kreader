@@ -26,14 +26,22 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     }
     if (doc) return doc;
     if (!pdfLoading && url) {
-      const getDocResult = pdfjsLib.getDocument(url);
+      // Prefer global mock (tests) when present, else module import.
+      const pdfjs = globalThis.pdfjsLib?.getDocument ? globalThis.pdfjsLib : pdfjsLib;
+      const getDocResult = pdfjs.getDocument(url);
       if (getDocResult instanceof Promise) {
         pdfLoading = getDocResult.then((r) => (r.promise ? r.promise : r));
       } else {
         pdfLoading = Promise.resolve(getDocResult.promise ? getDocResult.promise : getDocResult);
       }
     }
-    if (pdfLoading) doc = await pdfLoading;
+    if (pdfLoading) {
+      try {
+        doc = await pdfLoading;
+      } catch {
+        doc = null;
+      }
+    }
     return doc;
   };
 
