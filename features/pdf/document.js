@@ -4,9 +4,11 @@
  * Importa pdfjs-dist como módulo ES (sin CDN). Los recursos del worker,
  * CMaps y fuentes se sirven desde public/pdfjs/ (100% local).
  */
-import * as pdfjsLib from "pdfjs-dist";
+import * as pdfjsModule from "pdfjs-dist";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = "./pdfjs/pdf.worker.mjs";
+function getPdfjsLib() {
+  return globalThis.pdfjsLib?.getDocument ? globalThis.pdfjsLib : pdfjsModule;
+}
 
 let pdfDoc = null;
 let url = null;
@@ -15,9 +17,16 @@ function resourceUrl(path) {
   return new URL(path, document.baseURI).href;
 }
 
-export { pdfjsLib };
+export { pdfjsModule as pdfjsLib };
 
 export async function loadPDF(pdfUrl, options = {}) {
+  const pdfjsLib = getPdfjsLib();
+
+  if (pdfjsLib?.GlobalWorkerOptions) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      options.workerSrc || resourceUrl("./pdfjs/pdf.worker.mjs");
+  }
+
   const documentOptions = {
     url: pdfUrl,
     cMapUrl: options.cMapUrl || resourceUrl("./pdfjs/cmaps/"),

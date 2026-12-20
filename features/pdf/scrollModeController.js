@@ -35,13 +35,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
         pdfLoading = Promise.resolve(getDocResult.promise ? getDocResult.promise : getDocResult);
       }
     }
-    if (pdfLoading) {
-      try {
-        doc = await pdfLoading;
-      } catch {
-        doc = null;
-      }
-    }
+    if (pdfLoading) doc = await pdfLoading;
     return doc;
   };
 

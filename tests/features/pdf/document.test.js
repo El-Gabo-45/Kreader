@@ -18,7 +18,7 @@ describe("document.js", () => {
 
     await expect(loadPDF("./sample.pdf")).resolves.toBe(pdfDocument);
     expect(window.pdfjsLib.GlobalWorkerOptions.workerSrc).toBe(
-      "https://example.github.io/Kreader/pdfjs/pdf.worker.js",
+      "https://example.github.io/Kreader/pdfjs/pdf.worker.mjs",
     );
     expect(getDocument).toHaveBeenCalledWith(
       expect.objectContaining({

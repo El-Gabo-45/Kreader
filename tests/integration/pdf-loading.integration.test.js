@@ -97,7 +97,7 @@ describe("PDF Loading Integration", () => {
 
     await expect(
       createPdfRenderer({ canvas, textLayer, viewer, url: "./test.pdf" }),
-    ).rejects.toThrow(/pdf\.js library not loaded/);
+    ).rejects.toThrow(/No se pudo cargar el PDF/);
   });
 
   it("debe manejar errores de carga de documento", async () => {
@@ -105,7 +105,7 @@ describe("PDF Loading Integration", () => {
 
     await expect(
       createPdfRenderer({ canvas, textLayer, viewer, url: "./test.pdf" }),
-    ).rejects.toThrow(/Failed to load PDF/);
+    ).rejects.toThrow(/No se pudo cargar el PDF/);
   });
 
   it("debe renderizar página y actualizar estado", async () => {
