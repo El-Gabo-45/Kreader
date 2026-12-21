@@ -38,11 +38,11 @@ export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pd
 
   pdfDebug.registerRenderer(pdf);
 
+  initPopups();
   createToolbarController(dom.toolbar);
   createColorPickerController({ inputs: dom.colorInputs });
 
   initSearch({ textLayer: dom.textLayer });
-  initPopups();
   initZoom({ pdf });
   const pageController = initPageController({ pdf, totalPages: pdf.totalPages });
   initSidebarMenu({ pdf, pageController });

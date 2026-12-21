@@ -54,6 +54,15 @@
   background-color: var(--button-active);
 }
 
+.toolbar__button--active,
+.toolbar__button--active:hover {
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 0 12px 1px var(--accent-soft);
+}
+
 .toolbar__button:focus-visible,
 .toolbar__popup__search-button:focus-visible,
 .toolbar__popup__color:focus-visible,
@@ -107,13 +116,24 @@
 
 .toolbar__ocr-language {
   box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
   max-width: 13rem;
+  padding: 0.18rem 0.5rem;
   overflow: hidden;
-  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.72rem;
+  font-weight: 600;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.toolbar__ocr-language[hidden] {
+  display: none;
 }
 
 .toolbar__ocr-status {

@@ -2,10 +2,16 @@ import { clearMatches } from "../search/engine.js";
 
 const POPUP_VISIBLE_CLASS = "toolbar__popup--visible";
 const POPUP_SELECTOR = ".toolbar__popup";
+const TOOL_TOGGLE_SELECTOR = ".toolbar__button--highlight, .toolbar__button--underline";
+const ACTIVE_BUTTON_CLASS = "toolbar__button--active";
 
 // WeakMap para rastrear eventos de mousedown originados en botones de popup.
 // Evita asignar propiedades directamente a objetos Event (no permitido en jsdom moderno).
 const popupButtonEvents = new WeakMap();
+// Snapshot del estado activo en fase de captura: así el toggle funciona sin
+// depender del orden en que se registren los listeners de toolbar y popups.
+const activeToolAtClick = new WeakMap();
+const observedDocuments = new WeakSet();
 
 const MUTUAL_EXCLUSION_GROUPS = {
   text: [".toolbar__popup--highlight", ".toolbar__popup--underline"],
@@ -32,6 +38,7 @@ const POPUP_CONFIG = [
 ];
 
 export function initPopups() {
+  ensureActiveToolSnapshot();
   const colorisGuard = createColorisGuard();
   const shouldClose = createShouldClose(colorisGuard);
 
@@ -40,6 +47,21 @@ export function initPopups() {
 
   initPopupButtons(registry, popupMap);
   initGlobalCloseHandler(shouldClose, popupMap);
+}
+
+function ensureActiveToolSnapshot() {
+  if (observedDocuments.has(document)) return;
+  observedDocuments.add(document);
+
+  document.addEventListener(
+    "click",
+    (event) => {
+      const button = event.target?.closest?.(TOOL_TOGGLE_SELECTOR);
+      if (!button) return;
+      activeToolAtClick.set(event, button.classList.contains(ACTIVE_BUTTON_CLASS));
+    },
+    true,
+  );
 }
 
 function buildPopupRegistry() {
@@ -67,6 +89,12 @@ function initPopupButtons(registry, popupMap) {
 
     button.addEventListener("click", (e) => {
       e.stopPropagation();
+      const wasActive = activeToolAtClick.get(e) ?? button.classList.contains(ACTIVE_BUTTON_CLASS);
+      if (button.matches(TOOL_TOGGLE_SELECTOR) && wasActive) {
+        popup.classList.remove(POPUP_VISIBLE_CLASS);
+        button.blur();
+        return;
+      }
       togglePopup(popup, group, popupMap);
       button.blur();
     });

@@ -34,6 +34,7 @@ describe("toolbarController", () => {
     highlightBtn.click();
     expect(viewerState.tool).toBe("highlight");
     expect(highlightBtn.classList.contains("toolbar__button--active")).toBe(true);
+    expect(highlightBtn.getAttribute("aria-pressed")).toBe("true");
     expect(underlineBtn.classList.contains("toolbar__button--active")).toBe(false);
   });
 
@@ -43,6 +44,7 @@ describe("toolbarController", () => {
     highlightBtn.click();
     expect(viewerState.tool).toBe(null);
     expect(highlightBtn.classList.contains("toolbar__button--active")).toBe(false);
+    expect(highlightBtn.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("activar underline desactiva highlight", () => {
@@ -51,7 +53,9 @@ describe("toolbarController", () => {
     underlineBtn.click();
     expect(viewerState.tool).toBe("underline");
     expect(highlightBtn.classList.contains("toolbar__button--active")).toBe(false);
+    expect(highlightBtn.getAttribute("aria-pressed")).toBe("false");
     expect(underlineBtn.classList.contains("toolbar__button--active")).toBe(true);
+    expect(underlineBtn.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("click fuera de la barra desactiva todo (Escape también)", () => {

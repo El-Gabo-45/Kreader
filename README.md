@@ -95,8 +95,9 @@ página y no consume CPU en segundo plano.
   convertidos a coordenadas PDF, manteniéndose al cambiar el zoom o la rotación.
 - La capa reconstruida es transparente y seleccionable, igual que la capa nativa
   de PDF.js: no tapa ni modifica visualmente la página. Si no hay líneas válidas,
-  conserva intacta la capa original. La barra muestra únicamente el idioma de
-  reconocimiento activo (por ejemplo, `Español`).
+  conserva intacta la capa original. El idioma de reconocimiento (español y 31
+  idiomas latinos) solo aparece en la barra mientras se ejecuta el OCR iniciado
+  explícitamente.
 
 ## Recursos PDF.js
 

@@ -253,30 +253,32 @@ function showPdfMode(dom) {
   togglePdfOnlyControls(true);
 }
 
+const PDF_ONLY_CONTROLS = [
+  [".toolbar__button--rotateleft", "Disponible solo para documentos PDF"],
+  [".toolbar__button--rotateright", "Disponible solo para documentos PDF"],
+  [".toolbar__button--flip", "Disponible solo para documentos PDF"],
+  [".toolbar__button--scroll-mode", "Disponible solo para documentos PDF"],
+  [".toolbar__button--presentation", "Disponible solo para documentos PDF"],
+  [".toolbar__button--ocr", "OCR disponible solo en documentos PDF"],
+  [".toolbar__button--squiggly", "Disponible solo para documentos PDF"],
+  [".toolbar__button--strikeout", "Disponible solo para documentos PDF"],
+  [".toolbar__button--add-image", "Disponible solo para documentos PDF"],
+  [".toolbar__button--signature", "Disponible solo para documentos PDF"],
+  [".toolbar__button--search", "Disponible solo para documentos PDF"],
+  [".toolbar__button--grab", "Disponible solo para documentos PDF"],
+];
+
 function togglePdfOnlyControls(enabled) {
   // Controls that only make sense for PDF canvas rendering.
-  const selectors = [
-    ".toolbar__button--rotateleft",
-    ".toolbar__button--rotateright",
-    ".toolbar__button--flip",
-    ".toolbar__button--scroll-mode",
-    ".toolbar__button--presentation",
-    ".toolbar__button--ocr",
-    "#pdf-ocr-language",
-    ".toolbar__button--squiggly",
-    ".toolbar__button--strikeout",
-    ".toolbar__button--add-image",
-    ".toolbar__button--signature",
-    ".toolbar__button--search",
-    ".toolbar__button--grab",
-  ];
-
-  for (const sel of selectors) {
+  for (const [sel, disabledTitle] of PDF_ONLY_CONTROLS) {
     const el = document.querySelector(sel);
     if (!el) continue;
+    if (!el.hasAttribute("data-enabled-title")) {
+      el.dataset.enabledTitle = el.title || "";
+    }
     el.disabled = !enabled;
     el.style.opacity = enabled ? "" : "0.45";
-    el.title = enabled ? "" : "Disponible solo para PDF";
+    el.title = enabled ? el.dataset.enabledTitle : disabledTitle;
   }
 }
 

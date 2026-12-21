@@ -22,6 +22,7 @@ export function setupButtonClick(btn, onToggle) {
 
 export function setButtonActive(btn, isActive) {
   btn.classList.toggle(ACTIVE_CLASS, isActive);
+  btn.setAttribute("aria-pressed", String(Boolean(isActive)));
 }
 
 export function setupGlobalClickHandler(excludeSelectors, onOutsideClick, excludeElements = []) {
@@ -55,5 +56,5 @@ export function setupEscapeHandler(onEscape) {
 }
 
 export function deactivateButtons(buttons) {
-  buttons.forEach((btn) => btn.classList.remove(ACTIVE_CLASS));
+  buttons.forEach((btn) => setButtonActive(btn, false));
 }

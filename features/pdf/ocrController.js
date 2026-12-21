@@ -1,6 +1,9 @@
 export function initOCRController({ pdf }) {
   const button = document.getElementById("pdf-ocr-btn");
   const status = document.getElementById("pdf-ocr-status");
+  const language =
+    button?.closest(".toolbar__ocr-controls")?.querySelector(".toolbar__ocr-language") ??
+    document.querySelector(".toolbar__ocr-language");
   if (!button || !pdf?.runOCR) return;
 
   button.addEventListener("click", async () => {
@@ -10,6 +13,7 @@ export function initOCRController({ pdf }) {
       Math.min(pdf.totalPages, Number.parseInt(pageInput?.value, 10) || pdf.getCurrentPage()),
     );
 
+    if (language) language.hidden = false;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     status?.removeAttribute("data-state");
@@ -39,6 +43,7 @@ export function initOCRController({ pdf }) {
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
+      if (language) language.hidden = true;
     }
   });
 }
