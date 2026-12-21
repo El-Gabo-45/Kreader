@@ -135,6 +135,8 @@ export async function createEpubRenderer({
     runOCR: async () => ({ repaired: false, reason: "not-pdf" }),
 
     getBook: () => view.book,
+    getView: () => view,
+    goTo: (target) => view.goTo(target),
     getCfi: () => view.lastLocation?.cfi ?? null,
     getAnnotations: () => epubAnnotations.getAnnotations(),
     deleteAnnotation: (target) => epubAnnotations.removeAnnotation(target),

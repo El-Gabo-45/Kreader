@@ -15,6 +15,8 @@ import { initPresentation } from "./features/viewer/presentationController.js";
 import { initThickness } from "./features/annotations/thicknessController.js";
 import { initScrollMode } from "./features/pdf/scrollModeController.js";
 import { initGrab } from "./features/viewer/grabController.js";
+import { initKeyboardNavigation } from "./features/navigation/keyboardNavigation.js";
+import { initSidebarMenu } from "./features/navigation/sidebarMenu.js";
 import pdfDebug from "./features/pdf/debug.js";
 import { initOCRController } from "./features/pdf/ocrController.js";
 
@@ -43,6 +45,7 @@ export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pd
   initPopups();
   initZoom({ pdf });
   const pageController = initPageController({ pdf, totalPages: pdf.totalPages });
+  initSidebarMenu({ pdf, pageController });
   initAnnotationPanel({
     pdf,
     openPage: (page) => pageController?.setPage?.(page),
@@ -64,4 +67,5 @@ export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pd
   // Always init scroll mode; it no-ops until a PDF with a document is active.
   initScrollMode({ pdf, pdfDoc, url, getCurrentPage: pdf.getCurrentPage });
   initGrab();
+  initKeyboardNavigation({ pdf, pageController });
 }

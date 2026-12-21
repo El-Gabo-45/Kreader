@@ -66,7 +66,7 @@ function assetUrl(fileName) {
 async function getOcrEngine(onProgress) {
   if (!enginePromise) {
     enginePromise = (async () => {
-      onProgress?.({ status: "Cargando PaddleOCR PP-OCRv5 (primera ejecución)…" });
+      onProgress?.({ status: "Cargando OCR (primera ejecución)…" });
       const { PaddleOCR } = await import("@paddleocr/paddleocr-js");
       const engine = await PaddleOCR.create({
         textDetectionModelName: DETECTION_MODEL,
@@ -258,7 +258,7 @@ export async function runOCR({
       return { repaired: false, cancelled: true, wordCount: 0, lineCount: 0 };
     }
 
-    onProgress?.({ status: "Detectando y reconociendo texto con PP-OCRv5…" });
+    onProgress?.({ status: "Detectando y reconociendo texto…" });
     const results = await engine.predict(canvas);
     const result = Array.isArray(results) ? results[0] : results;
     const records = cacheRecognizedItems(result?.items, ocrViewport);
@@ -290,7 +290,7 @@ export async function runOCR({
       };
     }
 
-    onProgress?.({ status: `Texto reconstruido con PP-OCRv5: ${inserted} líneas.` });
+    onProgress?.({ status: `Texto reconstruido: ${inserted} líneas.` });
     return {
       repaired: true,
       wordCount: inserted,

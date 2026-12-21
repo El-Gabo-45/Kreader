@@ -72,6 +72,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     next: (...args) => rendererProxy._impl?.next?.(...args),
     prev: (...args) => rendererProxy._impl?.prev?.(...args),
     getBook: () => rendererProxy._impl?.getBook?.() ?? null,
+    getView: () => rendererProxy._impl?.getView?.() ?? null,
+    goTo: (...args) => rendererProxy._impl?.goTo?.(...args),
   };
 
   async function loadDocument(file, { silent = false, persist = true } = {}) {

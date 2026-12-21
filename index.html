@@ -19,27 +19,93 @@
   </head>
   <body>
     <nav class="toolbar" aria-label="Herramientas del lector">
-      <button
-        class="toolbar__button toolbar__button--sidebar"
-        aria-label="Toggle sidebar"
-        data-icon="pagesview"
-      ></button>
+      <div class="toolbar__button-wrapper toolbar__button-wrapper--navigation">
+        <button
+          class="toolbar__button toolbar__button--sidebar"
+          aria-label="Navigation menu"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="navigation-popup"
+          data-icon="pagesview"
+        ></button>
+        <div
+          class="toolbar__popup toolbar__popup--navigation"
+          id="navigation-popup"
+          role="dialog"
+          aria-label="Navigation"
+        >
+          <nav class="toolbar__popup__navigation-menu" aria-label="Navigation sections">
+            <button
+              type="button"
+              class="toolbar__button toolbar__popup__navigation-choice toolbar__button--pages"
+              data-view="pages"
+              aria-controls="navigation-pages"
+            >
+              <span
+                class="toolbar__popup__navigation-choice-icon"
+                data-icon="pages"
+                aria-hidden="true"
+              ></span>
+              <span class="toolbar__popup__navigation-choice-label">Pages</span>
+              <span class="toolbar__popup__navigation-chevron" aria-hidden="true">›</span>
+            </button>
+            <button
+              type="button"
+              class="toolbar__button toolbar__popup__navigation-choice toolbar__button--chapters"
+              data-view="chapters"
+              aria-controls="navigation-chapters"
+            >
+              <span
+                class="toolbar__popup__navigation-choice-icon"
+                data-icon="list"
+                aria-hidden="true"
+              ></span>
+              <span class="toolbar__popup__navigation-choice-label">Chapter titles</span>
+              <span class="toolbar__popup__navigation-chevron" aria-hidden="true">›</span>
+            </button>
+          </nav>
 
-      <section class="toolbar__popup">
-        <nav class="toolbar__popup toolbar__popup--options">
-          <button
-            class="toolbar__button toolbar__button--pages"
+          <section
+            class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--pages"
+            id="navigation-pages"
             aria-label="Pages"
-            data-icon="pages"
-          ></button>
-          <button
-            class="toolbar__button toolbar__button--chapters"
-            aria-label="Chapters"
-            data-icon="list"
-          ></button>
-        </nav>
-        <div class="toolbar__popup toolbar__popup--infoWrapper"></div>
-      </section>
+            hidden
+          >
+            <header class="toolbar__popup__navigation-header">
+              <button
+                type="button"
+                class="toolbar__popup__navigation-back"
+                aria-label="Back to menu"
+              >
+                <span data-icon="previous" aria-hidden="true"></span>
+              </button>
+              <span class="toolbar__popup__navigation-title">Pages</span>
+              <span class="toolbar__popup__navigation-count"></span>
+            </header>
+            <div class="toolbar__popup__pages-grid" role="list"></div>
+          </section>
+
+          <section
+            class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--chapters"
+            id="navigation-chapters"
+            aria-label="Chapter titles"
+            hidden
+          >
+            <header class="toolbar__popup__navigation-header">
+              <button
+                type="button"
+                class="toolbar__popup__navigation-back"
+                aria-label="Back to menu"
+              >
+                <span data-icon="previous" aria-hidden="true"></span>
+              </button>
+              <span class="toolbar__popup__navigation-title">Chapter titles</span>
+              <span class="toolbar__popup__navigation-count"></span>
+            </header>
+            <div class="toolbar__popup__chapters-list" role="list"></div>
+          </section>
+        </div>
+      </div>
 
       <section class="toolbar__tools toolbar__tools--secondary">
         <button
@@ -85,9 +151,7 @@
           >
             OCR
           </button>
-          <span class="toolbar__ocr-language" aria-label="Idiomas reconocidos">
-            PP-OCRv5 · Español y 31 idiomas latinos
-          </span>
+          <span class="toolbar__ocr-language" aria-label="Idioma reconocido"> Español </span>
           <span
             id="pdf-ocr-status"
             class="toolbar__ocr-status"

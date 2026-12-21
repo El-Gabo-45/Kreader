@@ -64,6 +64,18 @@ el cuaderno de Kindle: una lista consolidada, pulsar para volver al punto y
 borrado desde la propia entrada. La geometría de dibujo es común para PDF y
 EPUB, de modo que ambos motores renderizan las anotaciones de forma coherente.
 
+### Navegación por teclado y menú lateral
+
+Con un documento abierto se puede avanzar con `→`, `↓`, `Av Pág` o `Espacio`, y
+retroceder con `←`, `↑`, `Re Pág` o `Mayús+Espacio`; `Inicio` y `Fin` saltan a la
+primera y última página. La navegación se desactiva mientras se escribe en un
+campo, al usar el modo presentación o con el menú de navegación abierto.
+
+El botón de menú del extremo izquierdo de la barra abre dos submenús: **Pages**,
+con miniaturas de las páginas en PDF o una lista de secciones en libros, y
+**Chapter titles**, con el índice del EPUB o el outline del PDF. Pulsar cualquier
+entrada salta directamente a esa página o capítulo.
+
 ## OCR local (PaddleOCR PP-OCRv5)
 
 El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para
@@ -83,7 +95,8 @@ página y no consume CPU en segundo plano.
   convertidos a coordenadas PDF, manteniéndose al cambiar el zoom o la rotación.
 - La capa reconstruida es transparente y seleccionable, igual que la capa nativa
   de PDF.js: no tapa ni modifica visualmente la página. Si no hay líneas válidas,
-  conserva intacta la capa original.
+  conserva intacta la capa original. La barra muestra únicamente el idioma de
+  reconocimiento activo (por ejemplo, `Español`).
 
 ## Recursos PDF.js
 

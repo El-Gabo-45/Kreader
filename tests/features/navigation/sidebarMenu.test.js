@@ -1,0 +1,271 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
+import { initSidebarMenu } from "../../../features/navigation/sidebarMenu.js";
+
+function setupDom() {
+  document.body.innerHTML = `
+    <div class="toolbar__button-wrapper toolbar__button-wrapper--navigation">
+      <button
+        class="toolbar__button toolbar__button--sidebar"
+        aria-label="Navigation menu"
+        aria-expanded="false"
+        aria-controls="navigation-popup"
+      ></button>
+      <div class="toolbar__popup toolbar__popup--navigation" id="navigation-popup">
+        <nav class="toolbar__popup__navigation-menu">
+          <button
+            class="toolbar__button toolbar__popup__navigation-choice toolbar__button--pages"
+            data-view="pages"
+            aria-controls="navigation-pages"
+          >
+            Pages
+          </button>
+          <button
+            class="toolbar__button toolbar__popup__navigation-choice toolbar__button--chapters"
+            data-view="chapters"
+            aria-controls="navigation-chapters"
+          >
+            Chapter titles
+          </button>
+        </nav>
+        <section class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--pages" id="navigation-pages" hidden>
+          <header>
+            <button class="toolbar__popup__navigation-back">Back</button>
+            <span class="toolbar__popup__navigation-title">Pages</span>
+            <span class="toolbar__popup__navigation-count"></span>
+          </header>
+          <div class="toolbar__popup__pages-grid" role="list"></div>
+        </section>
+        <section class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--chapters" id="navigation-chapters" hidden>
+          <header>
+            <button class="toolbar__popup__navigation-back">Back</button>
+            <span class="toolbar__popup__navigation-title">Chapter titles</span>
+            <span class="toolbar__popup__navigation-count"></span>
+          </header>
+          <div class="toolbar__popup__chapters-list" role="list"></div>
+        </section>
+      </div>
+    </div>
+  `;
+  return {
+    button: document.querySelector(".toolbar__button--sidebar"),
+    popup: document.querySelector(".toolbar__popup--navigation"),
+    menu: document.querySelector(".toolbar__popup__navigation-menu"),
+    pagesChoice: document.querySelector(".toolbar__button--pages"),
+    chaptersChoice: document.querySelector(".toolbar__button--chapters"),
+    pagesView: document.querySelector(".toolbar__popup__navigation-submenu--pages"),
+    chaptersView: document.querySelector(".toolbar__popup__navigation-submenu--chapters"),
+    pagesGrid: document.querySelector(".toolbar__popup__pages-grid"),
+    chaptersList: document.querySelector(".toolbar__popup__chapters-list"),
+    pagesCount: document.querySelector(
+      ".toolbar__popup__navigation-submenu--pages .toolbar__popup__navigation-count",
+    ),
+    chaptersCount: document.querySelector(
+      ".toolbar__popup__navigation-submenu--chapters .toolbar__popup__navigation-count",
+    ),
+    backButtons: Array.from(document.querySelectorAll(".toolbar__popup__navigation-back")),
+  };
+}
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("sidebarMenu", () => {
+  let dom;
+  let menu;
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    dom = setupDom();
+  });
+
+  afterEach(() => {
+    menu?.destroy?.();
+    menu = null;
+    document.body.innerHTML = "";
+  });
+
+  it("abre/cierra el menú desde el botón lateral y expone aria-expanded", () => {
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 3 } });
+
+    dom.button.click();
+    expect(dom.popup.classList.contains("toolbar__popup--visible")).toBe(true);
+    expect(dom.button.getAttribute("aria-expanded")).toBe("true");
+
+    dom.button.click();
+    expect(dom.popup.classList.contains("toolbar__popup--visible")).toBe(false);
+    expect(dom.button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("cierra el menú al hacer clic fuera o pulsar Escape", () => {
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 3 } });
+
+    dom.button.click();
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    expect(dom.popup.classList.contains("toolbar__popup--visible")).toBe(false);
+
+    dom.button.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(dom.popup.classList.contains("toolbar__popup--visible")).toBe(false);
+  });
+
+  it("el submenú Pages lista las páginas y navega al pulsar una", () => {
+    const pageController = { setPage: vi.fn() };
+    menu = initSidebarMenu({
+      pdf: { type: "pdf", totalPages: 5, getCurrentPage: () => 2 },
+      pageController,
+    });
+
+    dom.button.click();
+    dom.pagesChoice.click();
+
+    expect(dom.menu.hidden).toBe(true);
+    expect(dom.pagesView.hidden).toBe(false);
+    expect(dom.chaptersView.hidden).toBe(true);
+    expect(dom.pagesCount.textContent).toBe("5 pages");
+
+    const items = dom.pagesGrid.querySelectorAll(".toolbar__popup__page-item");
+    expect(items).toHaveLength(5);
+    expect(items[1].classList.contains("toolbar__popup__page-item--active")).toBe(true);
+    expect(items[1].getAttribute("aria-current")).toBe("page");
+
+    items[3].click();
+    expect(pageController.setPage).toHaveBeenCalledWith(4);
+    expect(dom.popup.classList.contains("toolbar__popup--visible")).toBe(false);
+  });
+
+  it("el botón atrás vuelve al menú principal", () => {
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 4 } });
+    dom.button.click();
+    dom.pagesChoice.click();
+
+    dom.backButtons[0].click();
+    expect(dom.menu.hidden).toBe(false);
+    expect(dom.pagesView.hidden).toBe(true);
+    expect(dom.pagesChoice.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("actualiza la página activa al recibir kreader:page-sync", () => {
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 4, getCurrentPage: () => 1 } });
+    dom.button.click();
+    dom.pagesChoice.click();
+
+    document.dispatchEvent(new CustomEvent("kreader:page-sync", { detail: { page: 3, total: 4 } }));
+
+    const items = dom.pagesGrid.querySelectorAll(".toolbar__popup__page-item");
+    expect(items[2].classList.contains("toolbar__popup__page-item--active")).toBe(true);
+    expect(items[0].classList.contains("toolbar__popup__page-item--active")).toBe(false);
+  });
+
+  it("muestra los títulos de capítulos de un EPUB y navega con goTo", async () => {
+    const pdf = {
+      type: "epub",
+      totalPages: 3,
+      getBook: () => ({
+        toc: [
+          { label: "Capítulo 1", href: "c1.xhtml" },
+          {
+            label: "Capítulo 2",
+            href: "c2.xhtml",
+            subitems: [{ label: "Sección 2.1", href: "c2.xhtml#s1" }],
+          },
+        ],
+      }),
+      goTo: vi.fn(async () => ({})),
+    };
+    menu = initSidebarMenu({ pdf });
+
+    dom.button.click();
+    dom.chaptersChoice.click();
+    await flush();
+
+    expect(dom.chaptersView.hidden).toBe(false);
+    expect(dom.chaptersCount.textContent).toBe("3 chapters");
+    const items = Array.from(dom.chaptersList.querySelectorAll(".toolbar__popup__chapter-item"));
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Capítulo 1",
+      "Capítulo 2",
+      "Sección 2.1",
+    ]);
+    expect(items[2].style.getPropertyValue("--depth")).toBe("1");
+
+    items[2].click();
+    expect(pdf.goTo).toHaveBeenCalledWith("c2.xhtml#s1");
+    expect(dom.popup.classList.contains("toolbar__popup--visible")).toBe(false);
+  });
+
+  it("resuelve el outline de un PDF y navega a la página del capítulo", async () => {
+    const outline = [
+      {
+        title: "Introducción",
+        dest: "intro",
+        items: [{ title: "Detalles", dest: [{ num: 2 }], items: [] }],
+      },
+    ];
+    const doc = {
+      getOutline: vi.fn(async () => outline),
+      getDestination: vi.fn(async (name) =>
+        name === "intro" ? [{ num: 0 }, { name: "Fit" }] : null,
+      ),
+      getPageIndex: vi.fn(async (ref) => ref.num),
+    };
+    const pageController = { setPage: vi.fn() };
+    menu = initSidebarMenu({
+      pdf: { type: "pdf", totalPages: 6, getPdfDoc: () => doc },
+      pageController,
+    });
+
+    dom.button.click();
+    dom.chaptersChoice.click();
+    await flush();
+
+    const items = Array.from(dom.chaptersList.querySelectorAll(".toolbar__popup__chapter-item"));
+    expect(items).toHaveLength(2);
+    expect(items[0].querySelector(".toolbar__popup__chapter-label")?.textContent).toBe(
+      "Introducción",
+    );
+    expect(items[0].querySelector(".toolbar__popup__chapter-meta")?.textContent).toBe("Page 1");
+    expect(items[1].querySelector(".toolbar__popup__chapter-label")?.textContent).toBe("Detalles");
+    expect(items[1].querySelector(".toolbar__popup__chapter-meta")?.textContent).toBe("Page 3");
+
+    items[1].click();
+    expect(pageController.setPage).toHaveBeenCalledWith(3);
+  });
+
+  it("muestra un estado vacío si no hay títulos de capítulos", async () => {
+    const doc = { getOutline: vi.fn(async () => []) };
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 2, getPdfDoc: () => doc } });
+
+    dom.button.click();
+    dom.chaptersChoice.click();
+    await flush();
+
+    expect(dom.chaptersList.textContent).toContain("No chapter titles found.");
+  });
+
+  it("usa flechas para recorrer el menú y llevar el foco al submenú", () => {
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 3, getCurrentPage: () => 2 } });
+    dom.button.click();
+    expect(document.activeElement).toBe(dom.pagesChoice);
+
+    dom.button.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(dom.chaptersChoice);
+
+    dom.pagesChoice.click();
+    expect(document.activeElement).toBe(
+      dom.pagesGrid.querySelector(".toolbar__popup__page-item--active"),
+    );
+  });
+
+  it("usa next/prev de página con el teclado de flechas dentro del menú", () => {
+    menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 3 } });
+    dom.button.click();
+
+    const first = dom.pagesChoice;
+    first.focus();
+    dom.popup.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
+    );
+    expect(document.activeElement).toBe(dom.chaptersChoice);
+  });
+});

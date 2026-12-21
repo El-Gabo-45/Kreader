@@ -13,7 +13,7 @@ export function initOCRController({ pdf }) {
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     status?.removeAttribute("data-state");
-    if (status) status.textContent = `Preparando PaddleOCR · página ${page}`;
+    if (status) status.textContent = `Preparando OCR · página ${page}`;
 
     try {
       const result = await pdf.runOCR(page, {
@@ -26,8 +26,7 @@ export function initOCRController({ pdf }) {
         if (status) status.textContent = "La página cambió durante el OCR. Vuelve a intentarlo.";
         status?.setAttribute("data-state", "error");
       } else if (result.repaired) {
-        if (status)
-          status.textContent = `PP-OCRv5 reconstruyó ${result.lineCount} líneas de texto.`;
+        if (status) status.textContent = `OCR reconstruyó ${result.lineCount} líneas de texto.`;
         status?.setAttribute("data-state", "success");
       } else {
         if (status) status.textContent = result.error || "No se detectó texto en esta página.";
