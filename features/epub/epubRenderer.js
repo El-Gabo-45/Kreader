@@ -5,7 +5,14 @@ import { setupEpubAnnotations } from "./epubAnnotations.js";
  * EPUB renderer backed by foliate-js (<foliate-view>).
  * Exposes a small API compatible with the rest of the app where possible.
  */
-export async function createEpubRenderer({ container, file, onRelocate, initialLocation = null }) {
+export async function createEpubRenderer({
+  container,
+  file,
+  onRelocate,
+  initialLocation = null,
+  initialAnnotations = [],
+  onAnnotationsChange = null,
+}) {
   container.innerHTML = "";
 
   const view = document.createElement("foliate-view");
@@ -49,13 +56,18 @@ export async function createEpubRenderer({ container, file, onRelocate, initialL
   });
 
   // Debe registrarse antes de init() para capturar el primer relocate.
-  const epubAnnotations = setupEpubAnnotations({ view });
+  const epubAnnotations = setupEpubAnnotations({
+    view,
+    initialAnnotations,
+    onChange: onAnnotationsChange,
+  });
 
   const location = normalizeInitialLocation(initialLocation, totalSections);
   await view.init({
     ...(location != null ? { lastLocation: location } : {}),
     showTextStart: true,
   });
+  epubAnnotations.refresh();
 
   // Si el renderer no emitió relocate durante init, sincronizamos la sección.
   const initialSection = view.renderer?.getContents?.()[0]?.index;
@@ -124,6 +136,9 @@ export async function createEpubRenderer({ container, file, onRelocate, initialL
 
     getBook: () => view.book,
     getCfi: () => view.lastLocation?.cfi ?? null,
+    getAnnotations: () => epubAnnotations.getAnnotations(),
+    deleteAnnotation: (target) => epubAnnotations.removeAnnotation(target),
+    goToAnnotation: (target) => epubAnnotations.goToAnnotation(target),
     destroy: () => {
       epubAnnotations.destroy();
       try {

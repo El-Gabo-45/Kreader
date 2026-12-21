@@ -17,12 +17,13 @@ function makeRange() {
   };
 }
 
-function createFixture({ fixed = false } = {}) {
+function createFixture({ fixed = false, initialAnnotations = [], onChange = null } = {}) {
   const view = document.createElement("div");
   const renderer = document.createElement("div");
   const doc = document.implementation.createHTMLDocument("book");
   const range = makeRange();
   let currentSelection = null;
+  const cfi = "epubcfi(/6/2!/4/2,/1:0,/1:4)";
 
   const fakeSelection = {
     get isCollapsed() {
@@ -41,8 +42,11 @@ function createFixture({ fixed = false } = {}) {
   });
   view.isFixedLayout = fixed;
   view.renderer = renderer;
-  view.getCFI = vi.fn(() => "epubcfi(/6/2!/4/2,/1:0,/1:4)");
+  view.getCFI = vi.fn(() => cfi);
   view.addAnnotation = vi.fn(() => Promise.resolve());
+  view.deleteAnnotation = vi.fn(() => Promise.resolve());
+  view.goTo = vi.fn(async () => {});
+  view.getProgressOf = vi.fn(() => ({ tocItem: { label: "Capítulo 1" } }));
   view.resolveNavigation = vi.fn(() => ({
     index: 0,
     anchor: () => range,
@@ -50,7 +54,11 @@ function createFixture({ fixed = false } = {}) {
   view.getContents = () => [{ index: 0, doc }];
   renderer.getContents = () => [{ index: 0, doc }];
 
-  const manager = setupEpubAnnotations({ view });
+  const manager = setupEpubAnnotations({
+    view,
+    initialAnnotations,
+    onChange,
+  });
   renderer.dispatchEvent(new CustomEvent("load", { detail: { doc, index: 0 } }));
 
   return {
@@ -58,6 +66,7 @@ function createFixture({ fixed = false } = {}) {
     renderer,
     doc,
     range,
+    cfi,
     manager,
     select() {
       currentSelection = range;
@@ -149,5 +158,72 @@ describe("epubAnnotations", () => {
     const overlay = fixture.doc.getElementById("kreader-epub-annotations");
     expect(overlay).not.toBeNull();
     expect(overlay.children.length).toBe(2);
+  });
+
+  it("restaura anotaciones iniciales con capítulo y las vuelve a dibujar", () => {
+    const fixture = createFixture({
+      initialAnnotations: [
+        {
+          id: "stored-1",
+          tool: "highlight",
+          color: "#ffff00",
+          thickness: 10,
+          cfi: "epubcfi(/6/2!/4/2,/1:0,/1:4)",
+          index: 0,
+          excerpt: "texto guardado",
+        },
+      ],
+    });
+
+    fixture.manager.refresh();
+
+    expect(fixture.view.addAnnotation).toHaveBeenCalledWith({
+      value: "epubcfi(/6/2!/4/2,/1:0,/1:4)",
+    });
+    expect(fixture.manager.getAnnotations()).toEqual([
+      expect.objectContaining({
+        id: "stored-1",
+        excerpt: "texto guardado",
+        chapter: "Capítulo 1",
+      }),
+    ]);
+  });
+
+  it("notifica cambios al crear y eliminar anotaciones", async () => {
+    const onChange = vi.fn();
+    const fixture = createFixture({ onChange });
+    viewerState.tool = "underline";
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+
+    expect(onChange).toHaveBeenCalled();
+    const stored = fixture.manager.getAnnotations();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ tool: "underline", chapter: "Capítulo 1" });
+    expect(typeof stored[0].id).toBe("string");
+
+    const removed = await fixture.manager.removeAnnotation(stored[0].id);
+    expect(removed).toBe(1);
+    expect(fixture.manager.annotations.size).toBe(0);
+    expect(fixture.view.deleteAnnotation).toHaveBeenCalledWith({ value: fixture.cfi });
+    expect(fixture.manager.getAnnotations()).toEqual([]);
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("navega a la anotación con view.goTo", async () => {
+    const fixture = createFixture({
+      initialAnnotations: [
+        {
+          id: "nav-1",
+          tool: "highlight",
+          cfi: "epubcfi(/6/2!/4/2,/1:0,/1:4)",
+          index: 0,
+        },
+      ],
+    });
+
+    await expect(fixture.manager.goToAnnotation("nav-1")).resolves.toBe(true);
+    expect(fixture.view.goTo).toHaveBeenCalledWith("epubcfi(/6/2!/4/2,/1:0,/1:4)");
+    await expect(fixture.manager.goToAnnotation("inexistente")).resolves.toBe(false);
   });
 });

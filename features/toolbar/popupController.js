@@ -14,6 +14,7 @@ const MUTUAL_EXCLUSION_GROUPS = {
     ".toolbar__popup--underline",
     ".toolbar__popup--addimage",
     ".toolbar__popup--signature",
+    ".toolbar__popup--annotations",
   ],
 };
 
@@ -23,6 +24,11 @@ const POPUP_CONFIG = [
   { button: ".toolbar__button--search", popup: ".toolbar__popup--search", group: "search" },
   { button: ".toolbar__button--addimage", popup: ".toolbar__popup--addimage", group: "primary" },
   { button: ".toolbar__button--signature", popup: ".toolbar__popup--signature", group: "primary" },
+  {
+    button: ".toolbar__button--annotations",
+    popup: ".toolbar__popup--annotations",
+    group: "primary",
+  },
 ];
 
 export function initPopups() {

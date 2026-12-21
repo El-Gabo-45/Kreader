@@ -1,6 +1,14 @@
+/**
+ * features/annotations/overlays.js - Overlays DOM para anotaciones de PDF.
+ *
+ * La geometría compartida se calcula en shared/annotations/geometry.js para
+ * mantener el mismo resultado que los libros renderizados con foliate-js.
+ */
+
+import { getAnnotationBar } from "../../shared/annotations/geometry.js";
+
 const ANNOTATION_CLASS = "annotation-overlay";
 
-// rect ahora es { left, top, width, height } ya calculado por renderer.js
 export function createOverlay(rect, ann) {
   const overlay = document.createElement("div");
   overlay.className = ANNOTATION_CLASS;
@@ -19,15 +27,16 @@ export function createOverlay(rect, ann) {
 }
 
 function buildOverlayStyle({ tool, color, left, top, width, height, thickness }) {
-  if (tool === "highlight") {
-    const h = height * (thickness / 10);
-    const t = top + height - h;
+  const bar = getAnnotationBar({ left, top, width, height }, { tool, thickness });
+  if (!bar) return "";
+
+  if (bar.tool === "highlight") {
     return `
       position:absolute;
-      left:${left}px;
-      top:${t}px;
-      width:${width}px;
-      height:${h}px;
+      left:${bar.left}px;
+      top:${bar.top}px;
+      width:${bar.width}px;
+      height:${bar.height}px;
       background-color:${color};
       mix-blend-mode:multiply;
       pointer-events:none;
@@ -35,18 +44,14 @@ function buildOverlayStyle({ tool, color, left, top, width, height, thickness })
     `;
   }
 
-  if (tool === "underline") {
-    return `
-      position:absolute;
-      left:${left}px;
-      top:${top + height - thickness}px;
-      width:${width}px;
-      height:${thickness}px;
-      background-color:${color};
-      pointer-events:none;
-      z-index:5;
-    `;
-  }
-
-  return "";
+  return `
+    position:absolute;
+    left:${bar.left}px;
+    top:${bar.top}px;
+    width:${bar.width}px;
+    height:${bar.height}px;
+    background-color:${color};
+    pointer-events:none;
+    z-index:5;
+  `;
 }

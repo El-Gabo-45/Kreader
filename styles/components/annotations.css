@@ -1,0 +1,209 @@
+/* Panel de anotaciones guardadas */
+
+.toolbar__popup--annotations {
+  display: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+  width: min(23rem, calc(100vw - 1.5rem));
+  max-height: min(30rem, calc(100vh - 6rem));
+  padding: 0.75rem;
+  left: auto;
+  right: 0;
+  transform: none;
+}
+
+.toolbar__popup--annotations.toolbar__popup--visible {
+  display: flex;
+  animation: popup-in-edge 0.15s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar__popup--annotations.toolbar__popup--visible {
+    animation: none;
+  }
+}
+
+.toolbar__popup--annotations::before {
+  left: auto;
+  right: calc(var(--btn-width) / 2 - 6px);
+  transform: rotate(45deg);
+}
+
+.toolbar__popup__annotations-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.toolbar__popup__annotations-title {
+  color: var(--text-color);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.toolbar__popup__annotations-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.toolbar__popup__annotations-filter {
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.toolbar__popup__annotations-filter:hover {
+  background-color: var(--button-hover);
+  color: var(--text-color);
+}
+
+.toolbar__popup__annotations-filter--active {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent);
+}
+
+.toolbar__popup__annotations-search {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background-color: var(--input-bg);
+  color: var(--text-color);
+  font-size: 0.85rem;
+}
+
+.toolbar__popup__annotations-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.annotation-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.annotation-group__title {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.annotation-item {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+}
+
+.annotation-item:hover {
+  border-color: var(--border-color);
+  background-color: var(--button-hover);
+}
+
+.annotation-item__main {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.45rem 0.5rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.annotation-item__main:focus-visible,
+.annotation-item__delete:focus-visible,
+.toolbar__popup__annotations-filter:focus-visible,
+.toolbar__popup__annotations-search:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.annotation-item__color {
+  flex: 0 0 auto;
+  width: 0.55rem;
+  height: 1.1rem;
+  margin-top: 0.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+}
+
+.annotation-item__color--underline {
+  height: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.annotation-item__content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.annotation-item__text {
+  color: var(--text-color);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.annotation-item__meta {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.annotation-item__delete {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.annotation-item__delete:hover {
+  background-color: var(--button-active);
+  color: var(--text-color);
+}
+
+.toolbar__popup__annotations-empty {
+  margin: 0;
+  padding: 0.5rem 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.toolbar__popup__annotations-empty[hidden] {
+  display: none;
+}

@@ -1,7 +1,12 @@
 import { viewerState, getColor } from "../../shared/state/viewerState.js";
+import {
+  ANNOTATION_TOOLS,
+  createAnnotationId,
+  getAnnotationBar,
+} from "../../shared/annotations/geometry.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-const ANNOTATION_TOOLS = new Set(["highlight", "underline"]);
+const MAX_EXCERPT_LENGTH = 200;
 
 function createSvgElement(tag) {
   return document.createElementNS(SVG_NS, tag);
@@ -11,23 +16,28 @@ function getThickness(tool) {
   return viewerState.thickness?.[tool] ?? (tool === "underline" ? 2 : 10);
 }
 
+function createSvgBarRect(tool, rect, thickness, color) {
+  const bar = getAnnotationBar(rect, { tool, thickness });
+  if (!bar) return null;
+  const el = createSvgElement("rect");
+  el.setAttribute("x", bar.left);
+  el.setAttribute("y", bar.top);
+  el.setAttribute("width", bar.width);
+  el.setAttribute("height", bar.height);
+  el.setAttribute("fill", color);
+  return el;
+}
+
 export function drawHighlight(rects, options = {}) {
   const { color = "#ffff00", thickness = 10 } = options;
   const group = createSvgElement("g");
   group.style.mixBlendMode = "multiply";
   group.style.opacity = "0.45";
-  const factor = Math.max(0.1, Number(thickness) || 10) / 10;
 
   for (const rect of rects || []) {
     if (!rect || rect.width < 1 || rect.height < 1) continue;
-    const height = rect.height * factor;
-    const el = createSvgElement("rect");
-    el.setAttribute("x", rect.left);
-    el.setAttribute("y", rect.top + rect.height - height);
-    el.setAttribute("width", rect.width);
-    el.setAttribute("height", height);
-    el.setAttribute("fill", color);
-    group.append(el);
+    const el = createSvgBarRect("highlight", rect, thickness, color);
+    if (el) group.append(el);
   }
   return group;
 }
@@ -35,17 +45,11 @@ export function drawHighlight(rects, options = {}) {
 export function drawUnderline(rects, options = {}) {
   const { color = "#000000", thickness = 2 } = options;
   const group = createSvgElement("g");
-  const stroke = Math.max(0.5, Number(thickness) || 2);
 
   for (const rect of rects || []) {
     if (!rect || rect.width < 1 || rect.height < 1) continue;
-    const el = createSvgElement("rect");
-    el.setAttribute("x", rect.left);
-    el.setAttribute("y", rect.top + rect.height - stroke);
-    el.setAttribute("width", rect.width);
-    el.setAttribute("height", stroke);
-    el.setAttribute("fill", color);
-    group.append(el);
+    const el = createSvgBarRect("underline", rect, thickness, color);
+    if (el) group.append(el);
   }
   return group;
 }
@@ -79,31 +83,22 @@ function createFixedOverlay(doc) {
 function buildFixedRectStyle(rect, annotation, doc) {
   const scrollX = doc?.defaultView?.scrollX ?? doc?.documentElement?.scrollLeft ?? 0;
   const scrollY = doc?.defaultView?.scrollY ?? doc?.documentElement?.scrollTop ?? 0;
-  const left = rect.left + scrollX;
-  const top = rect.top + scrollY;
+  const bar = getAnnotationBar(rect, annotation);
+  if (!bar) return null;
 
-  if (annotation.tool === "highlight") {
-    const factor = Math.max(0.1, Number(annotation.thickness) || 10) / 10;
-    const height = rect.height * factor;
-    return {
-      left,
-      top: top + rect.height - height,
-      width: rect.width,
-      height,
-      backgroundColor: annotation.color,
-      mixBlendMode: "multiply",
-      opacity: "0.45",
-    };
-  }
-
-  const stroke = Math.max(0.5, Number(annotation.thickness) || 2);
-  return {
-    left,
-    top: top + rect.height - stroke,
-    width: rect.width,
-    height: stroke,
+  const style = {
+    left: bar.left + scrollX,
+    top: bar.top + scrollY,
+    width: bar.width,
+    height: bar.height,
     backgroundColor: annotation.color,
   };
+
+  if (bar.tool === "highlight") {
+    style.mixBlendMode = "multiply";
+    style.opacity = "0.45";
+  }
+  return style;
 }
 
 function resolveRangeForAnnotation(view, annotation, doc) {
@@ -129,8 +124,9 @@ function paintFixedAnnotations(doc, index, annotations, view) {
     if (!range) continue;
     for (const rect of range.getClientRects()) {
       if (!rect || rect.width < 1 || rect.height < 1) continue;
-      const el = doc.createElement("div");
       const style = buildFixedRectStyle(rect, annotation, doc);
+      if (!style) continue;
+      const el = doc.createElement("div");
       Object.assign(el.style, {
         position: "absolute",
         left: `${style.left}px`,
@@ -147,17 +143,100 @@ function paintFixedAnnotations(doc, index, annotations, view) {
   }
 }
 
+function normalizeInitialAnnotation(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  if (!ANNOTATION_TOOLS.has(raw.tool)) return null;
+  const cfi = typeof raw.cfi === "string" ? raw.cfi.trim() : "";
+  if (!cfi) return null;
+  const index = Number(raw.index);
+  const annotation = {
+    id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : createAnnotationId(),
+    source: typeof raw.source === "string" && raw.source ? raw.source : "book",
+    tool: raw.tool,
+    color: typeof raw.color === "string" && raw.color ? raw.color : "#ffff00",
+    thickness: Number.isFinite(Number(raw.thickness))
+      ? Number(raw.thickness)
+      : raw.tool === "underline"
+        ? 2
+        : 10,
+    cfi,
+    index: Number.isFinite(index) && index >= 0 ? Math.round(index) : 0,
+    excerpt: typeof raw.excerpt === "string" ? raw.excerpt.slice(0, MAX_EXCERPT_LENGTH) : "",
+    createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
+  };
+  if (typeof raw.chapter === "string" && raw.chapter.trim()) {
+    annotation.chapter = raw.chapter.trim().slice(0, 200);
+  }
+  return annotation;
+}
+
+function resolveChapterLabel(view, index) {
+  const label = view.getProgressOf?.(index)?.tocItem?.label;
+  if (typeof label === "string" && label.trim()) return label.trim();
+  if (typeof index === "number" && Number.isFinite(index)) return `Section ${index + 1}`;
+  return "Book";
+}
+
 /**
  * Gestiona las anotaciones (resaltado/subrayado) de libros renderizados con
  * foliate-js. Usa el Overlayer nativo para libros reflowables y una capa
  * absoluta dentro del iframe para libros de maquetación fija.
  */
-export function setupEpubAnnotations({ view }) {
+export function setupEpubAnnotations({ view, initialAnnotations = [], onChange = null }) {
   const annotations = new Map();
   const docsByIndex = new Map();
   const attachedDocs = new Map();
   let destroyed = false;
   let refreshScheduled = false;
+
+  function seedInitialAnnotations() {
+    if (!Array.isArray(initialAnnotations)) return;
+    for (const raw of initialAnnotations) {
+      const annotation = normalizeInitialAnnotation(raw);
+      if (annotation) annotations.set(annotation.cfi, annotation);
+    }
+  }
+
+  seedInitialAnnotations();
+
+  function notifyChange() {
+    if (typeof onChange !== "function") return;
+    try {
+      onChange(getAnnotations());
+    } catch (error) {
+      console.warn("No se pudieron persistir las anotaciones del libro:", error);
+    }
+  }
+
+  function getAnnotations() {
+    return Array.from(annotations.values()).map((annotation) => ({
+      ...annotation,
+      chapter: annotation.chapter ?? resolveChapterLabel(view, annotation.index),
+    }));
+  }
+
+  function findAnnotation(target) {
+    if (!target) return null;
+    if (typeof target === "string") {
+      if (annotations.has(target)) return annotations.get(target);
+      for (const annotation of annotations.values()) {
+        if (annotation.id === target || annotation.cfi === target) return annotation;
+      }
+      return null;
+    }
+    if (target.cfi && annotations.has(target.cfi)) return annotations.get(target.cfi);
+    if (target.id) {
+      for (const annotation of annotations.values()) {
+        if (annotation.id === target.id) return annotation;
+      }
+    }
+    if (target.cfi) {
+      for (const annotation of annotations.values()) {
+        if (annotation.cfi === target.cfi) return annotation;
+      }
+    }
+    return null;
+  }
 
   function attachDocument(doc, index) {
     if (!doc) return;
@@ -187,12 +266,16 @@ export function setupEpubAnnotations({ view }) {
       if (!cfi) return;
 
       const annotation = {
+        id: createAnnotationId(),
+        source: "book",
         tool,
         color: getColor(),
         thickness: getThickness(tool),
         cfi,
         index: sectionIndex,
-        excerpt: range.toString().slice(0, 200),
+        excerpt: range.toString().replace(/\s+/g, " ").trim().slice(0, MAX_EXCERPT_LENGTH),
+        chapter: resolveChapterLabel(view, sectionIndex),
+        createdAt: Date.now(),
       };
       annotations.set(cfi, annotation);
       selection.removeAllRanges?.();
@@ -202,6 +285,7 @@ export function setupEpubAnnotations({ view }) {
       } else {
         applyReflowAnnotation(annotation);
       }
+      notifyChange();
     };
 
     const docIndex = index ?? resolveDocumentIndex(doc, view);
@@ -261,7 +345,10 @@ export function setupEpubAnnotations({ view }) {
   function handleDrawAnnotation(event) {
     const { annotation, draw } = event?.detail || {};
     if (!annotation || typeof draw !== "function") return;
-    const stored = annotations.get(annotation.value);
+    const stored =
+      annotations.get(annotation.value) ??
+      findAnnotation(annotation.id) ??
+      findAnnotation(annotation.value);
     if (!stored) return;
     const drawFn = stored.tool === "underline" ? drawUnderline : drawHighlight;
     draw(drawFn, {
@@ -283,9 +370,48 @@ export function setupEpubAnnotations({ view }) {
   // Si el documento ya tenía contenido cargado antes de configurar listeners.
   for (const [index, doc] of docsByIndex) attachDocument(doc, index);
 
+  async function removeAnnotation(target) {
+    const annotation = findAnnotation(target);
+    if (!annotation) return 0;
+    annotations.delete(annotation.cfi);
+
+    try {
+      const result = view.deleteAnnotation?.({ value: annotation.cfi });
+      if (result?.catch) result.catch(() => {});
+    } catch {
+      // Si la sección no está cargada, basta con quitarla del mapa.
+    }
+
+    if (view.isFixedLayout) {
+      for (const [index, doc] of docsByIndex) {
+        paintFixedAnnotations(doc, index, annotations, view);
+      }
+    } else {
+      scheduleRefresh();
+    }
+    notifyChange();
+    return 1;
+  }
+
+  async function goToAnnotation(target) {
+    const annotation = findAnnotation(target);
+    if (!annotation || typeof view.goTo !== "function") return false;
+    try {
+      await view.goTo(annotation.cfi);
+      scheduleRefresh();
+      return true;
+    } catch (error) {
+      console.warn("No se pudo ir a la anotación del libro:", error);
+      return false;
+    }
+  }
+
   return {
     annotations,
     refresh: refreshAnnotations,
+    getAnnotations,
+    removeAnnotation,
+    goToAnnotation,
     destroy() {
       destroyed = true;
       renderer?.removeEventListener("load", handleRendererLoad);

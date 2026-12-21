@@ -7,6 +7,7 @@ import { initPageController } from "./features/pdf/pageController.js";
 import { initRotation } from "./features/viewer/rotationController.js";
 import { initColorSelection } from "./features/toolbar/color/colorSelectionController.js";
 import { initSelection } from "./features/annotations/index.js";
+import { initAnnotationPanel } from "./features/annotations/annotationPanel.js";
 import { initSearch } from "./features/search/searchController.js";
 import { initTheme } from "./features/viewer/themeController.js";
 import { initAddImage } from "./features/media/addImageController.js";
@@ -41,7 +42,11 @@ export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pd
   initSearch({ textLayer: dom.textLayer });
   initPopups();
   initZoom({ pdf });
-  initPageController({ pdf, totalPages: pdf.totalPages });
+  const pageController = initPageController({ pdf, totalPages: pdf.totalPages });
+  initAnnotationPanel({
+    pdf,
+    openPage: (page) => pageController?.setPage?.(page),
+  });
   initOCRController({ pdf });
   initRotation({ pdf });
   initColorSelection();

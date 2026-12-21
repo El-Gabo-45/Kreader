@@ -2,6 +2,7 @@ import { createDomMap } from "./shared/dom/domMap.js";
 import { createPdfRenderer } from "./features/pdf/pdfRenderer.js";
 import { createEpubRenderer } from "./features/epub/epubRenderer.js";
 import { renderAnnotations } from "./features/annotations/index.js";
+import { replacePdfAnnotations } from "./features/annotations/pdfAnnotationActions.js";
 import { renderSearchAnnotations } from "./features/search/engine.js";
 import { initApp } from "./app.js";
 import { loadIcons } from "./shared/dom/iconLoader.js";
@@ -17,6 +18,7 @@ import {
   saveReadingProgress,
   setActiveDocument,
 } from "./shared/storage/readingProgress.js";
+import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationStore.js";
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -63,6 +65,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     getPdfDoc: () => rendererProxy._impl?.getPdfDoc?.() ?? null,
     getPdfUrl: () => rendererProxy._impl?.getPdfUrl?.() ?? null,
     isLoaded: () => rendererProxy._impl?.isLoaded?.() ?? false,
+    getAnnotations: () => rendererProxy._impl?.getAnnotations?.() ?? [],
+    deleteAnnotation: (...args) => rendererProxy._impl?.deleteAnnotation?.(...args),
+    goToAnnotation: (...args) => rendererProxy._impl?.goToAnnotation?.(...args),
     runOCR: (...args) => rendererProxy._impl?.runOCR?.(...args),
     next: (...args) => rendererProxy._impl?.next?.(...args),
     prev: (...args) => rendererProxy._impl?.prev?.(...args),
@@ -97,6 +102,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const url = URL.createObjectURL(file);
     setActiveDocument(file, docType);
+    const storedAnnotations = loadAnnotations(file, docType);
+    if (docType === "epub") {
+      // Las anotaciones de libros las gestiona su propio renderer.
+      replacePdfAnnotations([]);
+    } else {
+      replacePdfAnnotations(storedAnnotations);
+    }
 
     try {
       if (docType === "epub") {
@@ -110,6 +122,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             : savedProgress.page > 1
               ? savedProgress.page
               : null,
+          initialAnnotations: storedAnnotations,
+          onAnnotationsChange: (list) => {
+            saveAnnotations(file, "epub", list);
+            document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
+          },
           onRelocate: ({ page, total, cfi, fraction }) => {
             saveReadingProgress(file, "epub", { page, cfi, fraction });
             updatePageUI(page, total);

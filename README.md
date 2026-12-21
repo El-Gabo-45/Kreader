@@ -55,6 +55,15 @@ al recargar la aplicación. La última página/posición de lectura se conserva 
 documento (incluido el CFI en libros reflowables), tanto para PDF como para
 libros, de modo que al volver a abrirlo se retoma donde se dejó.
 
+Las anotaciones de resaltado y subrayado también se guardan por documento en
+`localStorage` (las de búsqueda son temporales y no se persisten). El botón de
+**anotaciones** de la barra abre un panel que las agrupa por capítulo en libros
+o por página en PDF, permite filtrar por tipo (resaltados/subrayados), buscar
+por texto, saltar a la anotación pulsándola y eliminarla. El panel se inspira en
+el cuaderno de Kindle: una lista consolidada, pulsar para volver al punto y
+borrado desde la propia entrada. La geometría de dibujo es común para PDF y
+EPUB, de modo que ambos motores renderizan las anotaciones de forma coherente.
+
 ## OCR local (PaddleOCR PP-OCRv5)
 
 El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para

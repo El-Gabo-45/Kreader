@@ -1,10 +1,13 @@
 const TEXT_SPAN_SELECTOR = ".textLayer span";
 const TEXT_LAYER_SELECTOR = ".textLayer";
+const MAX_EXCERPT_LENGTH = 200;
 
 import { annotations } from "./state.js";
 import { renderAnnotations } from "./renderer.js";
 import { viewerState, getColor } from "../../shared/state/viewerState.js";
 import { isScrollMode } from "../../shared/state/scrollModeState.js";
+import { createAnnotationId } from "../../shared/annotations/geometry.js";
+import { saveActiveAnnotations } from "../../shared/storage/annotationStore.js";
 
 export function initSelection({ viewer, getCurrentPage, getCurrentRotation }) {
   document.addEventListener("mouseup", () => {
@@ -23,11 +26,16 @@ export function initSelection({ viewer, getCurrentPage, getCurrentRotation }) {
     const thickness = viewerState.thickness?.[tool] ?? 10;
     const rotation = getCurrentRotation ? getCurrentRotation() : 0;
     const spans = Array.from(textLayer.querySelectorAll(TEXT_SPAN_SELECTOR));
+    const selectionId = createAnnotationId();
+    const excerpt = range.toString().replace(/\s+/g, " ").trim().slice(0, MAX_EXCERPT_LENGTH);
+    let added = 0;
 
     spans.forEach((span, index) => {
       const offsets = getSpanOffsets(range, span);
       if (!offsets) return;
       annotations.push({
+        id: `${selectionId}-${index}`,
+        selectionId,
         source: "selection",
         tool,
         color,
@@ -35,10 +43,17 @@ export function initSelection({ viewer, getCurrentPage, getCurrentRotation }) {
         page,
         rotation,
         spanIndex: index,
+        excerpt,
+        createdAt: Date.now(),
         ...offsets,
       });
+      added++;
     });
 
+    if (added > 0) {
+      saveActiveAnnotations(annotations);
+      document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
+    }
     renderAnnotations(viewer, page);
     selection.removeAllRanges();
   });

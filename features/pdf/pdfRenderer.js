@@ -6,6 +6,8 @@
  */
 
 import { loadPDF } from "./document.js";
+import { renderAnnotations } from "../annotations/renderer.js";
+import { getPdfAnnotations, removePdfAnnotations } from "../annotations/pdfAnnotationActions.js";
 import {
   renderPage as renderPageImpl,
   zoomIn as zoomInImpl,
@@ -101,6 +103,12 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     getPdfDoc: () => pdfDoc,
     getPdfUrl: () => url,
     isLoaded: () => pdfDoc !== null,
+    getAnnotations: () => getPdfAnnotations().map((annotation) => ({ ...annotation })),
+    deleteAnnotation: (target) => {
+      const removed = removePdfAnnotations(target);
+      if (removed > 0) renderAnnotations(viewer, currentPage);
+      return removed;
+    },
     runOCR: (pageNumber = currentPage, options = {}) =>
       runOCRForPage({
         pageNumber,
