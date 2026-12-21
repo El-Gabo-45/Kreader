@@ -8,8 +8,11 @@
 const OCR_SCALE = 2.2;
 const OCR_MAX_SIDE = 3840;
 const OCR_MAX_PIXELS = 14_000_000;
-const DETECTION_MODEL = "PP-OCRv5_server_det";
-const RECOGNITION_MODEL = "latin_PP-OCRv5_mobile_rec";
+// Use built-in model names known by @paddleocr/paddleocr-js.
+// (Custom local tar assets were not present in /public/ocr-models, causing
+// "Entry \"inference.onnx\" was not found in the tar archive".)
+const DETECTION_MODEL = "PP-OCRv5_mobile_det";
+const RECOGNITION_MODEL = "PP-OCRv5_mobile_rec";
 
 let enginePromise = null;
 const pageObjectCache = new WeakMap();
@@ -59,9 +62,7 @@ export function cleanTextLayer(textLayer) {
   return { cleaned, removed };
 }
 
-function assetUrl(fileName) {
-  return new URL(`./ocr-models/${fileName}`, document.baseURI).href;
-}
+// assetUrl removed: local OCR model/runtime assets were not bundled in /public.
 
 async function getOcrEngine(onProgress) {
   if (!enginePromise) {
@@ -70,13 +71,10 @@ async function getOcrEngine(onProgress) {
       const { PaddleOCR } = await import("@paddleocr/paddleocr-js");
       const engine = await PaddleOCR.create({
         textDetectionModelName: DETECTION_MODEL,
-        textDetectionModelAsset: { url: assetUrl("detection-v5.tar") },
         textRecognitionModelName: RECOGNITION_MODEL,
-        textRecognitionModelAsset: { url: assetUrl("latin-recognition-v5.tar") },
         worker: typeof Worker === "function" && typeof createImageBitmap === "function",
         ortOptions: {
           backend: "auto",
-          wasmPaths: new URL("./ocr-runtime/", document.baseURI).href,
           numThreads: 1,
           simd: true,
         },
