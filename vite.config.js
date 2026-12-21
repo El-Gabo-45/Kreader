@@ -1,4 +1,4 @@
-import { defineConfig } from "vite-plus/config";
+import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   base: "./",
@@ -25,15 +25,5 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./tests/setup.js"],
     include: ["tests/**/*.test.js"],
-  },
-
-  // Configuración de linter (Oxlint)
-  lint: {
-    enable: true,
-  },
-
-  // Configuración de formateador (Oxfmt)
-  format: {
-    enable: true,
   },
 });
