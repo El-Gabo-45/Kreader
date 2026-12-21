@@ -16,8 +16,7 @@ const FORCE = process.argv.includes("--force");
 const ASSETS = [
   {
     output: "detection-v5.tar",
-    modelUrl:
-      "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a/detection/v5/det.onnx",
+    modelUrl: "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a/detection/v5/det.onnx",
     configUrl:
       "https://huggingface.co/PaddlePaddle/PP-OCRv5_server_det_onnx/resolve/d00c607/inference.yml",
     expectedModelName: "PP-OCRv5_server_det",
@@ -36,7 +35,10 @@ const ASSETS = [
 ];
 
 function writeOctal(buffer, offset, length, value) {
-  const encoded = Math.trunc(value).toString(8).padStart(length - 1, "0") + "\0";
+  const encoded =
+    Math.trunc(value)
+      .toString(8)
+      .padStart(length - 1, "0") + "\0";
   buffer.write(encoded, offset, length, "ascii");
 }
 
@@ -170,7 +172,9 @@ async function main() {
   try {
     await copyOnnxRuntimeWasm();
     for (const asset of ASSETS) await prepareAsset(asset, tempDir);
-    console.log("\nPaddleOCR PP-OCRv5 listo. Inferencia y modelos locales; no se necesita servidor OCR.");
+    console.log(
+      "\nPaddleOCR PP-OCRv5 listo. Inferencia y modelos locales; no se necesita servidor OCR.",
+    );
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }

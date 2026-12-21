@@ -31,7 +31,10 @@ export function isTextLayerCorrupt(textLayer) {
 }
 
 function cleanSpanText(text) {
-  return String(text || "").replace(CONTROL_CHAR_RE, "").replace(/\s+/gu, " ").trim();
+  return String(text || "")
+    .replace(CONTROL_CHAR_RE, "")
+    .replace(/\s+/gu, " ")
+    .trim();
 }
 
 export function cleanTextLayer(textLayer) {
@@ -113,7 +116,8 @@ function cacheRecognizedItems(items, ocrViewport) {
     if (!text || polygon.length < 4 || polygon.some((point) => !point)) continue;
 
     const pdfPolygon = polygon.map(([x, y]) => ocrViewport.convertToPdfPoint(x, y));
-    if (pdfPolygon.some((point) => !Array.isArray(point) || !point.every(Number.isFinite))) continue;
+    if (pdfPolygon.some((point) => !Array.isArray(point) || !point.every(Number.isFinite)))
+      continue;
 
     records.push({
       text,

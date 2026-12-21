@@ -26,7 +26,8 @@ export function initOCRController({ pdf }) {
         if (status) status.textContent = "La página cambió durante el OCR. Vuelve a intentarlo.";
         status?.setAttribute("data-state", "error");
       } else if (result.repaired) {
-        if (status) status.textContent = `PP-OCRv5 reconstruyó ${result.lineCount} líneas de texto.`;
+        if (status)
+          status.textContent = `PP-OCRv5 reconstruyó ${result.lineCount} líneas de texto.`;
         status?.setAttribute("data-state", "success");
       } else {
         if (status) status.textContent = result.error || "No se detectó texto en esta página.";

@@ -59,9 +59,8 @@ describe("OCR local PP-OCRv5", () => {
     paddleMock.create.mockResolvedValue({ predict, dispose: vi.fn() });
     mockCanvasContext();
 
-    const { applyCachedOCR, repairTextLayerIfCorrupt } = await import(
-      "../../../features/pdf/ocr.js"
-    );
+    const { applyCachedOCR, repairTextLayerIfCorrupt } =
+      await import("../../../features/pdf/ocr.js");
     const page = createPage();
     const layer = document.createElement("div");
     layer.innerHTML = "<span>texto de fuente rota</span>";
@@ -128,9 +127,8 @@ describe("OCR local PP-OCRv5", () => {
     paddleMock.create.mockResolvedValue({ predict });
     mockCanvasContext();
 
-    const { applyCachedOCR, repairTextLayerIfCorrupt } = await import(
-      "../../../features/pdf/ocr.js"
-    );
+    const { applyCachedOCR, repairTextLayerIfCorrupt } =
+      await import("../../../features/pdf/ocr.js");
     const firstPage = createPage();
     const firstLayer = document.createElement("div");
     firstLayer.textContent = "original A";
