@@ -1,0 +1,45 @@
+const OCR_ASSET_CACHE = "kreader-ocr-assets-v1";
+const OCR_ASSET_PATH_RE = /\/ocr-(?:models|runtime)\//;
+
+self.addEventListener("install", () => {
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys();
+      await Promise.all(
+        names
+          .filter((name) => name.startsWith("kreader-ocr-assets-") && name !== OCR_ASSET_CACHE)
+          .map((name) => caches.delete(name)),
+      );
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || !OCR_ASSET_PATH_RE.test(url.pathname)) return;
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(OCR_ASSET_CACHE);
+      const cached = await cache.match(request, { ignoreVary: true });
+      if (cached) return cached;
+
+      const response = await fetch(request);
+      if (response.ok && response.status === 200) {
+        try {
+          await cache.put(request, response.clone());
+        } catch {
+          // Si el almacenamiento está lleno, la respuesta sigue funcionando.
+        }
+      }
+      return response;
+    })(),
+  );
+});
