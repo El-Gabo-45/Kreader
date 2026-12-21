@@ -78,7 +78,7 @@ async function appendTarFile(stream, archiveName, sourcePath) {
   if (remainder) await writeChunk(stream, Buffer.alloc(512 - remainder));
 }
 
-async function download(url, destination) {
+async function download(url, destination, { minBytes = 64 } = {}) {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
@@ -91,7 +91,7 @@ async function download(url, destination) {
       }
       await pipeline(Readable.fromWeb(response.body), createWriteStream(destination));
       const info = await stat(destination);
-      if (info.size < 1024) throw new Error(`Archivo inesperadamente pequeño: ${url}`);
+      if (info.size < minBytes) throw new Error(`Archivo inesperadamente pequeño: ${url}`);
       return info.size;
     } catch (error) {
       lastError = error;
@@ -119,7 +119,7 @@ async function prepareAsset(asset, tempDir) {
   const modelPath = path.join(tempDir, `${asset.output}.onnx`);
   const configPath = path.join(tempDir, `${asset.output}.yml`);
   console.log(`Descargando ${asset.output} desde monkt/paddleocr-onnx…`);
-  const modelBytes = await download(asset.modelUrl, modelPath);
+  const modelBytes = await download(asset.modelUrl, modelPath, { minBytes: 1024 });
   console.log(`Descargando configuración oficial ${asset.expectedModelName}…`);
   await download(asset.configUrl, configPath);
   const config = await readFile(configPath, "utf8");
