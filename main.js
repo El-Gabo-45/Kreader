@@ -6,6 +6,17 @@ import { renderSearchAnnotations } from "./features/search/engine.js";
 import { initApp } from "./app.js";
 import { loadIcons } from "./shared/dom/iconLoader.js";
 import { setScrollMode } from "./shared/state/scrollModeState.js";
+import {
+  clearLastDocument,
+  loadLastDocument,
+  saveLastDocument,
+} from "./shared/storage/documentStore.js";
+import {
+  clearActiveDocument,
+  loadReadingProgress,
+  saveReadingProgress,
+  setActiveDocument,
+} from "./shared/storage/readingProgress.js";
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -32,6 +43,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   let currentDoc = null; // { type: 'pdf'|'epub', api, url }
   let appInitialized = false;
+  let manualOpenRequested = false;
 
   // Stable proxy so controllers bound once keep working after doc switches.
   const rendererProxy = {
@@ -57,13 +69,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     getBook: () => rendererProxy._impl?.getBook?.() ?? null,
   };
 
-  openBtn.addEventListener("click", () => fileInput.click());
-
-  fileInput.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
+  async function loadDocument(file, { silent = false, persist = true } = {}) {
     if (!file) return;
-
-    const isEpub = isEpubFile(file);
+    const docType = isEpubFile(file) ? "epub" : "pdf";
+    const savedProgress = loadReadingProgress(file, docType);
 
     // Tear down previous document.
     cleanupScrollMode();
@@ -81,18 +90,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         // ignore
       }
     }
+    currentDoc = null;
+    rendererProxy._impl = null;
+    clearActiveDocument();
     resetViewerDom(dom);
 
     const url = URL.createObjectURL(file);
+    setActiveDocument(file, docType);
 
     try {
-      if (isEpub) {
+      if (docType === "epub") {
         showEpubMode(dom);
 
         const epub = await createEpubRenderer({
           container: document.getElementById("epub-viewer"),
           file,
-          onRelocate: ({ page, total }) => {
+          initialLocation: savedProgress.cfi
+            ? { cfi: savedProgress.cfi }
+            : savedProgress.page > 1
+              ? savedProgress.page
+              : null,
+          onRelocate: ({ page, total, cfi, fraction }) => {
+            saveReadingProgress(file, "epub", { page, cfi, fraction });
             updatePageUI(page, total);
             document.dispatchEvent(
               new CustomEvent("kreader:page-sync", { detail: { page, total } }),
@@ -105,11 +124,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         rendererProxy.type = "epub";
 
         if (!appInitialized) {
-          initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "epub" });
+          await initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "epub" });
           appInitialized = true;
         } else {
-          // Refresh per-doc UI bits.
-          syncPerDocUi({ url, fileName: file.name, totalPages: epub.totalPages, docType: "epub" });
+          syncPerDocUi({
+            fileName: file.name,
+            totalPages: epub.totalPages,
+            page: epub.getCurrentPage?.() ?? savedProgress.page,
+          });
         }
       } else {
         showPdfMode(dom);
@@ -130,23 +152,47 @@ document.addEventListener("DOMContentLoaded", async () => {
         rendererProxy.type = "pdf";
 
         if (!appInitialized) {
-          initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "pdf" });
+          await initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "pdf" });
           appInitialized = true;
         } else {
-          syncPerDocUi({ url, fileName: file.name, totalPages: pdf.totalPages, docType: "pdf" });
-          // Render first page for the newly loaded PDF.
-          await pdf.renderPage(1);
+          const page = clampPage(savedProgress.page, pdf.totalPages);
+          syncPerDocUi({
+            fileName: file.name,
+            totalPages: pdf.totalPages,
+            page,
+          });
+          // Render restored page for the newly loaded PDF.
+          await pdf.renderPage(page);
         }
       }
+
+      if (persist) await saveLastDocument({ file, docType });
     } catch (err) {
       console.error("Failed to load document:", err);
-      alert(`Error al cargar el archivo: ${err.message}`);
+      if (silent) await clearLastDocument();
+      else alert(`Error al cargar el archivo: ${err.message}`);
+      clearActiveDocument();
       URL.revokeObjectURL(url);
     } finally {
       // Allow re-opening the same file.
       fileInput.value = "";
     }
+  }
+
+  openBtn.addEventListener("click", () => fileInput.click());
+
+  fileInput.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    manualOpenRequested = true;
+    await loadDocument(file);
   });
+
+  // Reabrir automáticamente el último documento guardado en este navegador.
+  const lastDocument = await loadLastDocument();
+  if (lastDocument?.file && !manualOpenRequested) {
+    await loadDocument(lastDocument.file, { silent: true, persist: false });
+  }
 });
 
 function isEpubFile(file) {
@@ -155,6 +201,12 @@ function isEpubFile(file) {
   return [".epub", ".mobi", ".azw", ".azw3", ".fb2", ".fbz", ".cbz"].some((ext) =>
     name.endsWith(ext),
   );
+}
+
+function clampPage(page, totalPages) {
+  const total = Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 1;
+  const value = Number.isFinite(page) && page > 0 ? Math.round(page) : 1;
+  return Math.min(Math.max(value, 1), total);
 }
 
 function showEpubMode(dom) {
@@ -192,8 +244,6 @@ function togglePdfOnlyControls(enabled) {
     ".toolbar__button--presentation",
     ".toolbar__button--ocr",
     "#pdf-ocr-language",
-    ".toolbar__button--highlight",
-    ".toolbar__button--underline",
     ".toolbar__button--squiggly",
     ".toolbar__button--strikeout",
     ".toolbar__button--add-image",
@@ -245,14 +295,14 @@ function updatePageUI(page, total) {
   }
 }
 
-function syncPerDocUi({ fileName, totalPages }) {
+function syncPerDocUi({ fileName, totalPages, page = 1 }) {
   const input = document.querySelector(".toolbar__input--filename");
   if (input && fileName) {
     input.value = stripBookExtension(fileName).replaceAll("-", " ").trim();
   }
-  updatePageUI(1, totalPages);
+  updatePageUI(page, totalPages);
   document.dispatchEvent(
-    new CustomEvent("kreader:page-sync", { detail: { page: 1, total: totalPages } }),
+    new CustomEvent("kreader:page-sync", { detail: { page, total: totalPages } }),
   );
 }
 

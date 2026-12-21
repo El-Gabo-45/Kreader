@@ -44,6 +44,17 @@ Cuando el PDF tiene fuentes o mapas Unicode defectuosos que producen caracteres
 de control, se puede limpiar la capa de texto con `cleanTextLayer()` (de
 `features/pdf/ocr.js`) o forzar una reconstrucción con OCR.
 
+## Libros y persistencia de lectura
+
+Además de PDF, Kreader abre libros EPUB, MOBI/AZW3, FB2 y CBZ mediante
+`foliate-js`. Las herramientas de **resaltado** y **subrayado** están disponibles
+tanto en PDF como en libros, con sus colores y grosores configurables.
+
+El último documento abierto se guarda en IndexedDB y se reabre automáticamente
+al recargar la aplicación. La última página/posición de lectura se conserva por
+documento (incluido el CFI en libros reflowables), tanto para PDF como para
+libros, de modo que al volver a abrirlo se retoma donde se dejó.
+
 ## OCR local (PaddleOCR PP-OCRv5)
 
 El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para

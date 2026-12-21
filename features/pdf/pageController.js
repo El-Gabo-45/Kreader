@@ -1,6 +1,9 @@
 import { isScrollMode, getScrollMode } from "../../shared/state/scrollModeState.js";
-
-const STORAGE_KEY = "pdf_last_page";
+import {
+  getActiveDocument,
+  loadActiveReadingProgress,
+  saveActiveReadingProgress,
+} from "../../shared/storage/readingProgress.js";
 
 export function initPageController({ pdf, totalPages }) {
   const elements = getPageElements();
@@ -34,8 +37,19 @@ export function initPageController({ pdf, totalPages }) {
     const startPage = loadSavedPage(getTotal(), pdf);
     goToPage(startPage, elements, state, pdf, getTotal);
   } else {
-    // EPUB initial position is managed by foliate; UI will sync on relocate.
-    elements.pageInput.value = 1;
+    // EPUB restaura su posición en el renderer antes de inicializar la UI.
+    const total = getTotal();
+    const currentPage = clamp(Number(pdf.getCurrentPage?.()) || 1, 1, total);
+    const savedPage = loadSavedPage(total, pdf);
+    if (currentPage <= 1 && savedPage > 1 && typeof pdf.renderPage === "function") {
+      // Respaldo cuando el renderer no aplicó la ubicación guardada.
+      goToPage(savedPage, elements, state, pdf, getTotal);
+    } else {
+      state.currentPage = currentPage;
+      elements.pageInput.value = currentPage;
+      elements.pageInput.max = total;
+      if (elements.totalLabel) elements.totalLabel.textContent = `/ ${total}`;
+    }
   }
 
   return {
@@ -134,13 +148,17 @@ function clamp(value, min, max) {
 }
 
 function loadSavedPage(totalPages, pdf) {
-  const key = pdf?.type === "epub" ? "epub_last_page" : STORAGE_KEY;
-  const saved = Number(localStorage.getItem(key));
-  if (!Number.isNaN(saved) && saved >= 1 && saved <= totalPages) return saved;
+  const type = pdf?.type === "epub" ? "epub" : "pdf";
+  const saved = loadActiveReadingProgress(type, {
+    fallbackToLegacy: !getActiveDocument(),
+  });
+  if (Number.isFinite(saved.page) && saved.page >= 1 && saved.page <= totalPages) {
+    return saved.page;
+  }
   return 1;
 }
 
 function savePage(page, pdf) {
-  const key = pdf?.type === "epub" ? "epub_last_page" : STORAGE_KEY;
-  localStorage.setItem(key, page);
+  const type = pdf?.type === "epub" ? "epub" : "pdf";
+  saveActiveReadingProgress(type, { page });
 }

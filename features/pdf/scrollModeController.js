@@ -1,11 +1,11 @@
 import { setScrollMode } from "../../shared/state/scrollModeState.js";
+import { saveActiveReadingProgress } from "../../shared/storage/readingProgress.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { renderSearchAnnotations } from "../search/engine.js";
 import { getPdfjsLib } from "./document.js";
 import { renderTextLayer } from "./pageRenderer.js";
 import { applyCachedOCR } from "./ocr.js";
 
-const PAGE_STORAGE_KEY = "pdf_last_page";
 const DEFAULT_SCALE = 1.5;
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4.0;
@@ -120,7 +120,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
             if (pageInput && document.activeElement !== pageInput) {
               pageInput.value = page;
             }
-            localStorage.setItem(PAGE_STORAGE_KEY, page);
+            saveActiveReadingProgress("pdf", { page });
           }
         });
       },

@@ -1,10 +1,11 @@
 import "foliate-js/view.js";
+import { setupEpubAnnotations } from "./epubAnnotations.js";
 
 /**
  * EPUB renderer backed by foliate-js (<foliate-view>).
  * Exposes a small API compatible with the rest of the app where possible.
  */
-export async function createEpubRenderer({ container, file, onRelocate }) {
+export async function createEpubRenderer({ container, file, onRelocate, initialLocation = null }) {
   container.innerHTML = "";
 
   const view = document.createElement("foliate-view");
@@ -13,9 +14,8 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
   container.appendChild(view);
 
   await view.open(file);
-  await view.init({ showTextStart: true });
 
-  const totalSections = view.book?.sections?.length ?? 1;
+  const totalSections = Math.max(view.book?.sections?.length ?? 1, 1);
   let currentSection = 0;
   let fontSize = 100;
 
@@ -27,6 +27,8 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
     // Prefer explicit section index; fall back to fraction.
     if (typeof detail.section?.current === "number") {
       currentSection = clamp(detail.section.current, 0, Math.max(totalSections - 1, 0));
+    } else if (typeof detail.index === "number") {
+      currentSection = clamp(detail.index, 0, Math.max(totalSections - 1, 0));
     } else if (fraction !== null) {
       currentSection = clamp(
         Math.floor(fraction * totalSections),
@@ -46,6 +48,21 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
     });
   });
 
+  // Debe registrarse antes de init() para capturar el primer relocate.
+  const epubAnnotations = setupEpubAnnotations({ view });
+
+  const location = normalizeInitialLocation(initialLocation, totalSections);
+  await view.init({
+    ...(location != null ? { lastLocation: location } : {}),
+    showTextStart: true,
+  });
+
+  // Si el renderer no emitió relocate durante init, sincronizamos la sección.
+  const initialSection = view.renderer?.getContents?.()[0]?.index;
+  if (typeof initialSection === "number" && Number.isFinite(initialSection)) {
+    currentSection = clamp(initialSection, 0, totalSections - 1);
+  }
+
   const applyFontSize = () => {
     // Works for reflowable (paginator) renderers; fixed-layout ignores it.
     if (view.renderer?.setStyles) {
@@ -62,6 +79,7 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
   const api = {
     type: "epub",
     view,
+    annotations: epubAnnotations,
 
     // "Pages" in the toolbar map to virtual section-based pages.
     get totalPages() {
@@ -105,7 +123,9 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
     runOCR: async () => ({ repaired: false, reason: "not-pdf" }),
 
     getBook: () => view.book,
+    getCfi: () => view.lastLocation?.cfi ?? null,
     destroy: () => {
+      epubAnnotations.destroy();
       try {
         view.close();
       } catch {
@@ -117,6 +137,22 @@ export async function createEpubRenderer({ container, file, onRelocate }) {
   };
 
   return api;
+}
+
+function normalizeInitialLocation(value, totalSections) {
+  if (value == null || value === "") return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    if (value <= 1) return null;
+    return clamp(Math.round(value) - 1, 0, Math.max(totalSections - 1, 0));
+  }
+  if (typeof value === "object") {
+    if (typeof value.cfi === "string" && value.cfi) return value.cfi;
+    if (typeof value.page === "number" && value.page > 1) {
+      return clamp(Math.round(value.page) - 1, 0, Math.max(totalSections - 1, 0));
+    }
+  }
+  return null;
 }
 
 function clamp(n, min, max) {
