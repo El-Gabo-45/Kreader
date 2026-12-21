@@ -8,3 +8,4 @@ bun.lock
 public/ocr-models/*.tar
 public/ocr-runtime/*.wasm
 public/ocr-runtime/*.mjs
+public/ocr-runtime/.ort-version

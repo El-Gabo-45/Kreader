@@ -10,11 +10,13 @@ Requisitos: Node.js 20 o superior y bun (o npm).
 
 ```bash
 bun install
+bun run prepare:ocr-models
 bun run dev
 ```
 
-La compilación de producción (`bun run build`) empaqueta todos los recursos
-necesarios en `dist/`.
+`prepare:ocr-models` descarga una sola vez los modelos PP-OCRv5 y los módulos
+WASM de ONNX Runtime Web usados por el OCR local. La compilación de producción
+(`bun run build`) empaqueta todos los recursos necesarios en `dist/`.
 
 ## Motor PDF
 
@@ -50,7 +52,7 @@ página y no consume CPU en segundo plano.
 
 - Motor: `@paddleocr/paddleocr-js` con PP-OCRv5 (detección `PP-OCRv5_server_det`,
   reconocimiento `latin_PP-OCRv5_mobile_rec`) ejecutado en Web Worker con
-  ONNX Runtime Web (WebGPU si está disponible, WASM como alternativa).
+  ONNX Runtime Web 1.24.3 en backend WASM SIMD.
 - Los modelos y módulos WASM se preparan localmente y se sirven desde la propia
   aplicación (`public/ocr-models/`, `public/ocr-runtime/`). El PDF nunca sale del
   navegador.

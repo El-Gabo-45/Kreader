@@ -1,5 +1,5 @@
 import { createWriteStream, createReadStream } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,22 +148,54 @@ async function prepareAsset(asset, tempDir) {
   );
 }
 
+// PaddleOCR 0.4.2 incluye ONNX Runtime Web 1.24.3 en su worker. Usamos los
+// mismos archivos para evitar incompatibilidades entre versiones y el CDN.
+const ONNX_RUNTIME_VERSION = "1.24.3";
+const ONNX_RUNTIME_BASE_URL = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ONNX_RUNTIME_VERSION}/dist/`;
+const ONNX_RUNTIME_FILES = ["ort-wasm-simd-threaded.jsep.mjs", "ort-wasm-simd-threaded.jsep.wasm"];
+const ONNX_RUNTIME_MARKER = ".ort-version";
+
 async function copyOnnxRuntimeWasm() {
-  const sourceDir = path.join(ROOT, "node_modules", "onnxruntime-web", "dist");
   const targetDir = path.join(ROOT, "public", "ocr-runtime");
   await mkdir(targetDir, { recursive: true });
-  const files = (await readdir(sourceDir)).filter(
-    (name) => name.endsWith(".wasm") || name.endsWith(".mjs"),
-  );
-  for (const required of ["ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs"]) {
-    if (!files.includes(required)) {
-      throw new Error(`No se encontró ${required} en onnxruntime-web/dist.`);
+  const markerPath = path.join(targetDir, ONNX_RUNTIME_MARKER);
+
+  let currentVersion = "";
+  try {
+    currentVersion = (await readFile(markerPath, "utf8")).trim();
+  } catch {
+    // Sin marcador: se preparan los módulos.
+  }
+
+  let ready = currentVersion === ONNX_RUNTIME_VERSION;
+  if (ready) {
+    for (const file of ONNX_RUNTIME_FILES) {
+      try {
+        const info = await stat(path.join(targetDir, file));
+        if (info.size < 1024) ready = false;
+      } catch {
+        ready = false;
+      }
     }
   }
-  for (const file of files) {
-    await copyFile(path.join(sourceDir, file), path.join(targetDir, file));
+
+  if (!ready) {
+    for (const name of await readdir(targetDir)) {
+      if (name !== ".gitkeep")
+        await rm(path.join(targetDir, name), { recursive: true, force: true });
+    }
+    for (const file of ONNX_RUNTIME_FILES) {
+      console.log(`Descargando ONNX Runtime Web ${ONNX_RUNTIME_VERSION}: ${file}…`);
+      await download(ONNX_RUNTIME_BASE_URL + file, path.join(targetDir, file), {
+        minBytes: 1024,
+      });
+    }
+    await writeFile(markerPath, `${ONNX_RUNTIME_VERSION}\n`);
   }
-  console.log(`✓ ONNX Runtime Web: ${files.length} módulos WASM/ES copiados localmente`);
+
+  console.log(
+    `✓ ONNX Runtime Web ${ONNX_RUNTIME_VERSION}: ${ONNX_RUNTIME_FILES.length} módulos WASM/ES locales`,
+  );
 }
 
 async function main() {
