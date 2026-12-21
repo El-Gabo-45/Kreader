@@ -19799,7 +19799,7 @@ var xs, Ss = V(() => {
   xs = (t) => {
     let e = ge(), r = 0, n = [], o = t || {};
     try {
-      if ((t == null ? void 0 : t.logSeverityLevel) === void 0) o.logSeverityLevel = 2;
+      if ((t == null ? void 0 : t.logSeverityLevel) === void 0) o.logSeverityLevel = 3;
       else if (typeof t.logSeverityLevel != "number" || !Number.isInteger(t.logSeverityLevel) || t.logSeverityLevel < 0 || t.logSeverityLevel > 4) throw new Error(`log severity level is not valid: ${t.logSeverityLevel}`);
       if ((t == null ? void 0 : t.logVerbosityLevel) === void 0) o.logVerbosityLevel = 0;
       else if (typeof t.logVerbosityLevel != "number" || !Number.isInteger(t.logVerbosityLevel)) throw new Error(`log verbosity level is not valid: ${t.logVerbosityLevel}`);
@@ -19885,7 +19885,7 @@ var Of, zf, Df, Ur, Bf, Ts, Is = V(() => {
     let e = ge(), r = 0, n = [], o = t || {};
     Df(o);
     try {
-      let i = Of(o.graphOptimizationLevel ?? "all"), s = zf(o.executionMode ?? "sequential"), u = typeof o.logId == "string" ? We(o.logId, n) : 0, d = o.logSeverityLevel ?? 2;
+      let i = Of(o.graphOptimizationLevel ?? "all"), s = zf(o.executionMode ?? "sequential"), u = typeof o.logId == "string" ? We(o.logId, n) : 0, d = o.logSeverityLevel ?? 3;
       if (!Number.isInteger(d) || d < 0 || d > 4) throw new Error(`log severity level is not valid: ${d}`);
       let c = o.logVerbosityLevel ?? 0;
       if (!Number.isInteger(c) || c < 0 || c > 4) throw new Error(`log verbosity level is not valid: ${c}`);
