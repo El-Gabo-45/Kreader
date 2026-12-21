@@ -14,11 +14,11 @@
       src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"
       defer
     ></script>
-    <script type="module" crossorigin src="./assets/index-n2dmGl4Y.js"></script>
+    <script type="module" crossorigin src="./assets/index-DIEVmQYK.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
     <link rel="modulepreload" crossorigin href="./assets/ocr-B6-moWHo.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-qw_aK_WQ.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-CELIMu_h.css">
   </head>
   <body>
     <nav class="toolbar" aria-label="Herramientas del lector">
@@ -39,11 +39,6 @@
             class="toolbar__button toolbar__button--chapters"
             aria-label="Chapters"
             data-icon="list"
-          ></button>
-          <button
-            class="toolbar__button toolbar__button--annotations"
-            aria-label="Annotations"
-            data-icon="annotations"
           ></button>
         </nav>
         <div class="toolbar__popup toolbar__popup--infoWrapper"></div>
@@ -160,6 +155,67 @@
             >
               Underline
             </button>
+          </div>
+        </div>
+
+        <div class="toolbar__button-wrapper">
+          <button
+            class="toolbar__button toolbar__button--annotations"
+            aria-label="Annotations"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="annotations-popup"
+            data-icon="annotations"
+          ></button>
+          <div
+            class="toolbar__popup toolbar__popup--annotations"
+            id="annotations-popup"
+            role="dialog"
+            aria-label="Annotations"
+          >
+            <div class="toolbar__popup__annotations-header">
+              <span class="toolbar__popup__annotations-title">Annotations</span>
+              <div
+                class="toolbar__popup__annotations-filters"
+                role="group"
+                aria-label="Filter annotations by type"
+              >
+                <button
+                  type="button"
+                  class="toolbar__popup__annotations-filter toolbar__popup__annotations-filter--active"
+                  data-filter="all"
+                  aria-pressed="true"
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  class="toolbar__popup__annotations-filter"
+                  data-filter="highlight"
+                  aria-pressed="false"
+                >
+                  Highlights
+                </button>
+                <button
+                  type="button"
+                  class="toolbar__popup__annotations-filter"
+                  data-filter="underline"
+                  aria-pressed="false"
+                >
+                  Underlines
+                </button>
+              </div>
+            </div>
+            <input
+              type="search"
+              class="toolbar__popup__annotations-search"
+              placeholder="Search annotations"
+              aria-label="Search annotations"
+            />
+            <div class="toolbar__popup__annotations-list" role="list"></div>
+            <p class="toolbar__popup__annotations-empty">
+              No annotations yet. Select text with Highlight or Underline to save one.
+            </p>
           </div>
         </div>
 
