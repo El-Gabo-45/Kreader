@@ -4,9 +4,12 @@ import {
   createAnnotationId,
   getAnnotationBar,
 } from "../../shared/annotations/geometry.js";
+import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry.js";
+import { getSelectionPopup, hideSelectionPopup } from "../annotations/selectionPopup.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAX_EXCERPT_LENGTH = 200;
+const SELECTION_SYNC_DELAY = 130;
 
 function createSvgElement(tag) {
   return document.createElementNS(SVG_NS, tag);
@@ -31,7 +34,6 @@ function createSvgBarRect(tool, rect, thickness, color) {
 export function drawHighlight(rects, options = {}) {
   const { color = "#ffff00", thickness = 10 } = options;
   const group = createSvgElement("g");
-  group.style.mixBlendMode = "multiply";
   group.style.opacity = "0.45";
 
   for (const rect of rects || []) {
@@ -186,6 +188,8 @@ export function setupEpubAnnotations({ view, initialAnnotations = [], onChange =
   const annotations = new Map();
   const docsByIndex = new Map();
   const attachedDocs = new Map();
+  const selectionTimers = new Map();
+  let popupOwnerDoc = null;
   let destroyed = false;
   let refreshScheduled = false;
 
@@ -243,56 +247,171 @@ export function setupEpubAnnotations({ view, initialAnnotations = [], onChange =
     if (typeof index === "number") docsByIndex.set(index, doc);
     if (attachedDocs.has(doc)) return;
 
-    const handleSelectionEnd = () => {
-      if (destroyed) return;
-      const tool = viewerState.tool;
-      if (!ANNOTATION_TOOLS.has(tool)) return;
+    const docIndex = index ?? resolveDocumentIndex(doc, view);
+    if (typeof docIndex === "number") docsByIndex.set(docIndex, doc);
+    let pointerIsDown = false;
 
+    function readSelection() {
       const selection = doc.getSelection?.() ?? doc.defaultView?.getSelection?.();
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return;
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
       const range = selection.getRangeAt(0);
-      if (!range || range.collapsed) return;
+      if (!range || range.collapsed) return null;
+      return { selection, range };
+    }
 
-      const sectionIndex = typeof index === "number" ? index : resolveDocumentIndex(doc, view);
-      if (typeof sectionIndex !== "number") return;
+    function buildPayload(range, selection) {
+      if (destroyed) return null;
+      const sectionIndex =
+        typeof docIndex === "number" ? docIndex : resolveDocumentIndex(doc, view);
+      if (typeof sectionIndex !== "number") return null;
 
       let cfi;
       try {
         cfi = view.getCFI(sectionIndex, range);
       } catch (error) {
         console.warn("No se pudo serializar la selección del libro:", error);
-        return;
+        return null;
       }
-      if (!cfi) return;
+      if (!cfi) return null;
 
+      const rawText = range.toString?.() ?? "";
+      const excerpt = rawText.replace(/\s+/g, " ").trim().slice(0, MAX_EXCERPT_LENGTH);
+      if (!excerpt) return null;
+
+      return {
+        selection,
+        range,
+        cfi,
+        sectionIndex,
+        excerpt,
+        text: rawText.trim(),
+        chapter: resolveChapterLabel(view, sectionIndex),
+        rect: getRangeViewportRect(range, doc),
+      };
+    }
+
+    function applyPayload(payload, tool, color) {
+      if (destroyed) return;
       const annotation = {
         id: createAnnotationId(),
         source: "book",
         tool,
-        color: getColor(),
+        color,
         thickness: getThickness(tool),
-        cfi,
-        index: sectionIndex,
-        excerpt: range.toString().replace(/\s+/g, " ").trim().slice(0, MAX_EXCERPT_LENGTH),
-        chapter: resolveChapterLabel(view, sectionIndex),
+        cfi: payload.cfi,
+        index: payload.sectionIndex,
+        excerpt: payload.excerpt,
+        chapter: payload.chapter,
         createdAt: Date.now(),
       };
-      annotations.set(cfi, annotation);
-      selection.removeAllRanges?.();
+      annotations.set(annotation.cfi, annotation);
+      payload.selection?.removeAllRanges?.();
 
       if (view.isFixedLayout) {
-        paintFixedAnnotations(doc, sectionIndex, annotations, view);
+        paintFixedAnnotations(doc, payload.sectionIndex, annotations, view);
       } else {
         applyReflowAnnotation(annotation);
       }
       notifyChange();
+    }
+
+    function showPopupForSelection(range, selection) {
+      const payload = buildPayload(range, selection);
+      if (!payload) return;
+      const popup = getSelectionPopup();
+      popupOwnerDoc = doc;
+      popup.show({
+        key: payload.cfi,
+        text: payload.text,
+        rect: payload.rect,
+        onHighlight: (color) => applyPayload(payload, "highlight", color),
+        onUnderline: (color) => applyPayload(payload, "underline", color),
+      });
+    }
+
+    function hidePopupForDoc() {
+      const popup = getSelectionPopup();
+      if (!popup.isOpen()) {
+        popupOwnerDoc = null;
+        return;
+      }
+      if (popupOwnerDoc && popupOwnerDoc !== doc) return;
+      popup.hide();
+      popupOwnerDoc = null;
+    }
+
+    const handleSelectionEnd = () => {
+      if (destroyed) return;
+      const active = readSelection();
+      if (!active) {
+        const popup = getSelectionPopup();
+        if (!popup.isInteracting()) hidePopupForDoc();
+        return;
+      }
+
+      const tool = viewerState.tool;
+      if (!ANNOTATION_TOOLS.has(tool)) {
+        clearDocSelectionTimer(doc);
+        showPopupForSelection(active.range, active.selection);
+        return;
+      }
+
+      const payload = buildPayload(active.range, active.selection);
+      if (!payload) return;
+      clearDocSelectionTimer(doc);
+      hideSelectionPopup();
+      popupOwnerDoc = null;
+      applyPayload(payload, tool, getColor());
     };
 
-    const docIndex = index ?? resolveDocumentIndex(doc, view);
-    if (typeof docIndex === "number") docsByIndex.set(docIndex, doc);
+    const handlePointerDown = () => {
+      pointerIsDown = true;
+      clearDocSelectionTimer(doc);
+    };
+    const handlePointerEnd = () => {
+      pointerIsDown = false;
+      handleSelectionChange();
+    };
+
+    function handleSelectionChange() {
+      if (destroyed) return;
+      clearDocSelectionTimer(doc);
+      const timer = setTimeout(() => {
+        selectionTimers.delete(doc);
+        if (destroyed || pointerIsDown) return;
+        const popup = getSelectionPopup();
+        if (popup.isInteracting()) return;
+        const active = readSelection();
+        if (!active) {
+          hidePopupForDoc();
+          return;
+        }
+        if (ANNOTATION_TOOLS.has(viewerState.tool)) return;
+        showPopupForSelection(active.range, active.selection);
+      }, SELECTION_SYNC_DELAY);
+      selectionTimers.set(doc, timer);
+    }
+
+    doc.addEventListener("pointerdown", handlePointerDown);
+    doc.addEventListener("pointerup", handlePointerEnd);
+    doc.addEventListener("pointercancel", handlePointerEnd);
     doc.addEventListener("mouseup", handleSelectionEnd);
     doc.addEventListener("touchend", handleSelectionEnd);
-    attachedDocs.set(doc, handleSelectionEnd);
+    doc.addEventListener("selectionchange", handleSelectionChange);
+    attachedDocs.set(doc, {
+      handlePointerDown,
+      handlePointerEnd,
+      handleSelectionEnd,
+      handleSelectionChange,
+    });
+  }
+
+  function clearDocSelectionTimer(doc) {
+    const timer = selectionTimers.get(doc);
+    if (timer != null) {
+      clearTimeout(timer);
+      selectionTimers.delete(doc);
+    }
   }
 
   function applyReflowAnnotation(annotation) {
@@ -418,11 +537,21 @@ export function setupEpubAnnotations({ view, initialAnnotations = [], onChange =
       view.removeEventListener("draw-annotation", handleDrawAnnotation);
       view.removeEventListener("relocate", handleRelocate);
       view.removeEventListener("create-overlay", scheduleRefresh);
-      for (const [doc, handler] of attachedDocs) {
-        doc.removeEventListener("mouseup", handler);
-        doc.removeEventListener("touchend", handler);
+      for (const [doc, handlers] of attachedDocs) {
+        doc.removeEventListener("pointerdown", handlers.handlePointerDown);
+        doc.removeEventListener("pointerup", handlers.handlePointerEnd);
+        doc.removeEventListener("pointercancel", handlers.handlePointerEnd);
+        doc.removeEventListener("mouseup", handlers.handleSelectionEnd);
+        doc.removeEventListener("touchend", handlers.handleSelectionEnd);
+        doc.removeEventListener("selectionchange", handlers.handleSelectionChange);
       }
       attachedDocs.clear();
+      for (const doc of Array.from(selectionTimers.keys())) clearDocSelectionTimer(doc);
+      if (popupOwnerDoc) {
+        const popup = getSelectionPopup();
+        if (popup.isOpen()) popup.hide();
+        popupOwnerDoc = null;
+      }
       docsByIndex.clear();
       annotations.clear();
     },

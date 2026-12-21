@@ -4,6 +4,7 @@ import {
   drawUnderline,
   setupEpubAnnotations,
 } from "../../../features/epub/epubAnnotations.js";
+import { destroySelectionPopup } from "../../../features/annotations/selectionPopup.js";
 import { viewerState } from "../../../shared/state/viewerState.js";
 
 function makeRange() {
@@ -71,6 +72,9 @@ function createFixture({ fixed = false, initialAnnotations = [], onChange = null
     select() {
       currentSelection = range;
     },
+    clearSelection() {
+      currentSelection = null;
+    },
     selection: fakeSelection,
   };
 }
@@ -79,9 +83,11 @@ describe("epubAnnotations", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     viewerState.tool = null;
+    destroySelectionPopup();
   });
 
   afterEach(() => {
+    destroySelectionPopup();
     document.body.innerHTML = "";
     viewerState.tool = null;
   });
@@ -92,6 +98,8 @@ describe("epubAnnotations", () => {
       thickness: 10,
     });
     expect(highlight.tagName.toLowerCase()).toBe("g");
+    expect(highlight.style.opacity).toBe("0.45");
+    expect(highlight.style.mixBlendMode).toBe("");
     expect(highlight.querySelectorAll("rect")).toHaveLength(1);
     expect(highlight.querySelector("rect").getAttribute("fill")).toBe("#ffff00");
 
@@ -124,6 +132,69 @@ describe("epubAnnotations", () => {
     fixture.select();
     fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
     expect(fixture.view.addAnnotation).not.toHaveBeenCalled();
+  });
+
+  it("muestra el popup de selección y aplica resaltado con color en EPUB", () => {
+    const fixture = createFixture();
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    expect(popup).not.toBeNull();
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(true);
+    expect(popup.dataset.placement).toBe("top");
+
+    popup.querySelector('[data-action="highlight"]').click();
+    popup.querySelector('.kreader-selection-popup__swatch[data-color="#AFE354"]').click();
+
+    expect(fixture.view.addAnnotation).toHaveBeenCalledWith({ value: fixture.cfi });
+    expect(fixture.manager.getAnnotations()).toEqual([
+      expect.objectContaining({
+        tool: "highlight",
+        color: "#AFE354",
+        cfi: fixture.cfi,
+        excerpt: "texto seleccionado",
+        chapter: "Capítulo 1",
+      }),
+    ]);
+    expect(fixture.selection.removeAllRanges).toHaveBeenCalled();
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
+  });
+
+  it("aplica subrayado con el color elegido desde el popup de EPUB", () => {
+    const fixture = createFixture({ fixed: true });
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    popup.querySelector('[data-action="underline"]').click();
+    popup.querySelector('.kreader-selection-popup__swatch[data-color="#FFEE8C"]').click();
+
+    expect(fixture.manager.getAnnotations()).toEqual([
+      expect.objectContaining({
+        tool: "underline",
+        color: "#FFEE8C",
+        cfi: fixture.cfi,
+      }),
+    ]);
+    const overlay = fixture.doc.getElementById("kreader-epub-annotations");
+    expect(overlay?.children.length).toBe(2);
+  });
+
+  it("actualiza el popup al cambiar la selección y lo oculta al colapsarla", () => {
+    vi.useFakeTimers();
+    const fixture = createFixture();
+    fixture.select();
+    fixture.doc.dispatchEvent(new Event("selectionchange"));
+    vi.advanceTimersByTime(150);
+    const popup = document.querySelector(".kreader-selection-popup");
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(true);
+
+    fixture.clearSelection();
+    fixture.doc.dispatchEvent(new Event("selectionchange"));
+    vi.advanceTimersByTime(150);
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
+    vi.useRealTimers();
   });
 
   it("pinta la anotación cuando foliate emite draw-annotation", () => {
@@ -225,5 +296,17 @@ describe("epubAnnotations", () => {
     await expect(fixture.manager.goToAnnotation("nav-1")).resolves.toBe(true);
     expect(fixture.view.goTo).toHaveBeenCalledWith("epubcfi(/6/2!/4/2,/1:0,/1:4)");
     await expect(fixture.manager.goToAnnotation("inexistente")).resolves.toBe(false);
+  });
+
+  it("oculta el popup y quita listeners al destruir el gestor de EPUB", () => {
+    const fixture = createFixture();
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+    const popup = document.querySelector(".kreader-selection-popup");
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(true);
+
+    fixture.manager.destroy();
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
+    expect(fixture.view.addAnnotation).not.toHaveBeenCalled();
   });
 });

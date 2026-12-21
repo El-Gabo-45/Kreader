@@ -1,0 +1,493 @@
+/**
+ * Popup flotante de acciones al seleccionar texto (estilo Kindle mobile).
+ *
+ * Se ancla a la selección y ofrece acciones rápidas sin depender de las
+ * herramientas activas de la barra: resaltar/subrayar con color, copiar,
+ * buscar (cuando el renderer lo soporta) y compartir (si el navegador lo
+ * permite). Los renderers entregan una instantánea de la selección en los
+ * callbacks para que el popup no dependa de que la selección siga viva.
+ */
+
+const POPUP_CLASS = "kreader-selection-popup";
+const VISIBLE_CLASS = "kreader-selection-popup--visible";
+const INTERACTION_GRACE_MS = 500;
+const EDGE_MARGIN = 8;
+const ANCHOR_GAP = 10;
+
+export const SELECTION_COLORS = [
+  { color: "#FFEE8C", name: "Yellow" },
+  { color: "#AFE354", name: "Green" },
+  { color: "#80CEE1", name: "Blue" },
+  { color: "pink", name: "Pink" },
+  { color: "#FF746C", name: "Red" },
+];
+
+export const DEFAULT_HIGHLIGHT_COLOR = SELECTION_COLORS[0].color;
+
+const ICONS = {
+  underline: `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M7 4v6a5 5 0 0 0 10 0V4"/>
+      <path d="M4.5 20h15"/>
+    </svg>`,
+  copy: `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="9" y="9" width="11" height="11" rx="2"/>
+      <path d="M5 15V6a2 2 0 0 1 2-2h9"/>
+    </svg>`,
+  search: `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m20 20-3.6-3.6"/>
+    </svg>`,
+  share: `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 15V3"/>
+      <path d="m8 7 4-4 4 4"/>
+      <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>
+    </svg>`,
+};
+
+function escapeHtml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
+function actionButton(action, icon, label) {
+  return `
+    <button
+      type="button"
+      class="${POPUP_CLASS}__action"
+      data-action="${action}"
+      aria-label="${escapeHtml(label)}"
+      ${action === "highlight" || action === "underline" ? 'aria-expanded="false"' : ""}
+    >
+      <span class="${POPUP_CLASS}__icon" aria-hidden="true">${icon}</span>
+      <span class="${POPUP_CLASS}__label">${escapeHtml(label)}</span>
+    </button>`;
+}
+
+function buildPopupElement(doc) {
+  const root = doc.createElement("div");
+  root.className = POPUP_CLASS;
+  root.setAttribute("role", "toolbar");
+  root.setAttribute("aria-label", "Text selection actions");
+  root.setAttribute("aria-hidden", "true");
+  root.dataset.placement = "top";
+  root.innerHTML = `
+    <div class="${POPUP_CLASS}__actions">
+      ${actionButton(
+        "highlight",
+        `<span class="${POPUP_CLASS}__color-dot" data-role="highlight-dot"></span>`,
+        "Highlight",
+      )}
+      ${actionButton("underline", ICONS.underline, "Underline")}
+      ${actionButton("copy", ICONS.copy, "Copy")}
+      ${actionButton("search", ICONS.search, "Search")}
+      ${actionButton("share", ICONS.share, "Share")}
+    </div>
+    <div class="${POPUP_CLASS}__palette" role="group" aria-label="Highlight color" hidden></div>
+  `;
+
+  const palette = root.querySelector(`.${POPUP_CLASS}__palette`);
+  for (const swatch of SELECTION_COLORS) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = `${POPUP_CLASS}__swatch`;
+    button.dataset.color = swatch.color;
+    button.dataset.name = swatch.name;
+    button.style.setProperty("--swatch-color", swatch.color);
+    button.setAttribute("aria-label", swatch.name);
+    button.setAttribute("aria-pressed", "false");
+    palette.appendChild(button);
+  }
+
+  return root;
+}
+
+function normalizeRect(rect) {
+  if (!rect || typeof rect !== "object") return null;
+  const left = Number.isFinite(Number(rect.left)) ? Number(rect.left) : 0;
+  const top = Number.isFinite(Number(rect.top)) ? Number(rect.top) : 0;
+  const width = Number.isFinite(Number(rect.width)) ? Number(rect.width) : 0;
+  const height = Number.isFinite(Number(rect.height)) ? Number(rect.height) : 0;
+  const right = Number.isFinite(Number(rect.right)) ? Number(rect.right) : left + width;
+  const bottom = Number.isFinite(Number(rect.bottom)) ? Number(rect.bottom) : top + height;
+  return { left, top, width, height, right, bottom };
+}
+
+function clamp(value, min, max) {
+  if (max < min) return min;
+  return Math.min(Math.max(value, min), max);
+}
+
+export function copyTextToClipboard(text, win = typeof window !== "undefined" ? window : null) {
+  const doc = win?.document;
+  const clipboard = win?.navigator?.clipboard;
+  if (clipboard && typeof clipboard.writeText === "function") {
+    try {
+      return Promise.resolve(clipboard.writeText(text)).catch(() => fallbackCopy(text, doc));
+    } catch {
+      return Promise.resolve(fallbackCopy(text, doc));
+    }
+  }
+  return Promise.resolve(fallbackCopy(text, doc));
+}
+
+function fallbackCopy(text, doc) {
+  if (!doc?.body || typeof doc.createElement !== "function") return false;
+  const area = doc.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.setAttribute("aria-hidden", "true");
+  Object.assign(area.style, {
+    position: "fixed",
+    top: "-9999px",
+    left: "-9999px",
+    opacity: "0",
+  });
+  doc.body.appendChild(area);
+  try {
+    area.select?.();
+    area.setSelectionRange?.(0, text.length);
+    return Boolean(doc.execCommand?.("copy"));
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
+}
+
+function shareText(text, win) {
+  const navigatorShare = win?.navigator?.share;
+  if (typeof navigatorShare !== "function") return;
+  try {
+    const result = navigatorShare.call(win.navigator, { text });
+    result?.catch?.(() => {});
+  } catch {
+    // Compartir es opcional: si falla o se cancela, no afecta a la lectura.
+  }
+}
+
+export function createSelectionPopup(doc = document) {
+  const win = doc.defaultView || (typeof window !== "undefined" ? window : null);
+  const root = buildPopupElement(doc);
+  if (doc.body) doc.body.appendChild(root);
+
+  const actions = new Map(
+    Array.from(root.querySelectorAll(`.${POPUP_CLASS}__action`)).map((button) => [
+      button.dataset.action,
+      button,
+    ]),
+  );
+  const highlightDot = root.querySelector(`[data-role="highlight-dot"]`);
+  const palette = root.querySelector(`.${POPUP_CLASS}__palette`);
+  const swatches = Array.from(root.querySelectorAll(`.${POPUP_CLASS}__swatch`));
+
+  let visible = false;
+  let current = null;
+  let paletteMode = null;
+  let interacting = false;
+  let lastInteractionAt = 0;
+  let releaseTimer = null;
+  let externalListenersAttached = false;
+  const lastSwatch = { highlight: DEFAULT_HIGHLIGHT_COLOR, underline: null };
+
+  function now() {
+    return Date.now();
+  }
+
+  function noteInteraction() {
+    interacting = true;
+    lastInteractionAt = now();
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(() => {
+      interacting = false;
+    }, INTERACTION_GRACE_MS);
+  }
+
+  function isInteracting() {
+    return interacting || now() - lastInteractionAt < INTERACTION_GRACE_MS;
+  }
+
+  function setHighlightDotColor(color) {
+    if (highlightDot) highlightDot.style.backgroundColor = color || DEFAULT_HIGHLIGHT_COLOR;
+  }
+
+  function updateSwatches(mode) {
+    const activeColor = lastSwatch[mode];
+    for (const swatch of swatches) {
+      const color = swatch.dataset.color;
+      const name = swatch.dataset.name || color;
+      swatch.setAttribute("aria-label", `${name} ${mode}`);
+      const selected = activeColor === color;
+      swatch.setAttribute("aria-pressed", String(selected));
+      swatch.classList.toggle(`${POPUP_CLASS}__swatch--selected`, selected);
+    }
+  }
+
+  function closePalette() {
+    paletteMode = null;
+    palette.hidden = true;
+    for (const action of ["highlight", "underline"]) {
+      actions.get(action)?.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  function openPalette(mode) {
+    if (paletteMode === mode) {
+      closePalette();
+      position(current?.rect);
+      return;
+    }
+    paletteMode = mode;
+    palette.hidden = false;
+    palette.setAttribute(
+      "aria-label",
+      mode === "highlight" ? "Highlight color" : "Underline color",
+    );
+    for (const action of ["highlight", "underline"]) {
+      actions.get(action)?.setAttribute("aria-expanded", String(action === mode));
+    }
+    updateSwatches(mode);
+    position(current?.rect);
+  }
+
+  function position(rect) {
+    if (!visible) return;
+    const anchor = normalizeRect(rect);
+    const viewportWidth = win?.innerWidth || doc.documentElement?.clientWidth || 1024;
+    const viewportHeight = win?.innerHeight || doc.documentElement?.clientHeight || 768;
+    const bounds = root.getBoundingClientRect?.() || {};
+    const width = bounds.width || root.offsetWidth || 0;
+    const height = bounds.height || root.offsetHeight || 0;
+    const anchorCenterX = anchor ? (anchor.left + anchor.right) / 2 : viewportWidth / 2;
+
+    let left = anchorCenterX - width / 2;
+    const maxLeft = Math.max(EDGE_MARGIN, viewportWidth - width - EDGE_MARGIN);
+    left = clamp(left, EDGE_MARGIN, maxLeft);
+
+    let placement = "top";
+    let top = anchor ? anchor.top - height - ANCHOR_GAP : viewportHeight / 2 - height / 2;
+    if (anchor && top < EDGE_MARGIN) {
+      placement = "bottom";
+      top = anchor.bottom + ANCHOR_GAP;
+    }
+    if (top + height > viewportHeight - EDGE_MARGIN) {
+      if (anchor && placement === "bottom" && anchor.top - height - ANCHOR_GAP >= EDGE_MARGIN) {
+        placement = "top";
+        top = anchor.top - height - ANCHOR_GAP;
+      } else {
+        top = Math.max(EDGE_MARGIN, viewportHeight - height - EDGE_MARGIN);
+      }
+    }
+
+    root.dataset.placement = placement;
+    root.style.left = `${Math.round(left)}px`;
+    root.style.top = `${Math.round(top)}px`;
+    if (width > 0) {
+      const arrowX = clamp(anchorCenterX - left, 16, Math.max(16, width - 16));
+      root.style.setProperty("--selection-popup-arrow-x", `${Math.round(arrowX)}px`);
+    }
+  }
+
+  function handleOutsidePointer(event) {
+    if (!visible) return;
+    if (root.contains(event.target)) return;
+    hide();
+  }
+
+  function handleKeydown(event) {
+    if (!visible || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    hide();
+  }
+
+  function handleViewportChange() {
+    if (visible) hide();
+  }
+
+  function attachExternalListeners() {
+    if (externalListenersAttached) return;
+    doc.addEventListener("pointerdown", handleOutsidePointer, true);
+    doc.addEventListener("mousedown", handleOutsidePointer, true);
+    doc.addEventListener("keydown", handleKeydown, true);
+    win?.addEventListener?.("scroll", handleViewportChange, true);
+    win?.addEventListener?.("resize", handleViewportChange);
+    externalListenersAttached = true;
+  }
+
+  function detachExternalListeners() {
+    if (!externalListenersAttached) return;
+    doc.removeEventListener("pointerdown", handleOutsidePointer, true);
+    doc.removeEventListener("mousedown", handleOutsidePointer, true);
+    doc.removeEventListener("keydown", handleKeydown, true);
+    win?.removeEventListener?.("scroll", handleViewportChange, true);
+    win?.removeEventListener?.("resize", handleViewportChange);
+    externalListenersAttached = false;
+  }
+
+  function show(config = {}) {
+    if (!root.isConnected && doc.body) doc.body.appendChild(root);
+    const key = config.key ?? null;
+
+    if (visible && key && key === current?.key) {
+      current = { ...current, ...config };
+      configureActions();
+      position(current.rect);
+      return;
+    }
+
+    current = { ...config, key };
+    paletteMode = null;
+    closePalette();
+    configureActions();
+    visible = true;
+    root.classList.add(VISIBLE_CLASS);
+    root.removeAttribute("aria-hidden");
+    attachExternalListeners();
+    position(current.rect);
+  }
+
+  function configureActions() {
+    const searchButton = actions.get("search");
+    if (searchButton) searchButton.hidden = typeof current?.onSearch !== "function";
+    const shareButton = actions.get("share");
+    if (shareButton) {
+      shareButton.hidden =
+        typeof current?.onShare !== "function" && typeof win?.navigator?.share !== "function";
+    }
+    setHighlightDotColor(current?.highlightColor || lastSwatch.highlight);
+  }
+
+  function hide() {
+    if (!visible && !root.classList.contains(VISIBLE_CLASS)) {
+      detachExternalListeners();
+      return;
+    }
+    visible = false;
+    current = null;
+    interacting = false;
+    lastInteractionAt = 0;
+    clearTimeout(releaseTimer);
+    releaseTimer = null;
+    closePalette();
+    root.classList.remove(VISIBLE_CLASS);
+    root.setAttribute("aria-hidden", "true");
+    detachExternalListeners();
+  }
+
+  function handleClick(event) {
+    if (!visible) return;
+    noteInteraction();
+    const target = event.target;
+    if (!target || typeof target.closest !== "function") return;
+
+    const swatch = target.closest(`.${POPUP_CLASS}__swatch`);
+    if (swatch && paletteMode) {
+      const mode = paletteMode;
+      const color = swatch.dataset.color;
+      lastSwatch[mode] = color;
+      const callback = mode === "highlight" ? current?.onHighlight : current?.onUnderline;
+      hide();
+      try {
+        callback?.(color);
+      } catch (error) {
+        console.warn("No se pudo aplicar la anotación de la selección:", error);
+      }
+      return;
+    }
+
+    const button = target.closest(`.${POPUP_CLASS}__action`);
+    if (!button) return;
+    const action = button.dataset.action;
+
+    if (action === "highlight" || action === "underline") {
+      openPalette(action);
+      return;
+    }
+
+    if (action === "copy") {
+      const text = current?.text || "";
+      hide();
+      copyTextToClipboard(text, win);
+      return;
+    }
+
+    if (action === "search") {
+      const callback = current?.onSearch;
+      hide();
+      try {
+        callback?.();
+      } catch (error) {
+        console.warn("No se pudo iniciar la búsqueda de la selección:", error);
+      }
+      return;
+    }
+
+    if (action === "share") {
+      const text = current?.text || "";
+      const callback = current?.onShare;
+      hide();
+      if (typeof callback === "function") {
+        try {
+          callback(text);
+        } catch (error) {
+          console.warn("No se pudo compartir la selección:", error);
+        }
+      } else {
+        shareText(text, win);
+      }
+    }
+  }
+
+  root.addEventListener("pointerdown", noteInteraction);
+  root.addEventListener("mousedown", (event) => {
+    // Evita que pulsar un botón del popup colapse la selección.
+    event.preventDefault();
+    noteInteraction();
+  });
+  root.addEventListener("touchstart", noteInteraction, { passive: true });
+  root.addEventListener("click", handleClick);
+
+  function destroy() {
+    hide();
+    clearTimeout(releaseTimer);
+    releaseTimer = null;
+    root.remove();
+  }
+
+  return {
+    document: doc,
+    element: root,
+    show,
+    hide,
+    position,
+    destroy,
+    isOpen: () => visible,
+    isInteracting,
+  };
+}
+
+let sharedPopup = null;
+
+export function getSelectionPopup() {
+  if (!sharedPopup || !sharedPopup.element?.isConnected || sharedPopup.document !== document) {
+    sharedPopup?.destroy();
+    sharedPopup = createSelectionPopup(document);
+  }
+  return sharedPopup;
+}
+
+export function hideSelectionPopup() {
+  sharedPopup?.hide();
+}
+
+export function destroySelectionPopup() {
+  sharedPopup?.destroy();
+  sharedPopup = null;
+}
