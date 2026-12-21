@@ -24,7 +24,8 @@
     "format": "vp fmt",
     "format:check": "vp fmt --check",
     "ci": "vp check && vp test --coverage",
-    "pack": "vp pack"
+    "pack": "vp pack",
+    "prepare:ocr-models": "node scripts/prepare-ocr-models.mjs"
   },
   "dependencies": {
     "@paddleocr/paddleocr-js": "0.4.2",

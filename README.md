@@ -69,3 +69,20 @@ rutas relativas permiten desplegar en GitHub Pages bajo `/Kreader/`.
 
 Kreader permanece bajo GPL-3.0-or-later. Para usos propietarios del proyecto,
 consulta `COMMERCIAL_LICENCE`.
+
+## Publicar en GitHub Pages
+
+El workflow `.github/workflows/ci.yml` publica automáticamente cada push a `main`.
+Antes de compilar, descarga los modelos PP-OCRv5 y copia los módulos WASM de
+ONNX Runtime a `public/`, para que el OCR funcione sin backend. Estos archivos
+se generan durante el despliegue y no necesitan guardarse en Git.
+
+En GitHub, abre **Settings → Pages** y configura **Build and deployment →
+Source: Deploy from a branch → Branch: `gh-pages` → Folder: `/ (root)`**.
+Guarda los cambios. Después sube los cambios a `main`; en **Actions** podrás
+verificar el workflow `CI / CD Pipeline`. Al terminar, el sitio estará en
+`https://<usuario>.github.io/<repositorio>/`.
+
+La primera compilación de despliegue descarga los modelos ONNX y puede tardar
+más que una compilación normal. El reconocimiento sigue ejecutándose en el
+navegador del usuario.
