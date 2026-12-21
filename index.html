@@ -14,11 +14,11 @@
       src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"
       defer
     ></script>
-    <script type="module" crossorigin src="./assets/index-hJdKDHtb.js"></script>
+    <script type="module" crossorigin src="./assets/index-BhqBCF3J.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
     <link rel="modulepreload" crossorigin href="./assets/ocr-DjIrhRe2.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-D9vKMmog.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-yWe8kRBt.css">
   </head>
   <body>
     <nav class="toolbar" aria-label="Herramientas del lector">
@@ -150,11 +150,18 @@
             id="pdf-ocr-btn"
             type="button"
             aria-label="Reconstruir el texto de esta página con OCR"
-            title="Reconstruir el texto de la página con OCR"
+            title="Reconocer el texto con OCR (español y 31 idiomas latinos)"
           >
             OCR
           </button>
-          <span class="toolbar__ocr-language" aria-label="Idioma reconocido"> Español </span>
+          <span
+            class="toolbar__ocr-language"
+            aria-label="Idiomas de reconocimiento OCR"
+            title="Reconoce español y 31 idiomas con alfabeto latino"
+            hidden
+          >
+            Español y 31 idiomas latinos
+          </span>
           <span
             id="pdf-ocr-status"
             class="toolbar__ocr-status"
@@ -320,6 +327,7 @@
           <button
             class="toolbar__button toolbar__button--highlight"
             aria-label="Highlight text"
+            aria-pressed="false"
             data-icon="highlighter"
           ></button>
           <div class="toolbar__popup toolbar__popup--highlight">
@@ -388,6 +396,7 @@
           <button
             class="toolbar__button toolbar__button--underline"
             aria-label="Underline text"
+            aria-pressed="false"
             data-icon="underline"
           ></button>
           <div class="toolbar__popup toolbar__popup--underline">
