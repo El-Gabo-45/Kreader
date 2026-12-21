@@ -21,6 +21,12 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  if (request.mode === "navigate") {
+    // GitHub Pages cachea el HTML 10 minutos; pedirlo sin caché permite que
+    // cada despliegue nuevo cargue sus chunks y su worker actualizados.
+    event.respondWith(fetch(request, { cache: "no-store" }));
+    return;
+  }
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !OCR_ASSET_PATH_RE.test(url.pathname)) return;

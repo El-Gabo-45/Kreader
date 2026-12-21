@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { defineConfig } from "vite-plus";
 
 const PADDLE_WEBGPU_PROBE = "const webgpuState = await detectWebGpuAvailability();";
 const PADDLE_ORT_LOAD = "const ort = await loadOrtModule();";
+const ORT_SESSION_LOG_LEVEL = "o.logSeverityLevel ?? 2";
+const ORT_RUN_LOG_LEVEL = "o.logSeverityLevel = 2;";
 
 // El worker de PaddleOCR sondea WebGPU aunque se haya pedido backend WASM, lo
 // que provoca el aviso "No available adapters." en navegadores sin adaptador.
@@ -28,9 +31,12 @@ function patchPaddleOcrWorker() {
           .replace(
             PADDLE_ORT_LOAD,
             'const ort = await loadOrtModule();\n  if (ort?.env) ort.env.logLevel = "error";',
-          );
+          )
+          .replaceAll(ORT_SESSION_LOG_LEVEL, "o.logSeverityLevel ?? 3")
+          .replaceAll(ORT_RUN_LOG_LEVEL, "o.logSeverityLevel = 3;");
         const oldBaseName = fileName.split("/").pop();
-        const newBaseName = oldBaseName.replace(/\.js$/, "-wasm.js");
+        const hash = createHash("sha256").update(patched).digest("hex").slice(0, 8);
+        const newBaseName = oldBaseName.replace(/\.js$/, `-${hash}.js`);
 
         for (const other of Object.values(bundle)) {
           if (other.type === "chunk" && other.code.includes(oldBaseName)) {
