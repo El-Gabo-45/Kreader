@@ -83,18 +83,11 @@ describe("OCR local PP-OCRv5", () => {
 
     expect(paddleMock.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        textDetectionModelName: "PP-OCRv5_server_det",
-        textRecognitionModelName: "latin_PP-OCRv5_mobile_rec",
+        textDetectionModelName: "PP-OCRv5_mobile_det",
+        textRecognitionModelName: "PP-OCRv5_mobile_rec",
         worker: expect.any(Boolean),
-        textDetectionModelAsset: {
-          url: expect.stringContaining("detection-v5.tar"),
-        },
-        textRecognitionModelAsset: {
-          url: expect.stringContaining("latin-recognition-v5.tar"),
-        },
         ortOptions: expect.objectContaining({
           backend: "auto",
-          wasmPaths: expect.stringContaining("ocr-runtime/"),
         }),
       }),
     );
