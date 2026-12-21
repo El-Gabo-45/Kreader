@@ -3,6 +3,7 @@ import { setScrollMode } from "../../shared/state/scrollModeState.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { renderSearchAnnotations } from "../search/engine.js";
 import { renderTextLayer } from "./pageRenderer.js";
+import { applyCachedOCR } from "./ocr.js";
 
 const PAGE_STORAGE_KEY = "pdf_last_page";
 const DEFAULT_SCALE = 1.5;
@@ -200,6 +201,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     });
 
     textLayer.dataset.pageNumber = String(pageNum);
+    applyCachedOCR({ page, pageNumber: pageNum, textLayer, viewport });
 
     if (!isCurrentRender()) return;
     wrapper.appendChild(canvas);
@@ -299,6 +301,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
         viewport,
       });
       textLayer.dataset.pageNumber = String(pageNumber);
+      applyCachedOCR({ page, pageNumber, textLayer, viewport });
 
       renderAnnotations(viewer, pageNumber);
       renderSearchAnnotations(pageNumber);

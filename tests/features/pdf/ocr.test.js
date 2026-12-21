@@ -1,46 +1,68 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-describe("OCR de PDF", () => {
+const paddleMock = vi.hoisted(() => ({
+  create: vi.fn(),
+}));
+
+vi.mock("@paddleocr/paddleocr-js", () => ({
+  PaddleOCR: {
+    create: paddleMock.create,
+  },
+}));
+
+function createPage() {
+  return {
+    pageNumber: 1,
+    rotate: 0,
+    getViewport: vi.fn(({ scale, rotation = 0 }) => ({
+      scale,
+      rotation,
+      width: 80 * scale,
+      height: 100 * scale,
+      convertToPdfPoint: (x, y) => [x / scale, y / scale],
+      convertToViewportPoint: (x, y) => [x * scale, y * scale],
+    })),
+    render: vi.fn(() => ({ promise: Promise.resolve() })),
+  };
+}
+
+function mockCanvasContext() {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({}));
+}
+
+describe("OCR local PP-OCRv5", () => {
   afterEach(() => {
-    delete window.Tesseract;
+    vi.resetModules();
+    vi.clearAllMocks();
     vi.restoreAllMocks();
     document.body.innerHTML = "";
   });
 
-  it("reconstruye texto y vuelve a proyectarlo al cambiar el zoom", async () => {
-    vi.resetModules();
-    const { applyCachedOCR, repairTextLayerIfCorrupt } =
-      await import("../../../features/pdf/ocr.js");
-    const tsv = [
-      "level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext",
-      "5\t1\t1\t1\t1\t1\t40\t80\t80\t40\t95\tHola",
-    ].join("\n");
-    const worker = {
-      recognize: vi.fn(async () => ({ data: { tsv } })),
-      terminate: vi.fn(async () => {}),
-    };
-    window.Tesseract = {
-      createWorker: vi.fn(async () => worker),
-    };
+  it("reconstruye la capa y vuelve a proyectarla al cambiar zoom", async () => {
+    const predict = vi.fn(async () => [
+      {
+        items: [
+          {
+            text: "Hola",
+            score: 0.98,
+            poly: [
+              [44, 88],
+              [88, 88],
+              [88, 110],
+              [44, 110],
+            ],
+          },
+        ],
+        metrics: { recognizedCount: 1, detectedBoxes: 1 },
+      },
+    ]);
+    paddleMock.create.mockResolvedValue({ predict, dispose: vi.fn() });
+    mockCanvasContext();
 
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function () {
-      const data = new Uint8ClampedArray(this.width * this.height * 4);
-      data.fill(255);
-      return { getImageData: () => ({ data }), putImageData: vi.fn() };
-    });
-
-    const page = {
-      rotate: 0,
-      getViewport: vi.fn(({ scale, rotation = 0 }) => ({
-        scale,
-        rotation,
-        width: 80 * scale,
-        height: 100 * scale,
-        convertToPdfPoint: (x, y) => [x / scale, y / scale],
-        convertToViewportPoint: (x, y) => [x * scale, y * scale],
-      })),
-      render: vi.fn(() => ({ promise: Promise.resolve() })),
-    };
+    const { applyCachedOCR, repairTextLayerIfCorrupt } = await import(
+      "../../../features/pdf/ocr.js"
+    );
+    const page = createPage();
     const layer = document.createElement("div");
     layer.innerHTML = "<span>texto de fuente rota</span>";
     document.body.appendChild(layer);
@@ -48,63 +70,110 @@ describe("OCR de PDF", () => {
     const result = await repairTextLayerIfCorrupt({
       textLayer: layer,
       page,
+      pageNumber: 1,
       viewport: page.getViewport({ scale: 1.5 }),
       force: true,
-      languages: "spa+eng",
     });
+
     expect(result.repaired).toBe(true);
+    expect(result.lineCount).toBe(1);
     expect(result.wordCount).toBe(1);
     expect(layer.textContent).toBe("Hola ");
-    expect(layer.querySelector(".ocr-text-span").style.left).toBe("15px");
-    expect(window.Tesseract.createWorker).toHaveBeenCalledWith(
-      ["spa", "eng"],
-      1,
-      expect.objectContaining({ workerPath: expect.stringContaining("tesseract.js@7.0.0") }),
+    expect(layer.querySelector(".ocr-text-span").style.left).toBe("30px");
+    expect(layer.querySelector(".ocr-text-span").style.color).toBe("rgb(21, 21, 21)");
+
+    expect(paddleMock.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        textDetectionModelName: "PP-OCRv5_server_det",
+        textRecognitionModelName: "latin_PP-OCRv5_mobile_rec",
+        worker: expect.any(Boolean),
+        textDetectionModelAsset: {
+          url: expect.stringContaining("detection-v5.tar"),
+        },
+        textRecognitionModelAsset: {
+          url: expect.stringContaining("latin-recognition-v5.tar"),
+        },
+        ortOptions: expect.objectContaining({
+          backend: "auto",
+          wasmPaths: expect.stringContaining("ocr-runtime/"),
+        }),
+      }),
     );
 
     layer.replaceChildren();
     const zoomed = page.getViewport({ scale: 2 });
-    expect(applyCachedOCR({ page, textLayer: layer, viewport: zoomed })).toBe(true);
+    expect(applyCachedOCR({ page, pageNumber: 1, textLayer: layer, viewport: zoomed })).toBe(true);
     expect(layer.textContent).toBe("Hola ");
-    expect(layer.querySelector(".ocr-text-span").style.left).toBe("20px");
-    expect(worker.recognize).toHaveBeenCalledTimes(1);
+    expect(layer.querySelector(".ocr-text-span").style.left).toBe("40px");
+    expect(predict).toHaveBeenCalledTimes(1);
   });
 
-  it("no borra la capa original si no reconoce ninguna palabra", async () => {
-    vi.resetModules();
-    const { repairTextLayerIfCorrupt } = await import("../../../features/pdf/ocr.js");
-    window.Tesseract = {
-      createWorker: vi.fn(async () => ({
-        recognize: vi.fn(async () => ({ data: { tsv: "" } })),
-        terminate: vi.fn(async () => {}),
-      })),
-    };
-    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(function () {
-      const data = new Uint8ClampedArray(this.width * this.height * 4);
-      data.fill(255);
-      return { getImageData: () => ({ data }), putImageData: vi.fn() };
+  it("no comparte el OCR cacheado entre documentos diferentes", async () => {
+    const predict = vi.fn(async () => [
+      {
+        items: [
+          {
+            text: "Documento A",
+            score: 0.97,
+            poly: [
+              [22, 44],
+              [88, 44],
+              [88, 66],
+              [22, 66],
+            ],
+          },
+        ],
+      },
+    ]);
+    paddleMock.create.mockResolvedValue({ predict });
+    mockCanvasContext();
+
+    const { applyCachedOCR, repairTextLayerIfCorrupt } = await import(
+      "../../../features/pdf/ocr.js"
+    );
+    const firstPage = createPage();
+    const firstLayer = document.createElement("div");
+    firstLayer.textContent = "original A";
+    await repairTextLayerIfCorrupt({
+      textLayer: firstLayer,
+      page: firstPage,
+      viewport: firstPage.getViewport({ scale: 1.5 }),
     });
+
+    const secondPage = createPage();
+    const secondLayer = document.createElement("div");
+    secondLayer.textContent = "original B";
+    expect(
+      applyCachedOCR({
+        page: secondPage,
+        textLayer: secondLayer,
+        viewport: secondPage.getViewport({ scale: 1.5 }),
+      }),
+    ).toBe(false);
+    expect(secondLayer.textContent).toBe("original B");
+  });
+
+  it("no borra la capa original cuando el modelo no encuentra texto", async () => {
+    const predict = vi.fn(async () => [{ items: [], metrics: { detectedBoxes: 0 } }]);
+    paddleMock.create.mockResolvedValue({ predict });
+    mockCanvasContext();
+
+    const { repairTextLayerIfCorrupt } = await import("../../../features/pdf/ocr.js");
     const layer = document.createElement("div");
     layer.innerHTML = "<span>contenido original</span>";
     document.body.appendChild(layer);
-    const page = {
-      getViewport: ({ scale }) => ({
-        scale,
-        width: 80 * scale,
-        height: 100 * scale,
-        rotation: 0,
-        convertToPdfPoint: (x, y) => [x / scale, y / scale],
-        convertToViewportPoint: (x, y) => [x * scale, y * scale],
-      }),
-      render: () => ({ promise: Promise.resolve() }),
-    };
+
+    const page = createPage();
     const result = await repairTextLayerIfCorrupt({
       textLayer: layer,
       page,
+      pageNumber: 1,
       viewport: page.getViewport({ scale: 1.5 }),
       force: true,
     });
+
     expect(result.repaired).toBe(false);
     expect(layer.textContent).toBe("contenido original");
+    expect(layer.querySelector(".ocr-text-span")).toBeNull();
   });
 });

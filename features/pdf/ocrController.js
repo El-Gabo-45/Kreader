@@ -1,6 +1,5 @@
 export function initOCRController({ pdf }) {
   const button = document.getElementById("pdf-ocr-btn");
-  const language = document.getElementById("pdf-ocr-language");
   const status = document.getElementById("pdf-ocr-status");
   if (!button || !pdf?.runOCR) return;
 
@@ -10,40 +9,36 @@ export function initOCRController({ pdf }) {
       1,
       Math.min(pdf.totalPages, Number.parseInt(pageInput?.value, 10) || pdf.getCurrentPage()),
     );
+
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
     status?.removeAttribute("data-state");
-    if (status) status.textContent = `Preparando OCR · página ${page}`;
+    if (status) status.textContent = `Preparando PaddleOCR · página ${page}`;
 
     try {
       const result = await pdf.runOCR(page, {
-        languages: language?.value || "spa+eng",
-        onProgress: ({ status: label, progress }) => {
-          if (status) {
-            const percent =
-              Number.isFinite(progress) && progress > 0 ? ` ${Math.round(progress * 100)}%` : "";
-            status.textContent = `${label || "Procesando OCR"}${percent}`;
-          }
+        onProgress: ({ status: message }) => {
+          if (status && message) status.textContent = message;
         },
       });
 
       if (result.cancelled) {
-        status && (status.textContent = "La página cambió durante el OCR. Vuelve a intentarlo.");
+        if (status) status.textContent = "La página cambió durante el OCR. Vuelve a intentarlo.";
         status?.setAttribute("data-state", "error");
       } else if (result.repaired) {
-        status && (status.textContent = `Texto reconstruido: ${result.wordCount} palabras`);
+        if (status) status.textContent = `PP-OCRv5 reconstruyó ${result.lineCount} líneas de texto.`;
         status?.setAttribute("data-state", "success");
       } else {
-        status &&
-          (status.textContent =
-            result.error || "No se detectó texto. Prueba otro idioma o una página más nítida.");
+        if (status) status.textContent = result.error || "No se detectó texto en esta página.";
         status?.setAttribute("data-state", "error");
       }
     } catch (error) {
-      console.error("[OCR] Error en OCR manual:", error);
-      status && (status.textContent = `OCR falló: ${error.message}`);
+      console.error("[PaddleOCR] Error en OCR manual:", error);
+      if (status) status.textContent = `OCR falló: ${error.message}`;
       status?.setAttribute("data-state", "error");
     } finally {
       button.disabled = false;
+      button.removeAttribute("aria-busy");
     }
   });
 }

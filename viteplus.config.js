@@ -14,6 +14,11 @@ export default defineConfig({
     sourcemap: true,
   },
 
+  // PaddleOCR usa un worker ES propio para no bloquear el hilo de la interfaz.
+  worker: {
+    format: "es",
+  },
+
   // Configuración de pruebas (Vitest)
   test: {
     environment: "jsdom",

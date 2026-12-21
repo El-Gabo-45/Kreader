@@ -12,7 +12,7 @@ describe("document.js", () => {
       "afterbegin",
       '<base href="https://example.github.io/Kreader/"/>',
     );
-    const pdfDocument = { numPages: 2 };
+    const pdfDocument = { numPages: 2, getPage: vi.fn() };
     const getDocument = vi.fn(() => ({ promise: Promise.resolve(pdfDocument) }));
     window.pdfjsLib = { GlobalWorkerOptions: { workerSrc: "" }, getDocument };
 

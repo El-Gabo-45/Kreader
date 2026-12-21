@@ -1,58 +1,71 @@
 # Kreader
 
 Lector PDF web creado con JavaScript y PDF.js. Incluye selección y búsqueda de
-texto, anotaciones, zoom, rotación, vista continua y recuperación mediante OCR.
+texto, anotaciones, zoom, rotación, vista continua y, bajo demanda, reconstrucción
+de texto mediante OCR (Tesseract.js) ejecutado localmente en el navegador.
 
 ## Ejecutar en local
 
-Requisitos: Node.js 20 o superior y npm.
+Requisitos: Node.js 20 o superior y bun (o npm).
 
 ```bash
-npm ci
-npm run dev
+bun install
+bun run dev
 ```
 
-Abre la URL de Vite+ y selecciona un PDF. Para preparar una compilación de
-producción:
+La compilación de producción (`bun run build`) empaqueta todos los recursos
+necesarios en `dist/`.
 
-```bash
-npm run build
-npm run preview
-```
+## Motor PDF
 
-## Texto dañado y OCR
+Kreader usa **PDF.js 6.5.438** instalado como dependencia local (`pdfjs-dist`).
+No carga PDF.js desde un CDN; todos los recursos del motor se sirven desde
+`public/pdfjs/`:
 
-PDF.js crea la capa de texto a partir de las fuentes y los mapas `ToUnicode`
-del documento. Cuando esos mapas están dañados, la página puede verse normal,
-pero al seleccionar o copiar aparecen caracteres extraños.
+- `pdf.worker.mjs`: worker de renderizado y extracción.
+- `cmaps/`: mapas de caracteres para fuentes compuestas.
+- `standard_fonts/`: fuentes estándar PDF.
+- `wasm/`: módulos WASM de códecs (JBIG2, OpenJPEG, QCMS, QuickJS).
 
-Kreader intenta reconstruir las páginas con texto vacío o claramente corrupto
-usando Tesseract.js:
+El worker, los CMaps y las fuentes se cargan con rutas relativas, por lo que el
+proyecto puede desplegarse en GitHub Pages bajo `/Kreader/` u cualquier subruta.
 
-- La reparación automática se ejecuta en segundo plano y no bloquea el lector.
-- El botón **OCR** permite forzar el reconocimiento de la página visible.
-- Se puede elegir español + inglés, español, inglés, portugués, francés,
-  alemán, italiano, japonés, chino simplificado, coreano o ruso.
-- El primer uso descarga Tesseract.js, su motor WebAssembly y los datos del
-  idioma. Se necesita conexión a Internet y acceso a jsDelivr / tessdata.
-- El worker OCR se reutiliza entre páginas con los mismos idiomas.
-- Las cajas se guardan en coordenadas del PDF, así se mantienen alineadas al
-  cambiar el zoom o la rotación.
-- El texto reconstruido es seleccionable y sirve para copiar / buscar.
+### Selección de texto
 
-El OCR corrige la capa de texto, no los píxeles dibujados por el PDF original.
-Si la página ya muestra glifos incorrectos o cuadros, la fuente incrustada puede
-estar dañada. En ese caso se recupera el texto, pero arreglar visualmente la
-página exigiría reconstruir o rasterizar el documento.
+El texto seleccionable se extrae directamente del PDF mediante la capa de texto
+nativa de PDF.js (TextLayer). No se crea una capa adicional con OCR salvo que
+el usuario lo pida explícitamente. El `renderTextLayer` implementado en
+`features/pdf/pageRenderer.js` posiciona los spans de texto usando las matrices
+de transformación que devuelve `page.getTextContent()`.
+
+Cuando el PDF tiene fuentes o mapas Unicode defectuosos que producen caracteres
+de control, se puede limpiar la capa de texto con `cleanTextLayer()` (de
+`features/pdf/ocr.js`) o forzar una reconstrucción con OCR.
+
+## OCR local (PaddleOCR PP-OCRv5)
+
+El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para
+reconstruir la página visible. No se ejecuta automáticamente al abrir o cambiar de
+página y no consume CPU en segundo plano.
+
+- Motor: `@paddleocr/paddleocr-js` con PP-OCRv5 (detección `PP-OCRv5_server_det`,
+  reconocimiento `latin_PP-OCRv5_mobile_rec`) ejecutado en Web Worker con
+  ONNX Runtime Web (WebGPU si está disponible, WASM como alternativa).
+- Los modelos y módulos WASM se preparan localmente y se sirven desde la propia
+  aplicación (`public/ocr-models/`, `public/ocr-runtime/`). El PDF nunca sale del
+  navegador.
+- Preprocesa la imagen a escala de grises y umbral binario antes de reconocer.
+- Filtra líneas por geometría válida (4+ puntos) y las coloca con sus polígonos
+  convertidos a coordenadas PDF, manteniéndose al cambiar el zoom o la rotación.
+- La capa reconstruida también cubre visualmente los glifos defectuosos de las
+  zonas reconocidas. Si no hay líneas válidas, conserva intacta la capa original.
 
 ## Recursos PDF.js
 
-La API y el worker incluido en `public/pdfjs` son PDF.js 3.11.174. Los CMaps y
-las fuentes estándar también se sirven desde `public/pdfjs`. Las rutas relativas
-permiten desplegar en GitHub Pages bajo `/Kreader/`.
+El worker, los CMaps y las fuentes estándar se sirven desde `public/pdfjs/`. Las
+rutas relativas permiten desplegar en GitHub Pages bajo `/Kreader/`.
 
 ## Licencia
 
-El proyecto tiene licencia dual: GPL-3.0 para el uso abierto bajo sus condiciones
-y una licencia comercial para usos propietarios. Consulta `LICENCE` y
-`COMMERCIAL_LICENCE`.
+Kreader permanece bajo GPL-3.0-or-later. Para usos propietarios del proyecto,
+consulta `COMMERCIAL_LICENCE`.

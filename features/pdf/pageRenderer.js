@@ -1,3 +1,5 @@
+import { getPdfDoc } from "./document.js";
+
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 4;
 const SCALE_STEP = 0.25;
@@ -158,10 +160,12 @@ export async function renderPage({
     textContentSource: content,
     container: textLayer,
     viewport,
-  }).promise;
+  });
   if (token !== generation) return false;
 
   textLayer.dataset.pageNumber = String(pageNumber);
+  const { applyCachedOCR } = await import("./ocr.js");
+  applyCachedOCR({ page, pageNumber, textLayer, viewport });
 
   const extracted = textLayer.textContent || "";
   pageQuality.set(pageNumber, {
@@ -183,15 +187,16 @@ export async function runOCRForPage({
   canvas,
   textLayer,
   onPageRendered,
-  languages,
   onProgress,
 }) {
+  const expectedGeneration = generation;
   const page = await pdfDoc.getPage(pageNumber);
   const scroll = document.getElementById("scroll-container");
   const wrapper = scroll?.querySelector(`[data-page="${pageNumber}"]`);
   const scrollCanvas = wrapper?.querySelector("canvas");
   const scrollLayer = wrapper?.querySelector(".textLayer");
   const inScroll = Boolean(scrollCanvas && scrollLayer);
+  const expectedRenderToken = wrapper?.dataset.renderToken;
   if (scroll && !inScroll) {
     throw new Error("Desplázate hasta esa página para que esté renderizada y vuelve a pulsar OCR.");
   }
@@ -217,14 +222,24 @@ export async function runOCRForPage({
       page,
       viewport,
       force: true,
-      languages,
+      pageNumber,
       onProgress,
-      isCurrent: () =>
-        targetLayer.isConnected &&
-        (inScroll
-          ? wrapper.dataset.renderToken === wrapper?.dataset.renderToken &&
-            wrapper.contains(targetLayer)
-          : true),
+      isCurrent: () => {
+        let activeDocument = null;
+        try {
+          activeDocument = getPdfDoc();
+        } catch {
+          return false;
+        }
+        return (
+          activeDocument === pdfDoc &&
+          (inScroll || expectedGeneration === generation) &&
+          targetLayer.isConnected &&
+          Number(targetLayer.dataset.pageNumber) === Number(pageNumber) &&
+          (!inScroll ||
+            (wrapper?.dataset.renderToken === expectedRenderToken && wrapper.contains(targetLayer)))
+        );
+      },
     }),
   );
 

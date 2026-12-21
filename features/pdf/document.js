@@ -7,7 +7,8 @@
 import * as pdfjsModule from "pdfjs-dist";
 
 function getPdfjsLib() {
-  return globalThis.pdfjsLib?.getDocument ? globalThis.pdfjsLib : pdfjsModule;
+  const injected = globalThis.pdfjsLib || globalThis.window?.pdfjsLib;
+  return injected?.getDocument ? injected : pdfjsModule;
 }
 
 let pdfDoc = null;
@@ -37,8 +38,14 @@ export async function loadPDF(pdfUrl, options = {}) {
   };
 
   try {
-    const task = pdfjsLib.getDocument(documentOptions);
-    pdfDoc = task.promise ? await task.promise : await task;
+    let task = pdfjsLib.getDocument(documentOptions);
+    // Compatibilidad con mocks/abstracciones que devuelven una Promise del
+    // LoadingTask y con la API normal de PDF.js, que devuelve el LoadingTask.
+    if (task && typeof task.then === "function") task = await task;
+    pdfDoc = task?.promise ? await task.promise : task;
+    if (!pdfDoc || typeof pdfDoc.getPage !== "function") {
+      throw new TypeError("PDF.js no devolvió un documento válido (getPage no disponible).");
+    }
     url = pdfUrl;
   } catch (error) {
     throw new Error(`No se pudo cargar el PDF: ${error.message}`, { cause: error });

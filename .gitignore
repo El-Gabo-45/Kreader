@@ -3,3 +3,8 @@ dist/
 coverage/
 .vitest/
 bun.lock
+
+# PaddleOCR PP-OCRv5 model archives and ONNX Runtime Web binaries
+public/ocr-models/*.tar
+public/ocr-runtime/*.wasm
+public/ocr-runtime/*.mjs

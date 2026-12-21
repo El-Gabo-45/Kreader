@@ -3,7 +3,7 @@
  * use alfabeto latino. Detecta caracteres de reemplazo, controles, PUA y
  * secuencias típicas de texto mal decodificado (mojibake).
  */
-const CONTROL = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/gu;
+const CONTROL = new RegExp("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]", "gu");
 const PRIVATE_USE = /[\ue000-\uf8ff\u{f0000}-\u{ffffd}\u{100000}-\u{10fffd}]/gu;
 const MOJIBAKE = /(?:Ã[\u00a0-\uffff]|Â[\u00a0-\uffff]|â€|ï¿½|ðŸ)/gu;
 const ALNUM = /[\p{L}\p{N}]/gu;
