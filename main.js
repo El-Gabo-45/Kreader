@@ -238,6 +238,7 @@ function showEpubMode(dom) {
     epubViewer.style.display = "block";
   }
   togglePdfOnlyControls(false);
+  document.dispatchEvent(new CustomEvent("kreader:view-mode", { detail: { type: "epub" } }));
 }
 
 function showPdfMode(dom) {
@@ -251,6 +252,7 @@ function showPdfMode(dom) {
     epubViewer.innerHTML = "";
   }
   togglePdfOnlyControls(true);
+  document.dispatchEvent(new CustomEvent("kreader:view-mode", { detail: { type: "pdf" } }));
 }
 
 const PDF_ONLY_CONTROLS = [
@@ -258,14 +260,12 @@ const PDF_ONLY_CONTROLS = [
   [".toolbar__button--rotateright", "Disponible solo para documentos PDF"],
   [".toolbar__button--flip", "Disponible solo para documentos PDF"],
   [".toolbar__button--scroll-mode", "Disponible solo para documentos PDF"],
-  [".toolbar__button--presentation", "Disponible solo para documentos PDF"],
   [".toolbar__button--ocr", "OCR disponible solo en documentos PDF"],
   [".toolbar__button--squiggly", "Disponible solo para documentos PDF"],
   [".toolbar__button--strikeout", "Disponible solo para documentos PDF"],
   [".toolbar__button--add-image", "Disponible solo para documentos PDF"],
   [".toolbar__button--signature", "Disponible solo para documentos PDF"],
   [".toolbar__button--search", "Disponible solo para documentos PDF"],
-  [".toolbar__button--grab", "Disponible solo para documentos PDF"],
 ];
 
 function togglePdfOnlyControls(enabled) {

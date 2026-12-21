@@ -2,7 +2,7 @@ import { isScrollMode } from "../../shared/state/scrollModeState.js";
 
 let presentationOverlay = null;
 
-export function initPresentation({ pdf, pdfDoc }) {
+export function initPresentation({ pdf, pdfDoc } = {}) {
   const elements = getElements();
   if (!elements.button) return;
 
@@ -11,7 +11,107 @@ export function initPresentation({ pdf, pdfDoc }) {
   presentationOverlay = createOverlay();
   document.body.appendChild(presentationOverlay);
 
-  initEvents(elements, state, pdf, pdfDoc);
+  const getCurrentPdfDoc = () => pdf?.getPdfDoc?.() ?? pdfDoc ?? null;
+  const isEpubMode = () =>
+    pdf?.type === "epub" || elements.viewer?.classList.contains("pdfviewer--epub");
+
+  async function step(direction) {
+    if (isEpubMode()) {
+      const method = direction > 0 ? "next" : "prev";
+      if (typeof pdf?.[method] !== "function") return;
+      try {
+        await pdf[method]();
+      } catch (error) {
+        console.warn("No se pudo avanzar en modo presentación:", error);
+        return;
+      }
+      const page = Number(pdf?.getCurrentPage?.());
+      if (Number.isFinite(page) && page > 0) {
+        state.currentPage = Math.round(page);
+        updatePageInput(elements, state.currentPage);
+      }
+      return;
+    }
+
+    const doc = getCurrentPdfDoc();
+    const total = getPdfTotalPages(pdf, doc, elements);
+    const target = clampPage(state.currentPage + direction, total);
+    if (target === state.currentPage) return;
+    await goToPage(target, elements, state, doc, total);
+  }
+
+  function navigate(direction) {
+    step(direction).catch((error) => {
+      console.warn("No se pudo navegar en modo presentación:", error);
+    });
+  }
+
+  async function enter() {
+    state.currentPage = isEpubMode()
+      ? getEpubCurrentPage(pdf, elements)
+      : isScrollMode()
+        ? getVisiblePage()
+        : getCurrentPage(elements);
+
+    elements.toolbar?.classList.add("toolbar--hidden");
+
+    if (isEpubMode()) {
+      elements.viewer?.classList.add("pdfviewer--presentation");
+      if (presentationOverlay) presentationOverlay.style.display = "none";
+      return;
+    }
+
+    elements.viewer?.classList.remove("pdfviewer--presentation");
+    if (presentationOverlay) presentationOverlay.style.display = "flex";
+    await renderToOverlay(state.currentPage, getCurrentPdfDoc());
+  }
+
+  function exit() {
+    elements.toolbar?.classList.remove("toolbar--hidden");
+    elements.viewer?.classList.remove("pdfviewer--presentation");
+    if (presentationOverlay) presentationOverlay.style.display = "none";
+  }
+
+  elements.button.addEventListener("click", async () => {
+    if (state.isActive) {
+      state.isActive = false;
+      exit();
+      return;
+    }
+
+    state.isActive = true;
+    try {
+      await enter();
+    } catch (error) {
+      console.warn("No se pudo iniciar el modo presentación:", error);
+    }
+  });
+
+  function onKeyDown(e) {
+    if (!state.isActive) return;
+
+    if (["ArrowRight", "ArrowDown", " "].includes(e.key)) {
+      e.preventDefault();
+      navigate(1);
+    } else if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      navigate(-1);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      state.isActive = false;
+      exit();
+    }
+  }
+
+  document.addEventListener("keydown", onKeyDown);
+
+  return {
+    destroy() {
+      state.isActive = false;
+      document.removeEventListener("keydown", onKeyDown);
+      exit();
+    },
+  };
 }
 
 function createOverlay() {
@@ -71,57 +171,15 @@ function getVisiblePage() {
   return bestPage;
 }
 
-function initEvents(elements, state, pdf, pdfDoc) {
-  elements.button.addEventListener("click", () => {
-    if (state.isActive) {
-      state.isActive = false;
-      exitPresentation(elements);
-    } else {
-      state.isActive = true;
-      state.currentPage = isScrollMode() ? getVisiblePage() : getCurrentPage(elements);
-      enterPresentation(elements, state, pdfDoc);
-    }
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (!state.isActive) return;
-
-    if (["ArrowRight", "ArrowDown", " "].includes(e.key)) {
-      e.preventDefault();
-      goToPage(state.currentPage + 1, elements, state, pdfDoc);
-    }
-
-    if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
-      e.preventDefault();
-      goToPage(state.currentPage - 1, elements, state, pdfDoc);
-    }
-
-    if (e.key === "Escape") {
-      state.isActive = false;
-      exitPresentation(elements);
-    }
-  });
-}
-
-async function goToPage(page, elements, state, pdfDoc) {
-  state.currentPage = page;
-  updatePageInput(elements, page);
-  await renderToOverlay(page, pdfDoc);
-}
-
-async function enterPresentation(elements, state, pdfDoc) {
-  elements.toolbar?.classList.add("toolbar--hidden");
-  presentationOverlay.style.display = "flex";
-  await renderToOverlay(state.currentPage, pdfDoc);
-}
-
-function exitPresentation(elements) {
-  elements.toolbar?.classList.remove("toolbar--hidden");
-  presentationOverlay.style.display = "none";
+async function goToPage(page, elements, state, pdfDoc, total) {
+  const target = clampPage(page, total);
+  state.currentPage = target;
+  updatePageInput(elements, target);
+  await renderToOverlay(target, pdfDoc);
 }
 
 async function renderToOverlay(pageNumber, pdfDoc) {
-  if (!pdfDoc) return;
+  if (!pdfDoc || typeof pdfDoc.getPage !== "function") return;
 
   const page = await pdfDoc.getPage(pageNumber);
   const viewport1 = page.getViewport({ scale: 1 });
@@ -158,7 +216,28 @@ async function renderToOverlay(pageNumber, pdfDoc) {
 
 function getCurrentPage({ pageInput }) {
   const value = Number(pageInput?.value);
-  return Number.isNaN(value) ? 1 : value;
+  return Number.isNaN(value) || !Number.isFinite(value) ? 1 : Math.max(1, Math.round(value));
+}
+
+function getEpubCurrentPage(pdf, elements) {
+  const fromRenderer = Number(pdf?.getCurrentPage?.());
+  if (Number.isFinite(fromRenderer) && fromRenderer > 0) return Math.round(fromRenderer);
+  return getCurrentPage(elements);
+}
+
+function getPdfTotalPages(pdf, pdfDoc, elements) {
+  for (const candidate of [pdf?.totalPages, pdfDoc?.numPages, elements.pageInput?.max]) {
+    const total = Number(candidate);
+    if (Number.isFinite(total) && total > 0) return Math.round(total);
+  }
+  return 1;
+}
+
+function clampPage(page, total) {
+  const max = Number.isFinite(total) && total > 0 ? Math.round(total) : 1;
+  const value = Number(page);
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(Math.max(Math.round(value), 1), max);
 }
 
 function updatePageInput({ pageInput }, page) {

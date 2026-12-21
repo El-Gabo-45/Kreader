@@ -106,6 +106,15 @@ describe("initKeyboardNavigation", () => {
     expect(controller.pageController.next).not.toHaveBeenCalled();
   });
 
+  it("no interfiere con el modo presentación de un libro", () => {
+    const viewer = document.createElement("main");
+    viewer.className = "pdfviewer pdfviewer--epub pdfviewer--presentation";
+    document.body.appendChild(viewer);
+
+    press("ArrowRight");
+    expect(controller.pageController.next).not.toHaveBeenCalled();
+  });
+
   it("no navega con el menú de navegación abierto", () => {
     const popup = document.createElement("div");
     popup.className = "toolbar__popup toolbar__popup--navigation toolbar__popup--visible";

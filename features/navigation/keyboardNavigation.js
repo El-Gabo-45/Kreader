@@ -32,7 +32,8 @@ export function getNavigationAction(event) {
 
 function isPresentationActive() {
   const overlay = document.getElementById("presentation-overlay");
-  return Boolean(overlay && overlay.style.display !== "none");
+  if (overlay && overlay.style.display !== "none") return true;
+  return Boolean(document.querySelector(".pdfviewer.pdfviewer--presentation"));
 }
 
 function isNavigationMenuOpen() {

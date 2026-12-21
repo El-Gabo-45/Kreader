@@ -63,3 +63,24 @@
 .pdfviewer--epub {
   overflow: hidden;
 }
+
+.pdfviewer--grab:not(.pdfviewer--epub) {
+  cursor: grab;
+}
+
+.epub-grab-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pdfviewer--epub.pdfviewer--grab .epub-grab-layer {
+  display: block;
+}
+
+.epub-grab-layer--dragging {
+  cursor: grabbing;
+}

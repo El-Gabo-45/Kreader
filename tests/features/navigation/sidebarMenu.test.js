@@ -230,6 +230,56 @@ describe("sidebarMenu", () => {
     expect(pageController.setPage).toHaveBeenCalledWith(3);
   });
 
+  it("muestra vistas previas de las secciones de un EPUB y las libera al cerrar", async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        this.callback([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+
+    try {
+      const sections = [
+        { load: vi.fn(async () => "about:blank"), unload: vi.fn() },
+        { load: vi.fn(async () => "about:blank"), unload: vi.fn() },
+      ];
+      const view = {
+        book: { sections },
+        getProgressOf: (index) => ({ tocItem: { label: `Capítulo ${index + 1}` } }),
+      };
+      const pdf = {
+        type: "epub",
+        totalPages: 2,
+        getCurrentPage: () => 1,
+        getView: () => view,
+      };
+      menu = initSidebarMenu({ pdf });
+
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      await flush();
+
+      expect(sections[0].load).toHaveBeenCalledTimes(1);
+      expect(sections[1].load).toHaveBeenCalledTimes(1);
+      const frames = dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame");
+      expect(frames).toHaveLength(2);
+      expect(frames[0].getAttribute("sandbox")).toBe("allow-same-origin");
+
+      dom.button.click();
+      expect(sections[0].unload).toHaveBeenCalledTimes(1);
+      expect(sections[1].unload).toHaveBeenCalledTimes(1);
+      expect(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame")).toHaveLength(0);
+    } finally {
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
   it("muestra un estado vacío si no hay títulos de capítulos", async () => {
     const doc = { getOutline: vi.fn(async () => []) };
     menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 2, getPdfDoc: () => doc } });

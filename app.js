@@ -66,6 +66,6 @@ export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pd
   initThickness();
   // Always init scroll mode; it no-ops until a PDF with a document is active.
   initScrollMode({ pdf, pdfDoc, url, getCurrentPage: pdf.getCurrentPage });
-  initGrab();
+  initGrab({ pdf });
   initKeyboardNavigation({ pdf, pageController });
 }

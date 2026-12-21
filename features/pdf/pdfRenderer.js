@@ -30,6 +30,19 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   setRotation(0);
   currentPage = 1;
 
+  function renderCurrentPage(options = {}) {
+    renderPageImpl({
+      pageNumber: currentPage,
+      canvas,
+      textLayer,
+      viewer,
+      pdfDoc,
+      ...options,
+    }).catch((error) => {
+      console.warn("No se pudo renderizar la página:", error);
+    });
+  }
+
   const api = {
     renderPage: async (pageNumber, animate = false) => {
       const rendered = await renderPageImpl({
@@ -46,56 +59,23 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     },
     zoomIn: () => {
       zoomInImpl();
-      renderPageImpl({
-        pageNumber: currentPage,
-        canvas,
-        textLayer,
-        viewer,
-        pdfDoc,
-      });
+      renderCurrentPage();
     },
     zoomOut: () => {
       zoomOutImpl();
-      renderPageImpl({
-        pageNumber: currentPage,
-        canvas,
-        textLayer,
-        viewer,
-        pdfDoc,
-      });
+      renderCurrentPage();
     },
     rotateLeft: () => {
       rotateLeftImpl();
-      renderPageImpl({
-        pageNumber: currentPage,
-        canvas,
-        textLayer,
-        viewer,
-        pdfDoc,
-        animate: true,
-      });
+      renderCurrentPage({ animate: true });
     },
     rotateRight: () => {
       rotateRightImpl();
-      renderPageImpl({
-        pageNumber: currentPage,
-        canvas,
-        textLayer,
-        viewer,
-        pdfDoc,
-        animate: true,
-      });
+      renderCurrentPage({ animate: true });
     },
     flip: () => {
       flipImpl();
-      renderPageImpl({
-        pageNumber: currentPage,
-        canvas,
-        textLayer,
-        viewer,
-        pdfDoc,
-        animate: true,
-      });
+      renderCurrentPage({ animate: true });
     },
     totalPages: pdfDoc.numPages,
     getCurrentPage: () => currentPage,

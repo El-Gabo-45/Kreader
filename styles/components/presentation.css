@@ -4,14 +4,21 @@
 
 .pdfviewer--presentation {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: black;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  margin: 0;
+  z-index: 9999;
+  background: #000;
+  display: block;
   overflow: hidden;
-  z-index: 1000;
+}
+
+.pdfviewer--epub.pdfviewer--presentation {
+  background-color: var(--body-bg);
+}
+
+.pdfviewer--presentation #viewer {
+  display: none;
 }

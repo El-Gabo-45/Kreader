@@ -72,9 +72,13 @@ primera y última página. La navegación se desactiva mientras se escribe en un
 campo, al usar el modo presentación o con el menú de navegación abierto.
 
 El botón de menú del extremo izquierdo de la barra abre dos submenús: **Pages**,
-con miniaturas de las páginas en PDF o una lista de secciones en libros, y
-**Chapter titles**, con el índice del EPUB o el outline del PDF. Pulsar cualquier
+con miniaturas de las páginas en PDF y vistas previas de las secciones en libros,
+y **Chapter titles**, con el índice del EPUB o el outline del PDF. Pulsar cualquier
 entrada salta directamente a esa página o capítulo.
+
+El modo **presentación** (pantalla completa con navegación por flechas y salida
+con `Esc`) y el modo **grab** (arrastrar para desplazar en PDF o pasar de página
+en libros) están disponibles tanto en PDF como en EPUB.
 
 ## OCR local (PaddleOCR PP-OCRv5)
 

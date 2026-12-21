@@ -195,6 +195,7 @@
 }
 
 .toolbar__popup__page-thumb {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -213,6 +214,23 @@
   width: auto;
   height: auto;
   object-fit: contain;
+}
+
+.toolbar__popup__page-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 500%;
+  height: 500%;
+  border: 0;
+  background: #fff;
+  pointer-events: none;
+  transform: scale(0.2);
+  transform-origin: top left;
+}
+
+.toolbar__popup__page-thumb--loaded .toolbar__popup__page-placeholder {
+  visibility: hidden;
 }
 
 .toolbar__popup__page-placeholder {

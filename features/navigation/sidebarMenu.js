@@ -27,6 +27,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
   let viewToken = 0;
   let activeObserver = null;
   let currentSubmenu = "root";
+  const previewCleanups = new Set();
 
   function isOpen() {
     return popup.classList.contains(VISIBLE_CLASS);
@@ -41,10 +42,22 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     activeObserver = null;
   }
 
+  function releasePreviews() {
+    for (const cleanup of previewCleanups) {
+      try {
+        cleanup();
+      } catch {
+        // ignorar errores al liberar vistas previas
+      }
+    }
+    previewCleanups.clear();
+  }
+
   function showRoot() {
     currentSubmenu = "root";
     viewToken += 1;
     disconnectObserver();
+    releasePreviews();
     if (menu) menu.hidden = false;
     if (pagesView) pagesView.hidden = true;
     if (chaptersView) chaptersView.hidden = true;
@@ -53,6 +66,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
   function showSubmenu(name) {
     currentSubmenu = name;
+    if (name !== "pages") releasePreviews();
     if (menu) menu.hidden = true;
     if (pagesView) pagesView.hidden = name !== "pages";
     if (chaptersView) chaptersView.hidden = name !== "chapters";
@@ -66,6 +80,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     syncExpanded();
     viewToken += 1;
     disconnectObserver();
+    releasePreviews();
   }
 
   function openMenu() {
@@ -168,20 +183,34 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     container.replaceChildren(p);
   }
 
+  function getEpubView() {
+    try {
+      return pdf?.getView?.() ?? pdf?.view ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   function getEpubSectionLabel(index) {
     try {
-      const view = pdf?.getView?.() ?? pdf?.view;
-      const label = view?.getProgressOf?.(index)?.tocItem?.label;
+      const label = getEpubView()?.getProgressOf?.(index)?.tocItem?.label;
       return typeof label === "string" ? label : "";
     } catch {
       return "";
     }
   }
 
+  function getEpubSection(index) {
+    const sections = getEpubView()?.book?.sections;
+    if (!Array.isArray(sections)) return null;
+    return sections[index] ?? null;
+  }
+
   function renderPages() {
     if (!pagesGrid) return;
     const token = ++viewToken;
     disconnectObserver();
+    releasePreviews();
     pagesGrid.replaceChildren();
 
     const total = getTotalPages();
@@ -195,7 +224,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
     const isEpub = getDocType() === "epub";
     const current = getCurrentPage();
-    const pendingThumbnails = new Map();
+    const pendingPdfThumbnails = new Map();
+    const pendingEpubThumbnails = new Map();
 
     for (let page = 1; page <= total; page += 1) {
       const cell = document.createElement("div");
@@ -224,12 +254,13 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
         placeholder.textContent = String(page);
         placeholder.setAttribute("aria-hidden", "true");
         thumb.appendChild(placeholder);
+        pendingEpubThumbnails.set(page, { thumb, placeholder });
       } else {
         const canvas = document.createElement("canvas");
         canvas.className = "toolbar__popup__page-canvas";
         canvas.setAttribute("aria-hidden", "true");
         thumb.appendChild(canvas);
-        pendingThumbnails.set(page, canvas);
+        pendingPdfThumbnails.set(page, canvas);
       }
 
       const number = document.createElement("span");
@@ -241,7 +272,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       pagesGrid.appendChild(cell);
     }
 
-    if (!isEpub) loadPdfThumbnails(pendingThumbnails, token);
+    if (isEpub) loadEpubThumbnails(pendingEpubThumbnails, token);
+    else loadPdfThumbnails(pendingPdfThumbnails, token);
   }
 
   function loadPdfThumbnails(pending, token) {
@@ -276,6 +308,113 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     }
 
     pending.forEach((canvas, page) => render(page, canvas));
+  }
+
+  function loadEpubThumbnails(pending, token) {
+    if (!pending.size) return;
+
+    const load = (page, data) => loadEpubThumbnail(page, data, token);
+
+    if (typeof IntersectionObserver === "function") {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const page = Number(entry.target.dataset.page);
+            observer.unobserve(entry.target);
+            const data = pending.get(page);
+            if (data) {
+              pending.delete(page);
+              load(page, data);
+            }
+          }
+        },
+        { root: pagesGrid, rootMargin: "150px" },
+      );
+      activeObserver = observer;
+      pending.forEach((data, page) => {
+        const target = data.thumb.closest(".toolbar__popup__page-cell") ?? data.thumb;
+        target.dataset.page = String(page);
+        observer.observe(target);
+      });
+      return;
+    }
+
+    pending.forEach((data, page) => load(page, data));
+  }
+
+  async function loadEpubThumbnail(pageNumber, { thumb, placeholder }, token) {
+    const section = getEpubSection(pageNumber - 1);
+    if (!section || typeof section.load !== "function") return;
+
+    let frame = null;
+    let released = false;
+    let loaded = false;
+    let unloaded = false;
+
+    const unload = () => {
+      if (!loaded || unloaded) return;
+      unloaded = true;
+      try {
+        section.unload?.();
+      } catch {
+        // ignorar errores al liberar la sección
+      }
+    };
+
+    const release = () => {
+      if (released) return;
+      released = true;
+      previewCleanups.delete(release);
+      if (frame) {
+        frame.remove();
+        frame = null;
+      }
+      unload();
+    };
+
+    previewCleanups.add(release);
+
+    try {
+      const src = await section.load();
+      loaded = true;
+      if (released || token !== viewToken || !thumb.isConnected) {
+        unload();
+        return;
+      }
+      if (!src) {
+        release();
+        return;
+      }
+
+      frame = document.createElement("iframe");
+      frame.className = "toolbar__popup__page-frame";
+      frame.setAttribute("aria-hidden", "true");
+      frame.setAttribute("tabindex", "-1");
+      frame.setAttribute("sandbox", "allow-same-origin");
+      frame.setAttribute("scrolling", "no");
+      frame.title = "";
+      frame.addEventListener(
+        "load",
+        () => {
+          if (released) return;
+          thumb.classList.add("toolbar__popup__page-thumb--loaded");
+          placeholder?.remove();
+        },
+        { once: true },
+      );
+      frame.addEventListener(
+        "error",
+        () => {
+          release();
+        },
+        { once: true },
+      );
+      thumb.appendChild(frame);
+      frame.src = src;
+    } catch {
+      release();
+    }
   }
 
   async function renderPdfThumbnail(doc, pageNumber, canvas, token) {
@@ -572,6 +711,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       keydownRoot.removeEventListener("keydown", onPopupKeyDown);
       pagesGrid?.removeEventListener("click", onGridClick);
       disconnectObserver();
+      releasePreviews();
     },
   };
 }
