@@ -8,7 +8,7 @@
 const OCR_SCALE = 2.2;
 const OCR_MAX_SIDE = 3840;
 const OCR_MAX_PIXELS = 14_000_000;
-const DETECTION_MODEL = "PP-OCRv5_server_det";
+const DETECTION_MODEL = "PP-OCRv5_mobile_det";
 const RECOGNITION_MODEL = "latin_PP-OCRv5_mobile_rec";
 
 let enginePromise = null;
@@ -70,9 +70,13 @@ async function getOcrEngine(onProgress) {
       const { PaddleOCR } = await import("@paddleocr/paddleocr-js");
       const engine = await PaddleOCR.create({
         textDetectionModelName: DETECTION_MODEL,
-        textDetectionModelAsset: { url: assetUrl("./ocr-models/detection-v5.tar") },
+        textDetectionModelAsset: {
+          url: assetUrl("./ocr-models/detection-PP-OCRv5_mobile_det.tar"),
+        },
         textRecognitionModelName: RECOGNITION_MODEL,
-        textRecognitionModelAsset: { url: assetUrl("./ocr-models/latin-recognition-v5.tar") },
+        textRecognitionModelAsset: {
+          url: assetUrl("./ocr-models/recognition-latin_PP-OCRv5_mobile_rec.tar"),
+        },
         worker: typeof Worker === "function" && typeof createImageBitmap === "function",
         ortOptions: {
           backend: "wasm",
@@ -174,12 +178,11 @@ function projectRecords({ records, textLayer, viewport }) {
     span.style.userSelect = "text";
     span.style.webkitUserSelect = "text";
     span.style.pointerEvents = "auto";
-    // La capa reconstruida también resulta legible visualmente: cubre los
-    // glifos corruptos de la página y los reemplaza con texto reconocido.
-    span.style.color = "#151515";
-    span.style.background = "rgba(255, 255, 255, 0.94)";
-    span.style.borderRadius = "1px";
-    span.style.padding = "0 1px";
+    // Igual que la capa nativa de PDF.js: seleccionable pero transparente,
+    // para no tapar ni alterar visualmente la página renderizada.
+    span.style.color = "transparent";
+    span.style.background = "transparent";
+    span.style.padding = "0";
     span.style.boxSizing = "border-box";
     fragment.appendChild(span);
     inserted += 1;

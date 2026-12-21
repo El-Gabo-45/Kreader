@@ -1,7 +1,54 @@
 import { defineConfig } from "vite-plus";
 
+const PADDLE_WEBGPU_PROBE = "const webgpuState = await detectWebGpuAvailability();";
+const PADDLE_ORT_LOAD = "const ort = await loadOrtModule();";
+
+// El worker de PaddleOCR sondea WebGPU aunque se haya pedido backend WASM, lo
+// que provoca el aviso "No available adapters." en navegadores sin adaptador.
+// También silencia los avisos internos de grafo de ONNX Runtime.
+function patchPaddleOcrWorker() {
+  return {
+    name: "patch-paddleocr-worker",
+    apply: "build",
+    enforce: "post",
+    generateBundle(_options, bundle) {
+      for (const [fileName, output] of Object.entries(bundle)) {
+        if (output.type !== "asset" || !fileName.includes("worker-entry-")) continue;
+        const source =
+          typeof output.source === "string"
+            ? output.source
+            : new TextDecoder().decode(output.source);
+        if (!source.includes(PADDLE_WEBGPU_PROBE)) continue;
+
+        const patched = source
+          .replace(
+            PADDLE_WEBGPU_PROBE,
+            'const webgpuState = backend === "wasm" ? { available: false, reason: "WASM backend selected." } : await detectWebGpuAvailability();',
+          )
+          .replace(
+            PADDLE_ORT_LOAD,
+            'const ort = await loadOrtModule();\n  if (ort?.env) ort.env.logLevel = "error";',
+          );
+        const oldBaseName = fileName.split("/").pop();
+        const newBaseName = oldBaseName.replace(/\.js$/, "-wasm.js");
+
+        for (const other of Object.values(bundle)) {
+          if (other.type === "chunk" && other.code.includes(oldBaseName)) {
+            other.code = other.code.replaceAll(oldBaseName, newBaseName);
+          }
+        }
+
+        output.fileName = fileName.replace(oldBaseName, newBaseName);
+        output.source = patched;
+        break;
+      }
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
+  plugins: [patchPaddleOcrWorker()],
   // Configuración del servidor de desarrollo (Vite)
   server: {
     port: 5173,

@@ -50,17 +50,20 @@ El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas
 reconstruir la página visible. No se ejecuta automáticamente al abrir o cambiar de
 página y no consume CPU en segundo plano.
 
-- Motor: `@paddleocr/paddleocr-js` con PP-OCRv5 (detección `PP-OCRv5_server_det`,
+- Motor: `@paddleocr/paddleocr-js` con PP-OCRv5 (detección `PP-OCRv5_mobile_det`,
   reconocimiento `latin_PP-OCRv5_mobile_rec`) ejecutado en Web Worker con
   ONNX Runtime Web 1.24.3 en backend WASM SIMD.
 - Los modelos y módulos WASM se preparan localmente y se sirven desde la propia
   aplicación (`public/ocr-models/`, `public/ocr-runtime/`). El PDF nunca sale del
-  navegador.
+  navegador. Un Service Worker (`public/ocr-sw.js`) guarda estos recursos en caché
+  persistente tras la primera descarga, por lo que las siguientes ejecuciones no
+  vuelven a bajarlos.
 - Preprocesa la imagen a escala de grises y umbral binario antes de reconocer.
 - Filtra líneas por geometría válida (4+ puntos) y las coloca con sus polígonos
   convertidos a coordenadas PDF, manteniéndose al cambiar el zoom o la rotación.
-- La capa reconstruida también cubre visualmente los glifos defectuosos de las
-  zonas reconocidas. Si no hay líneas válidas, conserva intacta la capa original.
+- La capa reconstruida es transparente y seleccionable, igual que la capa nativa
+  de PDF.js: no tapa ni modifica visualmente la página. Si no hay líneas válidas,
+  conserva intacta la capa original.
 
 ## Recursos PDF.js
 

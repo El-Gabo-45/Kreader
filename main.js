@@ -7,6 +7,19 @@ import { initApp } from "./app.js";
 import { loadIcons } from "./shared/dom/iconLoader.js";
 import { setScrollMode } from "./shared/state/scrollModeState.js";
 
+function registerOcrAssetCache() {
+  if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker
+    .register(new URL("./ocr-sw.js", document.baseURI).href, {
+      scope: new URL("./", document.baseURI).href,
+    })
+    .catch((error) => {
+      console.warn("No se pudo activar la caché persistente del OCR:", error);
+    });
+}
+
+registerOcrAssetCache();
+
 document.addEventListener("DOMContentLoaded", async () => {
   await loadIcons();
 

@@ -79,17 +79,18 @@ describe("OCR local PP-OCRv5", () => {
     expect(result.wordCount).toBe(1);
     expect(layer.textContent).toBe("Hola ");
     expect(layer.querySelector(".ocr-text-span").style.left).toBe("30px");
-    expect(layer.querySelector(".ocr-text-span").style.color).toBe("rgb(21, 21, 21)");
+    expect(layer.querySelector(".ocr-text-span").style.color).toBe("transparent");
+    expect(layer.querySelector(".ocr-text-span").style.background).toBe("transparent");
 
     expect(paddleMock.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        textDetectionModelName: "PP-OCRv5_server_det",
+        textDetectionModelName: "PP-OCRv5_mobile_det",
         textDetectionModelAsset: {
-          url: expect.stringContaining("ocr-models/detection-v5.tar"),
+          url: expect.stringContaining("ocr-models/detection-PP-OCRv5_mobile_det.tar"),
         },
         textRecognitionModelName: "latin_PP-OCRv5_mobile_rec",
         textRecognitionModelAsset: {
-          url: expect.stringContaining("ocr-models/latin-recognition-v5.tar"),
+          url: expect.stringContaining("ocr-models/recognition-latin_PP-OCRv5_mobile_rec.tar"),
         },
         worker: expect.any(Boolean),
         ortOptions: expect.objectContaining({
