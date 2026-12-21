@@ -1,16 +1,10 @@
 /**
- * features/pdf/document.js - Carga de documentos PDF con pdf.js local.
+ * features/pdf/document.js - Carga de documentos PDF.
  *
- * Importa pdfjs-dist como módulo ES (sin CDN). Los recursos del worker,
+ * Usa pdfjs-dist como módulo ES local (sin CDN). Los recursos del worker,
  * CMaps y fuentes se sirven desde public/pdfjs/ (100% local).
+ * En entornos de prueba, usa window.pdfjsLib si está disponible (mockeado).
  */
-import * as pdfjsModule from "pdfjs-dist";
-
-function getPdfjsLib() {
-  const injected = globalThis.pdfjsLib || globalThis.window?.pdfjsLib;
-  return injected?.getDocument ? injected : pdfjsModule;
-}
-
 let pdfDoc = null;
 let url = null;
 
@@ -18,16 +12,28 @@ function resourceUrl(path) {
   return new URL(path, document.baseURI).href;
 }
 
-export { pdfjsModule as pdfjsLib };
+let pdfjsDistModule = null;
+
+async function ensurePdfjsDist() {
+  if (!pdfjsDistModule) {
+    pdfjsDistModule = await import("pdfjs-dist");
+    pdfjsDistModule.GlobalWorkerOptions.workerSrc = resourceUrl("./pdfjs/pdf.worker.mjs");
+  }
+  return pdfjsDistModule;
+}
+
+function getPdfjsLib() {
+  if (typeof window !== "undefined" && window.pdfjsLib) {
+    return window.pdfjsLib;
+  }
+  return ensurePdfjsDist();
+}
+
+export { getPdfjsLib, ensurePdfjsDist };
 
 export async function loadPDF(pdfUrl, options = {}) {
-  const pdfjsLib = getPdfjsLib();
-
-  if (pdfjsLib?.GlobalWorkerOptions) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      options.workerSrc || resourceUrl("./pdfjs/pdf.worker.mjs");
-  }
-
+  const lib = await getPdfjsLib();
+  lib.GlobalWorkerOptions.workerSrc = resourceUrl("./pdfjs/pdf.worker.mjs");
   const documentOptions = {
     url: pdfUrl,
     cMapUrl: options.cMapUrl || resourceUrl("./pdfjs/cmaps/"),
@@ -38,14 +44,9 @@ export async function loadPDF(pdfUrl, options = {}) {
   };
 
   try {
-    let task = pdfjsLib.getDocument(documentOptions);
-    // Compatibilidad con mocks/abstracciones que devuelven una Promise del
-    // LoadingTask y con la API normal de PDF.js, que devuelve el LoadingTask.
-    if (task && typeof task.then === "function") task = await task;
-    pdfDoc = task?.promise ? await task.promise : task;
-    if (!pdfDoc || typeof pdfDoc.getPage !== "function") {
-      throw new TypeError("PDF.js no devolvió un documento válido (getPage no disponible).");
-    }
+    const task = lib.getDocument(documentOptions);
+    const resolved = task instanceof Promise ? await task : task;
+    pdfDoc = resolved.promise ? await resolved.promise : resolved;
     url = pdfUrl;
   } catch (error) {
     throw new Error(`No se pudo cargar el PDF: ${error.message}`, { cause: error });

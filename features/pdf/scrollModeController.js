@@ -1,7 +1,7 @@
-import * as pdfjsLib from "pdfjs-dist";
 import { setScrollMode } from "../../shared/state/scrollModeState.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { renderSearchAnnotations } from "../search/engine.js";
+import { getPdfjsLib } from "./document.js";
 import { renderTextLayer } from "./pageRenderer.js";
 import { applyCachedOCR } from "./ocr.js";
 
@@ -28,7 +28,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     if (doc) return doc;
     if (!pdfLoading && url) {
       // Prefer global mock (tests) when present, else module import.
-      const pdfjs = globalThis.pdfjsLib?.getDocument ? globalThis.pdfjsLib : pdfjsLib;
+      const pdfjs = globalThis.pdfjsLib?.getDocument ? globalThis.pdfjsLib : await getPdfjsLib();
       const getDocResult = pdfjs.getDocument(url);
       if (getDocResult instanceof Promise) {
         pdfLoading = getDocResult.then((r) => (r.promise ? r.promise : r));
