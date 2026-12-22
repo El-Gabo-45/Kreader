@@ -8,6 +8,8 @@
  * callbacks para que el popup no dependa de que la selección siga viva.
  */
 
+import { applyIcons } from "../../shared/dom/iconLoader.js";
+
 const POPUP_CLASS = "kreader-selection-popup";
 const VISIBLE_CLASS = "kreader-selection-popup--visible";
 const INTERACTION_GRACE_MS = 500;
@@ -25,39 +27,12 @@ export const SELECTION_COLORS = [
 export const DEFAULT_HIGHLIGHT_COLOR = SELECTION_COLORS[0].color;
 
 const ICONS = {
-  underline: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M7 4v6a5 5 0 0 0 10 0V4"/>
-      <path d="M4.5 20h15"/>
-    </svg>`,
-  copy: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="9" y="9" width="11" height="11" rx="2"/>
-      <path d="M5 15V6a2 2 0 0 1 2-2h9"/>
-    </svg>`,
-  search: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="11" cy="11" r="7"/>
-      <path d="m20 20-3.6-3.6"/>
-    </svg>`,
-  dictionary: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v16H6.5A2.5 2.5 0 0 0 4 21.5Z"/>
-      <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v16h5.5a2.5 2.5 0 0 1 2.5 2.5Z"/>
-      <path d="M7.2 7h2.2M7.2 10h2.2M14.6 7h2.2M14.6 10h2.2"/>
-    </svg>`,
-  share: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M12 15V3"/>
-      <path d="m8 7 4-4 4 4"/>
-      <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>
-    </svg>`,
-  speak: `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M11 5 6.5 9H3v6h3.5L11 19z"/>
-      <path d="M15 9a4 4 0 0 1 0 6"/>
-      <path d="M18.5 5.5a8 8 0 0 1 0 13"/>
-    </svg>`,
+  underline: "underline",
+  copy: "copy",
+  search: "search",
+  dictionary: "dictionary",
+  share: "share",
+  speak: "listen",
 };
 
 function escapeHtml(value) {
@@ -69,6 +44,10 @@ function escapeHtml(value) {
 }
 
 function actionButton(action, icon, label) {
+  const iconMarkup =
+    action === "highlight"
+      ? `<span class="${POPUP_CLASS}__color-dot" data-role="highlight-dot"></span>`
+      : `<span class="${POPUP_CLASS}__icon" data-icon="${escapeHtml(icon)}" aria-hidden="true"></span>`;
   return `
     <button
       type="button"
@@ -77,7 +56,7 @@ function actionButton(action, icon, label) {
       aria-label="${escapeHtml(label)}"
       ${action === "highlight" || action === "underline" ? 'aria-expanded="false"' : ""}
     >
-      <span class="${POPUP_CLASS}__icon" aria-hidden="true">${icon}</span>
+      ${iconMarkup}
       <span class="${POPUP_CLASS}__label">${escapeHtml(label)}</span>
     </button>`;
 }
@@ -91,11 +70,7 @@ function buildPopupElement(doc) {
   root.dataset.placement = "top";
   root.innerHTML = `
     <div class="${POPUP_CLASS}__actions">
-      ${actionButton(
-        "highlight",
-        `<span class="${POPUP_CLASS}__color-dot" data-role="highlight-dot"></span>`,
-        "Highlight",
-      )}
+      ${actionButton("highlight", "", "Highlight")}
       ${actionButton("underline", ICONS.underline, "Underline")}
       ${actionButton("copy", ICONS.copy, "Copy")}
       ${actionButton("dictionary", ICONS.dictionary, "Definir")}
@@ -190,6 +165,7 @@ export function createSelectionPopup(doc = document) {
   const win = doc.defaultView || (typeof window !== "undefined" ? window : null);
   const root = buildPopupElement(doc);
   if (doc.body) doc.body.appendChild(root);
+  void applyIcons(root).catch(() => {});
 
   const actions = new Map(
     Array.from(root.querySelectorAll(`.${POPUP_CLASS}__action`)).map((button) => [
