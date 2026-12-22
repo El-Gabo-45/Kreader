@@ -14,11 +14,12 @@
       src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"
       defer
     ></script>
-    <script type="module" crossorigin src="./assets/index-DF7ekj5x.js"></script>
+    <script type="module" crossorigin src="./assets/index-CeP0yZPx.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
+    <link rel="modulepreload" crossorigin href="./assets/view-Cmk8w2Mq.js">
     <link rel="modulepreload" crossorigin href="./assets/ocr-DjIrhRe2.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-WQhIt8Sn.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-i1OC3D9N.css">
   </head>
   <body>
     <nav class="toolbar" aria-label="Herramientas del lector">
@@ -123,6 +124,17 @@
           accept="application/pdf,application/epub+zip,.epub,.mobi,.azw,.azw3,.fb2,.cbz"
           style="display: none"
         />
+        <button
+          class="toolbar__button toolbar__button--library"
+          id="library-btn"
+          type="button"
+          aria-label="Biblioteca"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="library-view"
+          data-icon="library"
+          title="Biblioteca"
+        ></button>
         <input
           type="text"
           class="toolbar__input toolbar__input--filename"
@@ -495,12 +507,262 @@
       </section>
     </nav>
 
-    <main class="pdfviewer">
-      <div id="viewer" class="pdfviewer__container">
-        <canvas id="pdf-canvas"></canvas>
-        <div id="text-layer" class="textLayer"></div>
-      </div>
-      <div id="epub-viewer" class="epub-viewer" hidden></div>
-    </main>
+    <div class="content-area">
+      <main class="pdfviewer">
+        <div id="viewer" class="pdfviewer__container">
+          <canvas id="pdf-canvas"></canvas>
+          <div id="text-layer" class="textLayer"></div>
+        </div>
+        <div id="epub-viewer" class="epub-viewer" hidden></div>
+      </main>
+
+      <section
+        id="library-view"
+        class="library-view"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="library-title"
+        hidden
+      >
+        <div class="library-view__inner">
+          <header class="library-view__header">
+            <div class="library-view__heading">
+              <span class="library-view__eyebrow">Tu colección</span>
+              <h1 class="library-view__title" id="library-title">Mi biblioteca</h1>
+              <p class="library-view__summary" id="library-summary">Cargando biblioteca…</p>
+            </div>
+            <div class="library-view__actions">
+              <button
+                type="button"
+                class="library-button library-button--primary"
+                id="library-add-folder"
+              >
+                <span class="library-button__icon" data-icon="folder" aria-hidden="true"></span>
+                <span>Añadir carpeta</span>
+              </button>
+              <button type="button" class="library-button" id="library-add-files">
+                <span class="library-button__icon" data-icon="book-open" aria-hidden="true"></span>
+                <span>Añadir libros</span>
+              </button>
+              <button type="button" class="library-button" id="library-refresh">
+                <span class="library-button__icon" data-icon="refresh" aria-hidden="true"></span>
+                <span>Actualizar</span>
+              </button>
+              <button
+                type="button"
+                class="library-button"
+                id="library-sources-btn"
+                aria-expanded="false"
+                aria-controls="library-sources-panel"
+              >
+                <span class="library-button__icon" data-icon="shelf" aria-hidden="true"></span>
+                <span>Fuentes</span>
+              </button>
+              <button
+                type="button"
+                class="library-icon-button"
+                id="library-close"
+                aria-label="Cerrar biblioteca"
+                data-icon="close"
+              ></button>
+            </div>
+          </header>
+
+          <div class="library-view__toolbar">
+            <label class="library-search">
+              <span class="library-search__icon" data-icon="search" aria-hidden="true"></span>
+              <input
+                type="search"
+                class="library-search__input"
+                id="library-search-input"
+                placeholder="Buscar por título o autor"
+                aria-label="Buscar en la biblioteca"
+                autocomplete="off"
+              />
+            </label>
+            <div class="library-filters" role="group" aria-label="Filtrar biblioteca">
+              <button
+                type="button"
+                class="library-filter library-filter--active"
+                data-filter="all"
+                aria-pressed="true"
+              >
+                <span>Todos</span>
+                <span class="library-filter__count" data-filter-count="all">0</span>
+              </button>
+              <button
+                type="button"
+                class="library-filter"
+                data-filter="reading"
+                aria-pressed="false"
+              >
+                <span>Leyendo</span>
+                <span class="library-filter__count" data-filter-count="reading">0</span>
+              </button>
+              <button
+                type="button"
+                class="library-filter"
+                data-filter="favorites"
+                aria-pressed="false"
+              >
+                <span>Favoritos</span>
+                <span class="library-filter__count" data-filter-count="favorites">0</span>
+              </button>
+              <button
+                type="button"
+                class="library-filter"
+                data-filter="collections"
+                aria-pressed="false"
+              >
+                <span>Colecciones</span>
+                <span class="library-filter__count" data-filter-count="collections">0</span>
+              </button>
+            </div>
+            <label class="library-sort">
+              <span class="library-sort__label">Ordenar</span>
+              <select
+                class="library-sort__select"
+                id="library-sort-select"
+                aria-label="Ordenar biblioteca"
+              >
+                <option value="recent">Recientes</option>
+                <option value="title">Título (A–Z)</option>
+                <option value="author">Autor (A–Z)</option>
+                <option value="progress">Más leídos</option>
+                <option value="added">Añadidos recientemente</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="library-banner" id="library-banner" role="status" hidden>
+            <span class="library-banner__text" id="library-banner-text"></span>
+            <button type="button" class="library-banner__action" id="library-banner-action" hidden>
+              Ver fuentes
+            </button>
+            <button
+              type="button"
+              class="library-banner__dismiss"
+              id="library-banner-dismiss"
+              aria-label="Cerrar aviso"
+              data-icon="close"
+            ></button>
+          </div>
+
+          <section
+            class="library-panel library-sources-panel"
+            id="library-sources-panel"
+            aria-label="Fuentes de la biblioteca"
+            hidden
+          >
+            <header class="library-panel__header">
+              <div>
+                <h2 class="library-panel__title">Fuentes</h2>
+                <p class="library-panel__hint">
+                  Carpetas y archivos que alimentan tu biblioteca. Reconecta una carpeta si el
+                  navegador pide permiso de nuevo.
+                </p>
+              </div>
+            </header>
+            <div class="library-sources-list" id="library-sources-list" role="list"></div>
+          </section>
+
+          <section
+            class="library-panel library-collections-panel"
+            id="library-collections-panel"
+            aria-label="Colecciones"
+            hidden
+          >
+            <header class="library-panel__header">
+              <div>
+                <h2 class="library-panel__title">Colecciones</h2>
+                <p class="library-panel__hint">
+                  Crea listas de lectura y añade libros desde el menú de cada portada.
+                </p>
+              </div>
+            </header>
+            <form class="library-collection-form" id="library-collection-form">
+              <input
+                type="text"
+                class="library-input"
+                id="library-collection-name"
+                maxlength="60"
+                placeholder="Nombre de la nueva colección"
+                aria-label="Nombre de la colección"
+                autocomplete="off"
+              />
+              <button type="submit" class="library-button library-button--primary">
+                Crear colección
+              </button>
+            </form>
+            <div class="library-collections-list" id="library-collections-list" role="list"></div>
+          </section>
+
+          <p class="library-status" id="library-status" role="status" aria-live="polite" hidden></p>
+
+          <section
+            class="library-continue"
+            id="library-continue"
+            aria-label="Continuar leyendo"
+            hidden
+          ></section>
+
+          <div class="library-grid" id="library-grid" role="list" aria-label="Libros"></div>
+
+          <div class="library-empty" id="library-empty" hidden>
+            <span class="library-empty__icon" data-icon="shelf" aria-hidden="true"></span>
+            <h2 class="library-empty__title" id="library-empty-title">Tu biblioteca está vacía</h2>
+            <p class="library-empty__text" id="library-empty-text">
+              Añade una carpeta o selecciona libros PDF, EPUB, MOBI, FB2 o CBZ para empezar.
+            </p>
+            <div class="library-empty__actions">
+              <button
+                type="button"
+                class="library-button library-button--primary"
+                data-empty-action="add-folder"
+              >
+                <span class="library-button__icon" data-icon="folder" aria-hidden="true"></span>
+                <span>Añadir carpeta</span>
+              </button>
+              <button type="button" class="library-button" data-empty-action="add-files">
+                <span class="library-button__icon" data-icon="book-open" aria-hidden="true"></span>
+                <span>Añadir libros</span>
+              </button>
+              <button
+                type="button"
+                class="library-button library-button--primary"
+                data-empty-action="clear-filters"
+                hidden
+              >
+                Mostrar todos los libros
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="library-menu"
+          id="library-book-menu"
+          role="menu"
+          aria-label="Acciones del libro"
+          hidden
+        ></div>
+
+        <div class="library-drop-overlay" id="library-drop-overlay" aria-hidden="true">
+          <div class="library-drop-overlay__card">
+            <span class="library-drop-overlay__icon" data-icon="drop" aria-hidden="true"></span>
+            <span>Suelta libros o carpetas para añadirlos a tu biblioteca</span>
+          </div>
+        </div>
+
+        <input type="file" id="library-folder-input" webkitdirectory directory multiple hidden />
+        <input
+          type="file"
+          id="library-files-input"
+          multiple
+          hidden
+          accept=".pdf,.epub,.mobi,.azw,.azw3,.fb2,.fbz,.fb2.zip,.cbz,application/pdf,application/epub+zip,application/x-fictionbook+xml,application/vnd.comicbook+zip,application/x-mobipocket-ebook"
+        />
+      </section>
+    </div>
   </body>
 </html>
