@@ -153,7 +153,7 @@ reconstruir la página visible. No se ejecuta automáticamente al abrir o cambia
 página y no consume CPU en segundo plano.
 
 - Motor: `@paddleocr/paddleocr-js` con PP-OCRv5 (detección `PP-OCRv5_mobile_det`,
-  reconocimiento `latin_PP-OCRv5_mobile_rec`) ejecutado en Web Worker con
+  reconocimiento `PP-OCRv5_mobile_rec`) ejecutado en Web Worker con
   ONNX Runtime Web 1.24.3 en backend WASM SIMD.
 - Los modelos y módulos WASM se preparan localmente y se sirven desde la propia
   aplicación (`public/ocr-models/`, `public/ocr-runtime/`). El PDF nunca sale del
@@ -165,9 +165,9 @@ página y no consume CPU en segundo plano.
   convertidos a coordenadas PDF, manteniéndose al cambiar el zoom o la rotación.
 - La capa reconstruida es transparente y seleccionable, igual que la capa nativa
   de PDF.js: no tapa ni modifica visualmente la página. Si no hay líneas válidas,
-  conserva intacta la capa original. El idioma de reconocimiento (español y 31
-  idiomas latinos) solo aparece en la barra mientras se ejecuta el OCR iniciado
-  explícitamente.
+  conserva intacta la capa original. El idioma de reconocimiento (japonés, chino,
+  inglés y alfabetos latinos) solo aparece en la barra mientras se ejecuta el OCR
+  iniciado explícitamente.
 
 ## Recursos PDF.js
 

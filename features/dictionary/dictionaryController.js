@@ -385,6 +385,124 @@ export function createDictionaryController({
     return state.dictionaries;
   }
 
+  let floatingPopup = null;
+  let floatingSeq = 0;
+
+  function ensureFloatingPopup() {
+    if (floatingPopup && floatingPopup.isConnected) return floatingPopup;
+    const root = document.createElement("div");
+    root.className = "dictionary-float";
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-label", "Definición");
+    root.hidden = true;
+    root.innerHTML = `
+      <div class="dictionary-float__header">
+        <span class="dictionary-float__title">Diccionario</span>
+        <button type="button" class="dictionary-float__close" aria-label="Cerrar definición">×</button>
+      </div>
+      <div class="dictionary-float__body"></div>
+    `;
+    root.querySelector(".dictionary-float__close")?.addEventListener("click", hideFloatingPopup);
+    document.body.appendChild(root);
+    floatingPopup = root;
+    return root;
+  }
+
+  function positionFloatingPopup(anchorRect) {
+    const popup = ensureFloatingPopup();
+    const margin = 8;
+    const gap = 10;
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    popup.style.visibility = "hidden";
+    popup.hidden = false;
+    popup.style.display = "block";
+    const rect = popup.getBoundingClientRect();
+    const width = rect.width || 320;
+    const height = rect.height || 120;
+    const anchor = anchorRect && typeof anchorRect === "object" ? anchorRect : null;
+    let left = anchor ? (anchor.left + (anchor.right - anchor.left) / 2 - width / 2) : (vw - width) / 2;
+    left = Math.max(margin, Math.min(left, vw - width - margin));
+    let top = anchor ? anchor.bottom + gap : (vh - height) / 2;
+    if (anchor && top + height > vh - margin && anchor.top - gap - height >= margin) {
+      top = anchor.top - gap - height;
+    }
+    top = Math.max(margin, Math.min(top, vh - height - margin));
+    popup.style.left = `${Math.round(left)}px`;
+    popup.style.top = `${Math.round(top)}px`;
+    popup.style.visibility = "";
+  }
+
+  function hideFloatingPopup() {
+    if (!floatingPopup) return;
+    floatingPopup.hidden = true;
+    floatingPopup.style.display = "none";
+  }
+
+  function renderFloatingResult(result, anchorRect) {
+    const popup = ensureFloatingPopup();
+    const body = popup.querySelector(".dictionary-float__body");
+    if (!body) return;
+    body.replaceChildren();
+    if (!result) {
+      body.append(emptyState("Sin consulta", "Selecciona una palabra para ver su definición."));
+    } else {
+      const hasEntries = (result.results?.length || 0) > 0;
+      const hasKanji = (result.kanji?.length || 0) > 0;
+      if (!hasEntries && !hasKanji) {
+        body.append(emptyState(`Sin resultados para «${result.query}»`, "Prueba con otra palabra."));
+      } else {
+        body.append(el("p", "dictionary-results__summary", formatMatchSummary(result)));
+        if (hasEntries) {
+          const list = el("div", "dictionary-results__list");
+          for (const entry of result.results) list.append(renderEntry(entry));
+          body.append(list);
+        }
+        if (hasKanji) body.append(renderKanji(result.kanji, result.tagMeta));
+      }
+    }
+    refreshIcons();
+    positionFloatingPopup(anchorRect);
+  }
+
+  function showFloatingLoading(query, anchorRect) {
+    const popup = ensureFloatingPopup();
+    const body = popup.querySelector(".dictionary-float__body");
+    if (!body) return;
+    body.replaceChildren();
+    const loading = el("div", "dictionary-results__status");
+    loading.append(el("p", "dictionary-results__status-title", `Buscando «${query}»…`));
+    body.append(loading);
+    positionFloatingPopup(anchorRect);
+  }
+
+  async function lookupPopup(text, { anchorRect = null } = {}) {
+    const raw = String(text ?? "");
+    const query = raw.trim();
+    const seq = ++floatingSeq;
+    if (!query) {
+      hideFloatingPopup();
+      return null;
+    }
+    showFloatingLoading(query, anchorRect);
+    try {
+      const result = await service.lookup(raw);
+      if (seq !== floatingSeq) return result;
+      renderFloatingResult(result, anchorRect);
+      return result;
+    } catch (error) {
+      if (seq !== floatingSeq) return null;
+      const popup = ensureFloatingPopup();
+      const body = popup.querySelector(".dictionary-float__body");
+      if (body) {
+        body.replaceChildren();
+        body.append(emptyState("No se pudo consultar el diccionario", error?.message || "Error desconocido."));
+      }
+      positionFloatingPopup(anchorRect);
+      return null;
+    }
+  }
+
   async function lookup(text, { open: shouldOpen = true, focus = false } = {}) {
     if (shouldOpen) await open({ focus: false });
     const raw = String(text ?? "");
@@ -558,9 +676,20 @@ export function createDictionaryController({
     void lookup(elements.searchInput?.value || "", { open: false });
   }
 
+  function onDocumentPointerDown(event) {
+    if (!floatingPopup || floatingPopup.hidden) return;
+    if (floatingPopup.contains(event.target)) return;
+    hideFloatingPopup();
+  }
+
   function onDocumentKeyDown(event) {
-    if (event.key !== "Escape" || !state.open) return;
-    close();
+    if (event.key === "Escape") {
+      if (floatingPopup && !floatingPopup.hidden) {
+        hideFloatingPopup();
+        return;
+      }
+      if (state.open) close();
+    }
   }
 
   toggleButton?.addEventListener("click", toggle);
@@ -570,6 +699,7 @@ export function createDictionaryController({
   elements.searchForm?.addEventListener("submit", onSearchSubmit);
   elements.searchInput?.addEventListener("input", onSearchInput);
   document.addEventListener("keydown", onDocumentKeyDown);
+  document.addEventListener("pointerdown", onDocumentPointerDown, true);
 
   renderNotice();
   renderSummary();
@@ -583,6 +713,7 @@ export function createDictionaryController({
     close,
     toggle,
     lookup,
+    lookupPopup,
     importFiles,
     refreshDictionaries,
     toggleDictionary,
@@ -603,6 +734,10 @@ export function createDictionaryController({
       toggleButton?.removeEventListener("click", toggle);
       elements.close?.removeEventListener("click", close);
       document.removeEventListener("keydown", onDocumentKeyDown);
+      document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+      hideFloatingPopup();
+      floatingPopup?.remove?.();
+      floatingPopup = null;
     },
   };
 }
