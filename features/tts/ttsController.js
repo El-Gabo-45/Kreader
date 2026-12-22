@@ -705,6 +705,106 @@ export function createTtsController({
     }
   }
 
+  async function speakText(text) {
+    const normalized = String(text ?? "").trim();
+    if (!normalized) return false;
+    if (state.phase !== "idle") stop({ silent: true });
+
+    try {
+      void player.unlock?.();
+    } catch {
+      // La reproducción intentará reanudar el contexto más adelante.
+    }
+
+    const token = ++state.sessionToken;
+    clearResumeGate();
+    try {
+      state.playbackAbort?.abort?.();
+    } catch {
+      // ignore
+    }
+    state.playbackAbort = typeof AbortController === "function" ? new AbortController() : null;
+    state.phase = "loading";
+    state.activeEngine = null;
+    state.fragments = [];
+    state.fragmentIndex = 0;
+    state.pausedWhilePlaying = false;
+    state.needsResynth = false;
+    syncUi();
+
+    const fragments = splitText(normalized)
+      .map((fragment) => String(fragment || "").trim())
+      .filter(Boolean);
+    if (fragments.length === 0) {
+      failSession(token, "No hay texto legible para leer.");
+      return false;
+    }
+
+    state.source = { text: normalized, label: "Selección", kind: "selection" };
+    state.fragments = fragments;
+    state.fragmentIndex = 0;
+    renderSource();
+    setStatus("info", "Preparando lectura de la selección…");
+    syncUi();
+
+    let mode = currentMode();
+    if (!mode) {
+      failSession(token, "Este navegador no permite leer en voz alta.");
+      return false;
+    }
+    let engine = mode;
+    let fallbackNotice = "";
+
+    if (engine === "piper") {
+      const voice = currentVoice();
+      if (!voice) {
+        failSession(token, "No hay voces Piper configuradas para este idioma.");
+        return false;
+      }
+      try {
+        await ensurePiperReady(voice, {
+          token,
+          onProgress: (message) => {
+            if (token === state.sessionToken && message) setStatus("info", message);
+          },
+        });
+        if (token !== state.sessionToken) return false;
+      } catch (error) {
+        if (token !== state.sessionToken || error?.name === "AbortError") return false;
+        if (state.settings.engine === "auto" && systemSpeaker.supported) {
+          engine = "system";
+          state.localFailure = true;
+          state.activeEngine = "system";
+          fallbackNotice = "Piper local no está disponible; usando la voz del sistema.";
+          renderVoiceOptions();
+        } else {
+          failSession(
+            token,
+            `No se pudo preparar la voz Piper: ${error?.message || "error desconocido"}`,
+          );
+          return false;
+        }
+      }
+    }
+
+    if (token !== state.sessionToken) return false;
+    if (engine === "system" && !systemSpeaker.supported) {
+      failSession(token, "La voz del sistema no está disponible.");
+      return false;
+    }
+    state.activeEngine = engine;
+    state.phase = "synthesizing";
+    if (fallbackNotice) setStatus("info", fallbackNotice);
+    else setStatus(null);
+    syncUi();
+
+    runSession(token).catch((error) => {
+      if (token !== state.sessionToken) return;
+      failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+    });
+    return true;
+  }
+
   async function play() {
     if (state.phase === "paused") {
       await resume();
@@ -1207,6 +1307,7 @@ export function createTtsController({
     close,
     toggle,
     play,
+    speakText,
     pause,
     resume,
     stop,

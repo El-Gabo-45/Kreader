@@ -16,6 +16,7 @@ export function initSelection({
   getCurrentPage,
   getCurrentRotation,
   onDictionaryLookup = null,
+  onSpeakSelection = null,
 }) {
   let selectionSyncTimer = null;
   let pointerIsDown = false;
@@ -113,7 +114,11 @@ export function initSelection({
       onSearch: canSearch ? () => searchSelectedText(payload.excerpt) : undefined,
       onDictionary:
         typeof onDictionaryLookup === "function"
-          ? () => onDictionaryLookup(payload.text || payload.excerpt)
+          ? () => onDictionaryLookup(payload.text || payload.excerpt, payload.rect)
+          : undefined,
+      onSpeak:
+        typeof onSpeakSelection === "function"
+          ? () => onSpeakSelection(payload.text || payload.excerpt)
           : undefined,
     });
   }

@@ -1,17 +1,23 @@
-/* Lectura en voz alta: panel local Piper/sherpa-onnx y respaldo del sistema */
+/* Lectura en voz alta: popup compacto con narración de página y opciones */
 
 .tts-panel {
   --tts-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
-  position: absolute;
-  inset: 0;
-  z-index: 24;
+  position: fixed;
+  top: calc(var(--toolbar-height, 3.5rem) + 0.5rem);
+  right: 0.75rem;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - var(--toolbar-height, 3.5rem) - 1rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  background-color: var(--body-bg);
-  background-image: radial-gradient(circle at 82% -8%, var(--accent-soft), transparent 42%);
+  z-index: 40;
+  border: 1px solid var(--border-color);
+  border-radius: 0.9rem;
+  background-color: var(--surface-elevated);
+  background-image: radial-gradient(circle at 90% -10%, var(--accent-soft), transparent 45%);
   color: var(--text-color);
   font-family: var(--primary-font);
-  animation: tts-panel-in 0.18s ease-out;
+  box-shadow: var(--shadow-md);
+  animation: tts-panel-in 0.16s ease-out;
 }
 
 .tts-panel[hidden],
@@ -20,9 +26,8 @@
 }
 
 .tts-panel__inner {
-  width: min(100%, 1040px);
-  margin: 0 auto;
-  padding: clamp(1rem, 2.5vw, 1.9rem) clamp(0.75rem, 3vw, 2rem) 3rem;
+  width: 100%;
+  padding: 0.85rem;
 }
 
 .tts-panel [data-icon] {
@@ -44,11 +49,10 @@
 
 .tts-panel__header {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem 1.5rem;
-  padding-bottom: 1rem;
+  gap: 0.75rem;
+  padding-bottom: 0.7rem;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -56,29 +60,19 @@
   min-width: 0;
 }
 
-.tts-panel__eyebrow {
-  display: block;
-  color: var(--accent);
-  font-size: 0.7rem;
-  font-weight: 750;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
 .tts-panel__title {
-  margin: 0.12rem 0 0.15rem;
+  margin: 0;
   font-family: var(--tts-serif);
-  font-size: clamp(1.8rem, 3.2vw, 2.4rem);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.015em;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .tts-panel__summary {
-  margin: 0;
+  margin: 0.2rem 0 0;
   color: var(--text-muted);
-  font-size: 0.86rem;
-  line-height: 1.45;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 
 .tts-icon-button,
@@ -110,23 +104,21 @@
 
 .tts-panel__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  align-items: start;
-  gap: 1rem;
-  padding-top: 1rem;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
 }
 
 .tts-card {
   min-width: 0;
-  padding: 1rem 1.05rem;
+  padding: 0.8rem;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background-color: var(--surface-elevated);
-  box-shadow: var(--shadow-sm);
+  border-radius: 0.75rem;
+  background-color: var(--input-bg);
 }
 
 .tts-source-card {
-  grid-column: 1 / -1;
+  grid-column: auto;
 }
 
 .tts-card__title {
@@ -169,6 +161,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.tts-controls--primary .tts-button--play {
+  flex: 1 1 100%;
+  min-height: 2.75rem;
+  font-size: 0.92rem;
 }
 
 .tts-button {

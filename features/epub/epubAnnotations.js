@@ -189,6 +189,7 @@ export function setupEpubAnnotations({
   initialAnnotations = [],
   onChange = null,
   onDictionaryLookup = null,
+  onSpeakSelection = null,
 }) {
   const annotations = new Map();
   const docsByIndex = new Map();
@@ -333,7 +334,11 @@ export function setupEpubAnnotations({
         onUnderline: (color) => applyPayload(payload, "underline", color),
         onDictionary:
           typeof onDictionaryLookup === "function"
-            ? () => onDictionaryLookup(payload.text || payload.excerpt)
+            ? () => onDictionaryLookup(payload.text || payload.excerpt, payload.rect)
+            : undefined,
+        onSpeak:
+          typeof onSpeakSelection === "function"
+            ? () => onSpeakSelection(payload.text || payload.excerpt)
             : undefined,
       });
     }

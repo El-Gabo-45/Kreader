@@ -308,14 +308,44 @@ async function prepareVoice(voice) {
   }
 }
 
+function requestedVoiceIds() {
+  const ids = new Set();
+  for (const arg of process.argv.slice(2)) {
+    if (arg.startsWith("--voice=")) {
+      const value = arg.slice("--voice=".length).trim();
+      if (value) ids.add(value);
+    }
+  }
+  return ids;
+}
+
+async function shouldPrepareVoice(voice, explicitIds) {
+  if (process.argv.includes("--all-voices")) return true;
+  if (explicitIds.size > 0) return explicitIds.has(voice.id);
+  // Por defecto no descarga voces nuevas: solo mantiene las ya preparadas.
+  const modelPath = path.join(PUBLIC_DIR, voice.modelPath);
+  const tokensPath = path.join(PUBLIC_DIR, voice.tokensPath);
+  return (await hasMinSize(modelPath, MIN_MODEL_BYTES)) && (await hasMinSize(tokensPath, MIN_TOKENS_BYTES));
+}
+
 async function main() {
   await prepareRuntime();
+  const explicitIds = requestedVoiceIds();
+  let prepared = 0;
   for (const voice of TTS_CATALOG) {
+    if (!(await shouldPrepareVoice(voice, explicitIds))) continue;
     await prepareVoice(voice);
+    prepared += 1;
   }
-  console.log(
-    "\nRuntime y voces TTS locales listos. El navegador solo descarga la voz que se elija.",
-  );
+  if (prepared === 0) {
+    console.log(
+      "\nRuntime TTS listo. No se descargaron voces nuevas (usa --all-voices o --voice=<id> para preparar voces).",
+    );
+  } else {
+    console.log(
+      `\nRuntime TTS listo. Voces preparadas: ${prepared}. El navegador solo descarga la voz elegida.`,
+    );
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

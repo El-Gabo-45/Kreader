@@ -290,7 +290,7 @@ describe("ttsController", () => {
     expect(dom.toggle.getAttribute("aria-expanded")).toBe("true");
     expect(dom.toggle.classList.contains("toolbar__button--active")).toBe(true);
     expect(dom.language.value).toBe("es-ES");
-    expect(dom.language.options).toHaveLength(5);
+    expect(dom.language.options.length).toBeGreaterThan(10);
     expect(dom.engine.options).toHaveLength(3);
     expect(dom.engine.value).toBe("auto");
     expect(dom.voice.value).toBe("es-ES-davefx-medium");

@@ -38,6 +38,7 @@ export async function initApp({
   fileName,
   docType: _docType = "pdf",
   onDictionaryLookup = null,
+  onSpeakSelection = null,
 }) {
   initFilename(url, fileName);
   setOverlayContainer(dom.viewer);
@@ -65,6 +66,7 @@ export async function initApp({
     getCurrentPage: pdf.getCurrentPage,
     getCurrentRotation: pdf.getCurrentRotation,
     onDictionaryLookup,
+    onSpeakSelection,
   });
   initAddImage({ viewer: dom.viewer });
   const pdfDoc = pdf.getPdfDoc ? pdf.getPdfDoc() : null;

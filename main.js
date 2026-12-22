@@ -53,9 +53,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   let dictionaryController = null;
   let ttsController = null;
 
-  function lookupDictionary(text) {
+  function lookupDictionaryFromSelection(text, anchorRect) {
     if (!dictionaryController) return;
+    if (typeof dictionaryController.lookupPopup === "function") {
+      void dictionaryController.lookupPopup(text, { anchorRect });
+      return;
+    }
     void dictionaryController.lookup(text, { open: true });
+  }
+
+  function speakSelection(text) {
+    if (!ttsController) return;
+    void ttsController.speakText?.(text);
   }
 
   // Stable proxy so controllers bound once keep working after doc switches.
@@ -138,7 +147,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               ? savedProgress.page
               : null,
           initialAnnotations: storedAnnotations,
-          onDictionaryLookup: lookupDictionary,
+          onDictionaryLookup: lookupDictionaryFromSelection,
+          onSpeakSelection: speakSelection,
           onAnnotationsChange: (list) => {
             saveAnnotations(file, "epub", list);
             document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
@@ -164,7 +174,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             url,
             fileName: file.name,
             docType: "epub",
-            onDictionaryLookup: lookupDictionary,
+            onDictionaryLookup: lookupDictionaryFromSelection,
+            onSpeakSelection: speakSelection,
           });
           appInitialized = true;
         } else {
@@ -200,7 +211,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             url,
             fileName: file.name,
             docType: "pdf",
-            onDictionaryLookup: lookupDictionary,
+            onDictionaryLookup: lookupDictionaryFromSelection,
+            onSpeakSelection: speakSelection,
           });
           appInitialized = true;
         } else {

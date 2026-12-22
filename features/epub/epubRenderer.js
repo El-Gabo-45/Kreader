@@ -13,6 +13,7 @@ export async function createEpubRenderer({
   initialAnnotations = [],
   onAnnotationsChange = null,
   onDictionaryLookup = null,
+  onSpeakSelection = null,
 }) {
   container.innerHTML = "";
 
@@ -62,6 +63,7 @@ export async function createEpubRenderer({
     initialAnnotations,
     onChange: onAnnotationsChange,
     onDictionaryLookup,
+    onSpeakSelection,
   });
 
   const location = normalizeInitialLocation(initialLocation, totalSections);

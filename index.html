@@ -629,11 +629,8 @@
         <div class="tts-panel__inner">
           <header class="tts-panel__header">
             <div class="tts-panel__heading">
-              <span class="tts-panel__eyebrow">Lectura local</span>
               <h1 class="tts-panel__title" id="tts-title">Leer en voz alta</h1>
-              <p class="tts-panel__summary">
-                Piper con sherpa-onnx (WASM) en tu navegador y voz del sistema como respaldo.
-              </p>
+              <p class="tts-panel__summary" id="tts-source-label">Sin documento</p>
             </div>
             <button
               type="button"
@@ -645,20 +642,10 @@
           </header>
 
           <div class="tts-panel__layout">
-            <section class="tts-card tts-source-card" aria-label="Texto que se leerá">
-              <span class="tts-source-card__eyebrow">Fuente actual</span>
-              <h2 class="tts-source-card__label" id="tts-source-label">Sin documento</h2>
-              <p class="tts-preview" id="tts-preview">
-                Abre un PDF o EPUB. Se leerá la selección si existe o, si no, la página o sección
-                visible.
-              </p>
-            </section>
-
             <section class="tts-card tts-controls-card" aria-label="Controles de reproducción">
-              <h2 class="tts-card__title">Reproducción</h2>
-              <div class="tts-controls">
-                <button type="button" class="tts-button tts-button--primary" id="tts-play-btn">
-                  Reproducir
+              <div class="tts-controls tts-controls--primary">
+                <button type="button" class="tts-button tts-button--primary tts-button--play" id="tts-play-btn">
+                  Leer página
                 </button>
                 <button type="button" class="tts-button" id="tts-pause-btn">Pausar</button>
                 <button type="button" class="tts-button" id="tts-resume-btn">Continuar</button>
@@ -670,10 +657,13 @@
               </div>
               <p class="tts-current-fragment" id="tts-current-fragment" hidden></p>
               <p class="tts-status" id="tts-status" role="status" aria-live="polite" hidden></p>
+              <p class="tts-preview" id="tts-preview">
+                Abre un PDF o EPUB. Se leerá la selección si existe o, si no, la página o sección visible.
+              </p>
             </section>
 
-            <section class="tts-card tts-options-card" aria-label="Voz y velocidad">
-              <h2 class="tts-card__title">Voz y velocidad</h2>
+            <section class="tts-card tts-options-card" aria-label="Opciones de voz">
+              <h2 class="tts-card__title">Opciones</h2>
               <div class="tts-field">
                 <label class="tts-field__label" for="tts-language-select">Idioma</label>
                 <select class="tts-select" id="tts-language-select"></select>

@@ -52,6 +52,12 @@ const ICONS = {
       <path d="m8 7 4-4 4 4"/>
       <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>
     </svg>`,
+  speak: `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M11 5 6.5 9H3v6h3.5L11 19z"/>
+      <path d="M15 9a4 4 0 0 1 0 6"/>
+      <path d="M18.5 5.5a8 8 0 0 1 0 13"/>
+    </svg>`,
 };
 
 function escapeHtml(value) {
@@ -93,6 +99,7 @@ function buildPopupElement(doc) {
       ${actionButton("underline", ICONS.underline, "Underline")}
       ${actionButton("copy", ICONS.copy, "Copy")}
       ${actionButton("dictionary", ICONS.dictionary, "Definir")}
+      ${actionButton("speak", ICONS.speak, "Escuchar")}
       ${actionButton("search", ICONS.search, "Search")}
       ${actionButton("share", ICONS.share, "Share")}
     </div>
@@ -365,6 +372,8 @@ export function createSelectionPopup(doc = document) {
     if (searchButton) searchButton.hidden = typeof current?.onSearch !== "function";
     const dictionaryButton = actions.get("dictionary");
     if (dictionaryButton) dictionaryButton.hidden = typeof current?.onDictionary !== "function";
+    const speakButton = actions.get("speak");
+    if (speakButton) speakButton.hidden = typeof current?.onSpeak !== "function";
     const shareButton = actions.get("share");
     if (shareButton) {
       shareButton.hidden =
@@ -430,11 +439,24 @@ export function createSelectionPopup(doc = document) {
     if (action === "dictionary") {
       const text = current?.text || "";
       const callback = current?.onDictionary;
+      const anchorRect = current?.rect || null;
+      hide();
+      try {
+        callback?.(text, anchorRect);
+      } catch (error) {
+        console.warn("No se pudo consultar el diccionario para la selección:", error);
+      }
+      return;
+    }
+
+    if (action === "speak") {
+      const text = current?.text || "";
+      const callback = current?.onSpeak;
       hide();
       try {
         callback?.(text);
       } catch (error) {
-        console.warn("No se pudo consultar el diccionario para la selección:", error);
+        console.warn("No se pudo iniciar la lectura de la selección:", error);
       }
       return;
     }

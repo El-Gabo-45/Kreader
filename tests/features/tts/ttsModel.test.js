@@ -188,12 +188,11 @@ describe("ttsModel", () => {
       expect(describeVoiceLicense(voice)).toContain(voice.license.name);
     }
     expect(TTS_RUNTIME_VERSION).toBe("2.0.4");
-    expect(TTS_LANGUAGES.map((language) => language.code)).toEqual([
-      "es-ES",
-      "es-MX",
-      "en-US",
-      "de-DE",
-      "fr-FR",
-    ]);
+    const codes = TTS_LANGUAGES.map((language) => language.code);
+    expect(codes.slice(0, 5)).toEqual(["es-ES", "es-MX", "en-US", "de-DE", "fr-FR"]);
+    expect(codes.length).toBeGreaterThan(10);
+    expect(codes).toContain("hi-IN");
+    expect(codes).toContain("zh-CN");
+    expect(codes).toContain("ar-JO");
   });
 });
