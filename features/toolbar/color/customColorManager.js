@@ -1,4 +1,4 @@
-import { setColor } from "../../../shared/state/viewerState.js";
+import { setColor, addCustomColor, getCustomColors } from "../../../shared/state/viewerState.js";
 import { createCustomColor } from "./createCustomColor.js";
 import { selectionColorBorder } from "./selectionColorBorder.js";
 
@@ -14,17 +14,28 @@ export function mapInputsToContainers(inputs) {
   return map;
 }
 
+export function restoreCustomColors(containerMap) {
+  const colors = getCustomColors();
+  if (!colors.length) return;
+  for (const container of new Set(containerMap.values())) {
+    for (const color of colors) {
+      if (!customColorExists(container, color)) createCustomColor(container, color);
+    }
+  }
+}
+
 export function confirmCustomColor(activeInput, pendingColor, containerMap) {
   if (!activeInput || !pendingColor) return;
 
   const container = containerMap.get(activeInput);
   if (!container) return;
 
-  if (!customColorExists(container, pendingColor)) {
-    createCustomColor(container, pendingColor);
+  const normalized = addCustomColor(pendingColor) || pendingColor;
+  if (!customColorExists(container, normalized)) {
+    createCustomColor(container, normalized);
   }
 
-  selectCustomColor(container, pendingColor);
+  selectCustomColor(container, normalized);
 }
 
 function customColorExists(container, color) {

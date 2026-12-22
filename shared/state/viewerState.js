@@ -18,6 +18,8 @@ import {
   getRotation,
   setRotation,
   setColors,
+  getCustomColors,
+  addCustomColor,
 } from "./appState.js";
 
 export const viewerState = {
@@ -60,4 +62,4 @@ export const viewerState = {
   },
 };
 
-export { setTool, setThickness, setColor, getColor, setColors };
+export { setTool, setThickness, setColor, getColor, setColors, getCustomColors, addCustomColor };

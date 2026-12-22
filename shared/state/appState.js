@@ -19,6 +19,40 @@ let color = {
 };
 let thickness = { highlight: 10, underline: 2 };
 
+const CUSTOM_COLORS_STORAGE_KEY = "kreader_custom_colors";
+let customColors = loadCustomColors();
+
+function normalizeHexColor(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const hex = raw.startsWith("#") ? raw : `#${raw}`;
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : null;
+}
+
+function loadCustomColors() {
+  try {
+    const raw = localStorage.getItem(CUSTOM_COLORS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    const out = [];
+    for (const item of parsed) {
+      const normalized = normalizeHexColor(item);
+      if (normalized && !out.includes(normalized)) out.push(normalized);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function persistCustomColors() {
+  try {
+    localStorage.setItem(CUSTOM_COLORS_STORAGE_KEY, JSON.stringify(customColors));
+  } catch {
+    // ignore
+  }
+}
+
 // --- Página y zoom ---
 let page = 1;
 let zoom = 1.5;
@@ -60,6 +94,21 @@ export function setColor(c) {
 
 export function setColors(newColors) {
   color = { ...color, ...newColors };
+}
+
+export function getCustomColors() {
+  return [...customColors];
+}
+
+export function addCustomColor(value) {
+  const normalized = normalizeHexColor(value);
+  if (!normalized || customColors.includes(normalized)) return normalized;
+  customColors.push(normalized);
+  persistCustomColors();
+  if (typeof document !== "undefined") {
+    document.dispatchEvent(new CustomEvent("kreader:custom-colors-changed", { detail: { colors: getCustomColors() } }));
+  }
+  return normalized;
 }
 
 export function getThickness() {

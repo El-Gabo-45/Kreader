@@ -9,6 +9,7 @@
  */
 
 import { applyIcons } from "../../shared/dom/iconLoader.js";
+import { getCustomColors } from "../../shared/state/viewerState.js";
 
 const POPUP_CLASS = "kreader-selection-popup";
 const VISIBLE_CLASS = "kreader-selection-popup--visible";
@@ -23,6 +24,28 @@ export const SELECTION_COLORS = [
   { color: "pink", name: "Pink" },
   { color: "#FF746C", name: "Red" },
 ];
+
+function normalizeHexColor(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  const hex = raw.startsWith("#") ? raw : `#${raw}`;
+  return /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toUpperCase() : null;
+}
+
+function getPaletteColors() {
+  const colors = SELECTION_COLORS.map((swatch) => ({
+    color: swatch.color,
+    name: swatch.name,
+  }));
+  const seen = new Set(colors.map((item) => String(item.color).toUpperCase()));
+  for (const raw of getCustomColors()) {
+    const color = normalizeHexColor(raw);
+    if (!color || seen.has(color)) continue;
+    seen.add(color);
+    colors.push({ color, name: "Personalizado" });
+  }
+  return colors;
+}
 
 export const DEFAULT_HIGHLIGHT_COLOR = SELECTION_COLORS[0].color;
 
@@ -80,19 +103,6 @@ function buildPopupElement(doc) {
     </div>
     <div class="${POPUP_CLASS}__palette" role="group" aria-label="Highlight color" hidden></div>
   `;
-
-  const palette = root.querySelector(`.${POPUP_CLASS}__palette`);
-  for (const swatch of SELECTION_COLORS) {
-    const button = doc.createElement("button");
-    button.type = "button";
-    button.className = `${POPUP_CLASS}__swatch`;
-    button.dataset.color = swatch.color;
-    button.dataset.name = swatch.name;
-    button.style.setProperty("--swatch-color", swatch.color);
-    button.setAttribute("aria-label", swatch.name);
-    button.setAttribute("aria-pressed", "false");
-    palette.appendChild(button);
-  }
 
   return root;
 }
@@ -175,7 +185,28 @@ export function createSelectionPopup(doc = document) {
   );
   const highlightDot = root.querySelector(`[data-role="highlight-dot"]`);
   const palette = root.querySelector(`.${POPUP_CLASS}__palette`);
-  const swatches = Array.from(root.querySelectorAll(`.${POPUP_CLASS}__swatch`));
+  let swatches = [];
+
+  function renderSwatches() {
+    if (!palette) return;
+    palette.replaceChildren();
+    swatches = [];
+    for (const swatch of getPaletteColors()) {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.className = `${POPUP_CLASS}__swatch`;
+      button.dataset.color = swatch.color;
+      button.dataset.name = swatch.name;
+      button.style.setProperty("--swatch-color", swatch.color);
+      button.setAttribute("aria-label", swatch.name);
+      button.setAttribute("aria-pressed", "false");
+      palette.appendChild(button);
+      swatches.push(button);
+    }
+  }
+
+  renderSwatches();
+  document.addEventListener("kreader:custom-colors-changed", renderSwatches);
 
   let visible = false;
   let current = null;
@@ -233,6 +264,7 @@ export function createSelectionPopup(doc = document) {
       position(current?.rect);
       return;
     }
+    renderSwatches();
     paletteMode = mode;
     palette.hidden = false;
     palette.setAttribute(
@@ -477,6 +509,7 @@ export function createSelectionPopup(doc = document) {
     hide();
     clearTimeout(releaseTimer);
     releaseTimer = null;
+    document.removeEventListener("kreader:custom-colors-changed", renderSwatches);
     root.remove();
   }
 

@@ -3,6 +3,7 @@ import {
   mapInputsToContainers,
   confirmCustomColor,
   applyInputColor,
+  restoreCustomColors,
 } from "./customColorManager.js";
 
 const DEFAULT_COLOR = "#000000";
@@ -14,6 +15,7 @@ export function createColorPickerController({ inputs }) {
   let pendingColor = null;
 
   initInputs(inputs);
+  restoreCustomColors(containerMap);
   initColoris();
   initGlobalEvents();
 
