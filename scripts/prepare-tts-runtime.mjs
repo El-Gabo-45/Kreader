@@ -262,6 +262,7 @@ async function prepareVoiceFromHuggingFace(voice) {
     throw new Error(`Rutas de voz no válidas en el catálogo: ${voice.id}`);
   }
   await mkdir(MODELS_DIR, { recursive: true });
+  await mkdir(outputDir, { recursive: true });
   const markerPath = path.join(outputDir, VOICE_MARKER);
   const hfMarker = `hf:${voice.id}`;
 
