@@ -95,3 +95,50 @@ if (!window.getSelection) {
     removeAllRanges: () => {},
   });
 }
+
+// --- SpeechSynthesis no-op (los tests de TTS inyectan su propio doble) ---
+if (typeof window.SpeechSynthesisUtterance !== "function") {
+  window.SpeechSynthesisUtterance = class SpeechSynthesisUtterance {
+    constructor(text = "") {
+      this.text = String(text);
+    }
+  };
+}
+if (!window.speechSynthesis) {
+  const synth = {
+    getVoices: () => [],
+    speak: () => {},
+    cancel: () => {},
+    pause: () => {},
+    resume: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  Object.defineProperty(window, "speechSynthesis", {
+    value: synth,
+    configurable: true,
+  });
+}
+
+// --- caches no-op (los tests inyectan Cache Storage o usan memoria) ---
+if (typeof globalThis.caches === "undefined") {
+  globalThis.caches = {
+    async open() {
+      return {
+        async match() {
+          return undefined;
+        },
+        async put() {},
+        async delete() {
+          return false;
+        },
+      };
+    },
+    async keys() {
+      return [];
+    },
+    async delete() {
+      return false;
+    },
+  };
+}

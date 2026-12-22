@@ -1,5 +1,7 @@
 const OCR_ASSET_CACHE = "kreader-ocr-assets-v1";
-const OCR_ASSET_PATH_RE = /\/ocr-(?:models|runtime)\//;
+// Runtime OCR y TTS se guardan en Cache Storage tras la primera descarga. Las
+// voces TTS (/tts-models/) se cachean bajo demanda desde la página.
+const OCR_ASSET_PATH_RE = /\/ocr-(?:models|runtime)\/|\/tts-runtime\//;
 
 self.addEventListener("install", () => {
   self.skipWaiting();

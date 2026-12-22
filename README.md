@@ -1,8 +1,9 @@
 # Kreader
 
 Lector PDF web creado con JavaScript y PDF.js. Incluye selección y búsqueda de
-texto, anotaciones, zoom, rotación, vista continua y, bajo demanda, reconstrucción
-de texto mediante OCR (Tesseract.js) ejecutado localmente en el navegador.
+texto, anotaciones, zoom, rotación, vista continua, diccionarios y, bajo demanda,
+OCR local en el navegador y lectura en voz alta con voces Piper sobre
+sherpa-onnx WebAssembly.
 
 ## Ejecutar en local
 
@@ -11,12 +12,17 @@ Requisitos: Node.js 20 o superior y bun (o npm).
 ```bash
 bun install
 bun run prepare:ocr-models
+bun run prepare:tts-assets   # opcional: lectura local con Piper
 bun run dev
 ```
 
 `prepare:ocr-models` descarga una sola vez los modelos PP-OCRv5 y los módulos
-WASM de ONNX Runtime Web usados por el OCR local. La compilación de producción
-(`bun run build`) empaqueta todos los recursos necesarios en `dist/`.
+WASM de ONNX Runtime Web usados por el OCR local. `prepare:tts-assets` descarga
+el runtime de sherpa-onnx/piper-phonemize y las voces Piper del catálogo a
+`public/tts-runtime/` y `public/tts-models/` (requiere `tar` y `bzip2`). La
+compilación de producción (`bun run build`) empaqueta todos los recursos
+necesarios en `dist/`. Sin los recursos TTS la aplicación sigue funcionando y
+usa la voz del sistema como respaldo.
 
 ## Motor PDF
 
@@ -109,6 +115,37 @@ desactivar o eliminar; las definiciones se convierten a texto seguro y nunca se
 inyecta HTML o CSS procedente del diccionario. La descompresión ZIP/gzip usa
 `fflate`.
 
+## Lectura en voz alta (TTS)
+
+El botón del **altavoz** de la barra abre el panel de lectura en voz alta.
+Lee la selección activa si existe o, en caso contrario, la página actual del
+PDF o la sección visible del EPUB, dividiendo el texto en frases o párrafos
+breves para sintetizar y reproducir en cola con precarga del siguiente
+fragmento.
+
+- **Motor principal:** Piper como modelo de voz y sherpa-onnx WebAssembly para
+  la inferencia, ejecutados en un Web Worker fuera del hilo de interfaz. La
+  fonemización usa `piper-phonemize` (espeak-ng) también en WASM. Todo ocurre
+  en el navegador, sin servidor TTS ni envío del texto a terceros.
+- **Carga bajo demanda:** el catálogo incluye voces en español de España
+  (David, CarlFM rápida), español de México (Ald), inglés (LibriTTS-R), alemán
+  (Thorsten) y francés (Siwis). Al elegir una voz solo se descarga la del
+  idioma/voz seleccionada (`model.onnx` y `tokens.txt`) y se guarda en Cache
+  Storage (`kreader-tts-voices-v1`) para reutilizarla sin conexión. El runtime
+  WASM (`public/tts-runtime/`) se cachea mediante el Service Worker existente;
+  `/tts-models/` no se precachea.
+- **Controles:** reproducir, pausar, continuar, detener, idioma, voz, motor
+  (automático, Piper local o voz del sistema), velocidad (0,5×–2,0×) y
+  descarga/eliminación explícita de la voz en caché. Las preferencias se
+  guardan en `localStorage`.
+- **Respaldo ligero:** con el motor en modo automático, si Piper/WASM no está
+  disponible o falla, se usa `SpeechSynthesis` con la mejor voz del sistema
+  para el idioma seleccionado. También se puede elegir la voz del sistema
+  manualmente, sin descargas.
+- **Licencias de voces:** cada entrada del catálogo (`features/tts/ttsCatalog.js`)
+  documenta su licencia y dataset; consulta `THIRD_PARTY_NOTICES.md` antes de
+  distribuir una voz nueva.
+
 ## OCR local (PaddleOCR PP-OCRv5)
 
 El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para
@@ -146,8 +183,10 @@ consulta `COMMERCIAL_LICENCE`.
 
 El workflow `.github/workflows/ci.yml` publica automáticamente cada push a `main`.
 Antes de compilar, descarga los modelos PP-OCRv5 y copia los módulos WASM de
-ONNX Runtime a `public/`, para que el OCR funcione sin backend. Estos archivos
-se generan durante el despliegue y no necesitan guardarse en Git.
+ONNX Runtime a `public/`, y prepara el runtime Piper/sherpa-onnx y las voces en
+`public/tts-runtime/` y `public/tts-models/`, para que el OCR y la lectura en
+voz alta funcionen sin backend. Estos archivos se generan durante el despliegue
+y no necesitan guardarse en Git.
 
 En GitHub, abre **Settings → Pages** y configura **Build and deployment →
 Source: Deploy from a branch → Branch: `gh-pages` → Folder: `/ (root)`**.

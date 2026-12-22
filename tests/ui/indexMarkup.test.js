@@ -82,6 +82,40 @@ describe("index.html", () => {
     expect(dictionaryCss).toContain("prefers-reduced-motion");
   });
 
+  it("incluye el botón y el panel de lectura en voz alta", () => {
+    expect(html).toContain('class="toolbar__button toolbar__button--tts"');
+    expect(html).toContain('id="tts-btn"');
+    expect(html).toContain('aria-controls="tts-panel"');
+    expect(html).toContain('id="tts-panel"');
+    expect(html).toContain('aria-labelledby="tts-title"');
+    expect(html).toContain('id="tts-close"');
+    expect(html).toContain('id="tts-play-btn"');
+    expect(html).toContain('id="tts-pause-btn"');
+    expect(html).toContain('id="tts-resume-btn"');
+    expect(html).toContain('id="tts-stop-btn"');
+    expect(html).toContain('id="tts-language-select"');
+    expect(html).toContain('id="tts-voice-select"');
+    expect(html).toContain('id="tts-engine-select"');
+    expect(html).toContain('id="tts-speed-input"');
+    expect(html).toContain('id="tts-speed-output"');
+    expect(html).toContain('id="tts-download-btn"');
+    expect(html).toContain('id="tts-clear-cache-btn"');
+    expect(html).toContain('id="tts-source-label"');
+    expect(html).toContain('id="tts-preview"');
+    expect(html).toContain('id="tts-status"');
+  });
+
+  it("carga los estilos del TTS desde main.css", () => {
+    const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
+    expect(css).toContain('@import "./components/tts.css";');
+    const ttsCss = readFileSync(path.join(ROOT, "styles/components/tts.css"), "utf8");
+    expect(ttsCss).toContain(".tts-panel");
+    expect(ttsCss).toContain(".tts-button");
+    expect(ttsCss).toContain(".tts-card");
+    expect(ttsCss).toContain("@media (max-width: 820px)");
+    expect(ttsCss).toContain("prefers-reduced-motion");
+  });
+
   it("carga los estilos de la biblioteca desde main.css", () => {
     const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
     expect(css).toContain('@import "./components/library.css";');

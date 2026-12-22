@@ -160,8 +160,14 @@
         ></button>
         <button
           class="toolbar__button toolbar__button--tts"
-          aria-label="Text to speech"
+          id="tts-btn"
+          type="button"
+          aria-label="Leer en voz alta"
+          aria-haspopup="dialog"
+          aria-controls="tts-panel"
+          aria-expanded="false"
           data-icon="speaker"
+          title="Leer en voz alta"
         ></button>
         <div class="toolbar__ocr-controls">
           <button
@@ -608,6 +614,104 @@
               </header>
               <div class="dictionary-installed__list" id="dictionary-installed" role="list"></div>
             </aside>
+          </div>
+        </div>
+      </section>
+
+      <section
+        id="tts-panel"
+        class="tts-panel"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="tts-title"
+        hidden
+      >
+        <div class="tts-panel__inner">
+          <header class="tts-panel__header">
+            <div class="tts-panel__heading">
+              <span class="tts-panel__eyebrow">Lectura local</span>
+              <h1 class="tts-panel__title" id="tts-title">Leer en voz alta</h1>
+              <p class="tts-panel__summary">
+                Piper con sherpa-onnx (WASM) en tu navegador y voz del sistema como respaldo.
+              </p>
+            </div>
+            <button
+              type="button"
+              class="tts-icon-button"
+              id="tts-close"
+              aria-label="Cerrar lectura en voz alta"
+              data-icon="close"
+            ></button>
+          </header>
+
+          <div class="tts-panel__layout">
+            <section class="tts-card tts-source-card" aria-label="Texto que se leerá">
+              <span class="tts-source-card__eyebrow">Fuente actual</span>
+              <h2 class="tts-source-card__label" id="tts-source-label">Sin documento</h2>
+              <p class="tts-preview" id="tts-preview">
+                Abre un PDF o EPUB. Se leerá la selección si existe o, si no, la página o sección
+                visible.
+              </p>
+            </section>
+
+            <section class="tts-card tts-controls-card" aria-label="Controles de reproducción">
+              <h2 class="tts-card__title">Reproducción</h2>
+              <div class="tts-controls">
+                <button type="button" class="tts-button tts-button--primary" id="tts-play-btn">
+                  Reproducir
+                </button>
+                <button type="button" class="tts-button" id="tts-pause-btn">Pausar</button>
+                <button type="button" class="tts-button" id="tts-resume-btn">Continuar</button>
+                <button type="button" class="tts-button" id="tts-stop-btn">Detener</button>
+              </div>
+              <div class="tts-progress" id="tts-progress-wrap" hidden>
+                <progress id="tts-progress" max="1" value="0"></progress>
+                <span class="tts-progress__label" id="tts-progress-label"></span>
+              </div>
+              <p class="tts-current-fragment" id="tts-current-fragment" hidden></p>
+              <p class="tts-status" id="tts-status" role="status" aria-live="polite" hidden></p>
+            </section>
+
+            <section class="tts-card tts-options-card" aria-label="Voz y velocidad">
+              <h2 class="tts-card__title">Voz y velocidad</h2>
+              <div class="tts-field">
+                <label class="tts-field__label" for="tts-language-select">Idioma</label>
+                <select class="tts-select" id="tts-language-select"></select>
+              </div>
+              <div class="tts-field">
+                <label class="tts-field__label" for="tts-voice-select">Voz</label>
+                <select class="tts-select" id="tts-voice-select"></select>
+              </div>
+              <div class="tts-field">
+                <label class="tts-field__label" for="tts-engine-select">Motor</label>
+                <select class="tts-select" id="tts-engine-select"></select>
+              </div>
+              <p class="tts-hint" id="tts-engine-hint"></p>
+              <div class="tts-field tts-field--speed">
+                <label class="tts-field__label" for="tts-speed-input">Velocidad</label>
+                <input
+                  class="tts-range"
+                  id="tts-speed-input"
+                  type="range"
+                  min="0.5"
+                  max="2"
+                  step="0.1"
+                  value="1"
+                />
+                <output class="tts-speed-output" id="tts-speed-output" for="tts-speed-input">
+                  1.0×
+                </output>
+              </div>
+              <p class="tts-meta" id="tts-voice-meta"></p>
+              <div class="tts-cache-actions">
+                <button type="button" class="tts-button" id="tts-download-btn">
+                  Descargar voz
+                </button>
+                <button type="button" class="tts-button" id="tts-clear-cache-btn" hidden>
+                  Eliminar de la caché
+                </button>
+              </div>
+            </section>
           </div>
         </div>
       </section>

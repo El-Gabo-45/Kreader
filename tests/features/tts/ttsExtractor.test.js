@@ -1,0 +1,207 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vite-plus/test";
+import {
+  captureTtsSource,
+  extractEpubSectionText,
+  extractHtmlText,
+  extractPdfPageText,
+  getEpubSelectionText,
+  getSelectionText,
+  joinPdfTextItems,
+} from "../../../features/tts/ttsExtractor.js";
+
+describe("ttsExtractor", () => {
+  beforeEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+  });
+
+  it("extrae texto HTML por bloques ignorando scripts, estilos y SVG", () => {
+    const container = document.createElement("div");
+    container.innerHTML = `
+      <style>.oculto { color: red }</style>
+      <script>alert(1)</script>
+      <svg><text>No leer</text></svg>
+      <h1>Título</h1>
+      <p>Primer <strong>párrafo</strong> con <em>énfasis</em>.</p>
+      <p>Segundo<br />párrafo.</p>
+    `;
+    const text = extractHtmlText(container);
+    expect(text).toContain("Título");
+    expect(text).toContain("Primer párrafo con énfasis.");
+    expect(text).toContain("Segundo\npárrafo.");
+    expect(text).not.toContain("alert");
+    expect(text).not.toContain("No leer");
+    expect(extractHtmlText(null)).toBe("");
+  });
+
+  it("une elementos de texto de PDF respetando espacios y saltos de línea", () => {
+    const text = joinPdfTextItems([
+      { str: "Hola", hasEOL: false },
+      { str: "mundo", hasEOL: false },
+      { str: ".", hasEOL: true },
+      { str: "Segunda línea", hasEOL: true },
+      { str: "con\nsalto interno", hasEOL: false },
+      { str: ", fin", hasEOL: true },
+    ]);
+    expect(text).toBe("Hola mundo.\nSegunda línea\ncon\nsalto interno, fin");
+    expect(joinPdfTextItems(null)).toBe("");
+    expect(joinPdfTextItems([{}, { str: "" }])).toBe("");
+  });
+
+  it("extrae el texto de una página PDF concreta y limita el número de página", async () => {
+    const pages = {
+      1: [{ str: "Página uno." }],
+      2: [{ str: "Página dos." }],
+      3: [{ str: "Página tres." }],
+    };
+    const getPage = vi.fn(async (number) => ({
+      getTextContent: async () => ({ items: pages[number] || [] }),
+    }));
+    const renderer = {
+      type: "pdf",
+      isLoaded: () => true,
+      getPdfDoc: () => ({ numPages: 3, getPage }),
+      getCurrentPage: () => 2,
+    };
+    expect(await extractPdfPageText(renderer)).toBe("Página dos.");
+    expect(getPage).toHaveBeenCalledWith(2);
+    expect(await extractPdfPageText(renderer, 99)).toBe("Página tres.");
+    expect(await extractPdfPageText(renderer, -3)).toBe("Página uno.");
+    expect(await extractPdfPageText({ getPdfDoc: () => null })).toBe("");
+    expect(await extractPdfPageText({ getPdfDoc: () => ({ numPages: 1 }) })).toBe("");
+  });
+
+  it("extrae el texto de las secciones visibles de EPUB sin duplicar documentos", async () => {
+    const doc = new DOMParser().parseFromString(
+      "<html><body><p>Primer párrafo.</p><p>Segundo párrafo.</p></body></html>",
+      "text/html",
+    );
+    const renderer = {
+      type: "epub",
+      getView: () => ({
+        renderer: {
+          getContents: () => [{ doc }, { doc }],
+        },
+      }),
+      getBook: () => ({ sections: [] }),
+      getCurrentPage: () => 1,
+    };
+    expect(await extractEpubSectionText(renderer)).toBe("Primer párrafo.\n\nSegundo párrafo.");
+
+    const existingDoc = document.createElement("div");
+    existingDoc.innerHTML = "<p>Sección existente.</p>";
+    const fallbackRenderer = {
+      type: "epub",
+      getView: () => ({ renderer: { getContents: () => [] } }),
+      getBook: () => ({
+        sections: [
+          {
+            createDocument: async () =>
+              "<html xmlns='http://www.w3.org/1999/xhtml'><body><h2>Capítulo</h2><p>Contenido.</p></body></html>",
+          },
+        ],
+      }),
+      getCurrentPage: () => 1,
+    };
+    const fallbackText = await extractEpubSectionText(fallbackRenderer);
+    expect(fallbackText).toContain("Capítulo");
+    expect(fallbackText).toContain("Contenido.");
+
+    const objectDocRenderer = {
+      type: "epub",
+      getView: () => ({ renderer: { getContents: () => [] } }),
+      getBook: () => ({
+        sections: [{ createDocument: async () => existingDoc }],
+      }),
+      getCurrentPage: () => 1,
+    };
+    expect(await extractEpubSectionText(objectDocRenderer)).toBe("Sección existente.");
+    expect(await extractEpubSectionText({ type: "epub", getView: () => null })).toBe("");
+  });
+
+  it("obtiene la selección activa y prioriza la selección del EPUB", () => {
+    const doc = {
+      getSelection: () => ({ toString: () => "Selección del libro" }),
+    };
+    const epubRenderer = {
+      getView: () => ({ renderer: { getContents: () => [{ doc }] } }),
+    };
+    expect(getEpubSelectionText(epubRenderer)).toBe("Selección del libro");
+    expect(getEpubSelectionText({ getView: () => ({ renderer: { getContents: () => [] } }) })).toBe(
+      "",
+    );
+    expect(getEpubSelectionText(null)).toBe("");
+
+    const scope = { getSelection: () => ({ toString: () => "Selección global" }) };
+    expect(getSelectionText(epubRenderer, scope)).toBe("Selección del libro");
+    expect(getSelectionText({ getView: () => null }, scope)).toBe("Selección global");
+    expect(
+      getSelectionText(null, {
+        getSelection: () => {
+          throw new Error("no disponible");
+        },
+      }),
+    ).toBe("");
+  });
+
+  it("captura la selección o el contenido del documento con una etiqueta", async () => {
+    expect(await captureTtsSource(null)).toEqual({ text: "", label: "", kind: "none" });
+    expect(await captureTtsSource({ type: "pdf", isLoaded: () => false })).toEqual({
+      text: "",
+      label: "",
+      kind: "none",
+    });
+
+    const selectionScope = {
+      getSelection: () => ({ toString: () => "  Texto   seleccionado  " }),
+    };
+    const pdfRenderer = {
+      type: "pdf",
+      isLoaded: () => true,
+      getPdfDoc: () => ({
+        numPages: 3,
+        getPage: async () => ({ getTextContent: async () => ({ items: [{ str: "Página PDF" }] }) }),
+      }),
+      getCurrentPage: () => 2,
+    };
+    expect(await captureTtsSource(pdfRenderer, selectionScope)).toEqual({
+      text: "Texto seleccionado",
+      label: "Texto seleccionado",
+      kind: "selection",
+    });
+    expect(await captureTtsSource(pdfRenderer, { getSelection: () => null })).toEqual({
+      text: "Página PDF",
+      label: "Página 2 de 3",
+      kind: "document",
+    });
+    expect(
+      await captureTtsSource({ type: "pdf", isLoaded: () => true, getPdfDoc: () => null }),
+    ).toEqual({ text: "", label: "", kind: "none" });
+
+    const epubDoc = new DOMParser().parseFromString(
+      "<html><body><p>Texto EPUB</p></body></html>",
+      "text/html",
+    );
+    const epubRenderer = {
+      type: "epub",
+      isLoaded: () => true,
+      getCurrentPage: () => 1,
+      totalPages: 4,
+      getView: () => ({ renderer: { getContents: () => [{ doc: epubDoc }] } }),
+      getBook: () => ({ sections: [] }),
+    };
+    expect(await captureTtsSource(epubRenderer, { getSelection: () => null })).toEqual({
+      text: "Texto EPUB",
+      label: "Sección 1 de 4",
+      kind: "document",
+    });
+    const singleSection = { ...epubRenderer, totalPages: 1 };
+    expect((await captureTtsSource(singleSection, { getSelection: () => null })).label).toBe(
+      "Sección actual",
+    );
+  });
+});

@@ -21,6 +21,7 @@ import {
 import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationStore.js";
 import { initLibrary } from "./features/library/index.js";
 import { initDictionary } from "./features/dictionary/index.js";
+import { initTts } from "./features/tts/index.js";
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -50,6 +51,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let manualOpenRequested = false;
   let libraryController = null;
   let dictionaryController = null;
+  let ttsController = null;
 
   function lookupDictionary(text) {
     if (!dictionaryController) return;
@@ -91,6 +93,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const savedProgress = loadReadingProgress(file, docType);
 
     // Tear down previous document.
+    ttsController?.stop?.({ silent: true });
     cleanupScrollMode();
     if (currentDoc?.api?.destroy) {
       try {
@@ -109,6 +112,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     currentDoc = null;
     rendererProxy._impl = null;
     clearActiveDocument();
+    ttsController?.resetDocument?.();
     resetViewerDom(dom);
 
     const url = URL.createObjectURL(file);
@@ -151,6 +155,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         currentDoc = { type: "epub", api: epub, url };
         rendererProxy._impl = epub;
         rendererProxy.type = "epub";
+        ttsController?.resetDocument?.();
 
         if (!appInitialized) {
           await initApp({
@@ -186,6 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         currentDoc = { type: "pdf", api: pdf, url };
         rendererProxy._impl = pdf;
         rendererProxy.type = "pdf";
+        ttsController?.resetDocument?.();
 
         if (!appInitialized) {
           await initApp({
@@ -235,6 +241,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const dictionary = initDictionary();
   dictionaryController = dictionary.controller;
+
+  const tts = initTts({ getRenderer: () => rendererProxy });
+  ttsController = tts.controller;
 
   openBtn.addEventListener("click", () => fileInput.click());
 

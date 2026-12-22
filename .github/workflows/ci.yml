@@ -115,6 +115,9 @@ jobs:
       - name: Prepare PaddleOCR models and ONNX Runtime assets
         run: npm run prepare:ocr-models
 
+      - name: Prepare Piper/sherpa-onnx TTS runtime and voices
+        run: npm run prepare:tts-assets
+
       - name: Build with Vite+
         run: npm run build
 
