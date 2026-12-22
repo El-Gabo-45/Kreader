@@ -19,6 +19,7 @@ import {
   setActiveDocument,
 } from "./shared/storage/readingProgress.js";
 import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationStore.js";
+import { initLibrary } from "./features/library/index.js";
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -46,6 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   let currentDoc = null; // { type: 'pdf'|'epub', api, url }
   let appInitialized = false;
   let manualOpenRequested = false;
+  let libraryController = null;
 
   // Stable proxy so controllers bound once keep working after doc switches.
   const rendererProxy = {
@@ -77,7 +79,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   async function loadDocument(file, { silent = false, persist = true } = {}) {
-    if (!file) return;
+    if (!file) return false;
     const docType = isEpubFile(file) ? "epub" : "pdf";
     const savedProgress = loadReadingProgress(file, docType);
 
@@ -186,17 +188,28 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (persist) await saveLastDocument({ file, docType });
+      void libraryController?.notifyDocumentOpened?.(file).catch(() => {});
+      return true;
     } catch (err) {
       console.error("Failed to load document:", err);
       if (silent) await clearLastDocument();
       else alert(`Error al cargar el archivo: ${err.message}`);
       clearActiveDocument();
       URL.revokeObjectURL(url);
+      return false;
     } finally {
       // Allow re-opening the same file.
       fileInput.value = "";
     }
   }
+
+  const library = initLibrary({
+    onOpenBook: async (file) => {
+      manualOpenRequested = true;
+      return loadDocument(file);
+    },
+  });
+  libraryController = library.controller;
 
   openBtn.addEventListener("click", () => fileInput.click());
 

@@ -12,6 +12,15 @@ function resourceUrl(path) {
   return new URL(path, document.baseURI).href;
 }
 
+function getPdfResourceUrls() {
+  return {
+    cMapUrl: resourceUrl("./pdfjs/cmaps/"),
+    standardFontDataUrl: resourceUrl("./pdfjs/standard_fonts/"),
+  };
+}
+
+export { getPdfResourceUrls };
+
 let pdfjsDistModule = null;
 
 async function ensurePdfjsDist() {
@@ -34,11 +43,12 @@ export { getPdfjsLib, ensurePdfjsDist };
 export async function loadPDF(pdfUrl, options = {}) {
   const lib = await getPdfjsLib();
   lib.GlobalWorkerOptions.workerSrc = resourceUrl("./pdfjs/pdf.worker.mjs");
+  const resources = getPdfResourceUrls();
   const documentOptions = {
     url: pdfUrl,
-    cMapUrl: options.cMapUrl || resourceUrl("./pdfjs/cmaps/"),
+    cMapUrl: options.cMapUrl || resources.cMapUrl,
     cMapPacked: true,
-    standardFontDataUrl: options.standardFontDataUrl || resourceUrl("./pdfjs/standard_fonts/"),
+    standardFontDataUrl: options.standardFontDataUrl || resources.standardFontDataUrl,
     useSystemFonts: true,
     ...options.getDocumentOptions,
   };

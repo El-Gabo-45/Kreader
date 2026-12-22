@@ -32,4 +32,22 @@ describe("iconos de la barra", () => {
     expect(css).toMatch(/\.toolbar__button svg\s*{[^}]*fill:\s*none;/s);
     expect(css).toMatch(/\.toolbar__button svg\s*{[^}]*stroke:\s*currentColor;/s);
   });
+
+  it.each([
+    "library.svg",
+    "shelf.svg",
+    "folder.svg",
+    "book-open.svg",
+    "grid.svg",
+    "heart.svg",
+    "refresh.svg",
+    "more.svg",
+    "drop.svg",
+    "close.svg",
+  ])("%s existe y usa trazo con currentColor", (icon) => {
+    const svg = read(`public/assets/icons/${icon}`);
+    expect(svg).toContain("<svg");
+    expect(svg).toContain('stroke="currentColor"');
+    expect(svg).toContain('fill="none"');
+  });
 });

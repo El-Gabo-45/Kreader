@@ -1,0 +1,187 @@
+/**
+ * Inspección de libros para la biblioteca: extrae título, autor, total de
+ * páginas y una portada (cuando el formato la incluye o se puede renderizar).
+ * Cualquier fallo se degrada a metadatos por nombre de archivo.
+ */
+
+import { getPdfjsLib, getPdfResourceUrls } from "../pdf/document.js";
+import {
+  extractBookMetadata,
+  getDocTypeForFormat,
+  getFormatForFileName,
+  normalizeMetadataValue,
+} from "./libraryModel.js";
+
+function defaultCreateCanvas() {
+  if (typeof document === "undefined") throw new Error("No hay documento disponible");
+  return document.createElement("canvas");
+}
+
+function defaultCanvasToBlob(canvas, type, quality) {
+  return new Promise((resolve) => {
+    if (typeof canvas?.toBlob !== "function") {
+      resolve(null);
+      return;
+    }
+    try {
+      canvas.toBlob((blob) => resolve(blob || null), type, quality);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function inspectPdfFile(
+  file,
+  {
+    getPdfjsLibImpl = getPdfjsLib,
+    createCanvas = defaultCreateCanvas,
+    canvasToBlob = defaultCanvasToBlob,
+  } = {},
+) {
+  const lib = await getPdfjsLibImpl();
+  const resources = getPdfResourceUrls();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const loadingTask = lib.getDocument({
+    data: bytes,
+    cMapUrl: resources.cMapUrl,
+    cMapPacked: true,
+    standardFontDataUrl: resources.standardFontDataUrl,
+    useSystemFonts: true,
+  });
+  const pdfDoc = await (loadingTask?.promise ?? loadingTask);
+
+  try {
+    let rawTitle = "";
+    let rawAuthor = "";
+    try {
+      const metadata = (await pdfDoc.getMetadata?.()) || {};
+      const info = metadata.info || metadata.metadata || metadata;
+      rawTitle = normalizeMetadataValue(info?.Title);
+      rawAuthor = normalizeMetadataValue(info?.Author);
+    } catch (error) {
+      console.warn(`No se pudieron leer los metadatos PDF de «${file.name}»:`, error);
+    }
+
+    const totalPages =
+      Number.isFinite(pdfDoc.numPages) && pdfDoc.numPages > 0 ? pdfDoc.numPages : null;
+
+    let coverBlob = null;
+    let coverFailed = false;
+    try {
+      if (typeof pdfDoc.getPage === "function") {
+        const page = await pdfDoc.getPage(1);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const baseWidth = Number(baseViewport?.width) || 0;
+        const baseHeight = Number(baseViewport?.height) || 0;
+        if (baseWidth <= 0 || baseHeight <= 0) throw new Error("Página sin dimensiones");
+        const scale = Math.max(Math.min(360 / baseWidth, 540 / baseHeight), 0.05);
+        const viewport = page.getViewport({ scale });
+        const canvas = createCanvas();
+        canvas.width = Math.max(1, Math.ceil(viewport.width));
+        canvas.height = Math.max(1, Math.ceil(viewport.height));
+        const canvasContext = canvas.getContext("2d");
+        if (!canvasContext) throw new Error("Canvas 2D no disponible");
+        const renderTask = page.render({ canvasContext, viewport });
+        await (renderTask?.promise ?? renderTask);
+        coverBlob = await canvasToBlob(canvas, "image/jpeg", 0.82);
+        try {
+          page.cleanup?.();
+        } catch {
+          // limpieza opcional
+        }
+      }
+    } catch (error) {
+      coverFailed = true;
+      console.warn(`No se pudo generar la portada de «${file.name}»:`, error);
+    }
+
+    const metadata = extractBookMetadata(
+      { title: rawTitle, author: rawAuthor },
+      {
+        fileName: file.name,
+      },
+    );
+    return { ...metadata, totalPages, coverBlob, coverFailed };
+  } finally {
+    try {
+      await pdfDoc.destroy?.();
+    } catch {
+      // ignorar errores al liberar el documento
+    }
+  }
+}
+
+export async function inspectEpubFile(file, { makeBookImpl = null } = {}) {
+  const makeBook = makeBookImpl || (await import("foliate-js/view.js")).makeBook;
+  const book = await makeBook(file);
+
+  try {
+    const metadata = extractBookMetadata(book?.metadata || {}, { fileName: file.name });
+    let totalPages = null;
+    if (Array.isArray(book?.sections) && book.sections.length) {
+      totalPages = book.sections.length;
+    } else if (Array.isArray(book?.spine) && book.spine.length) {
+      totalPages = book.spine.length;
+    }
+
+    let coverBlob = null;
+    let coverFailed = false;
+    if (typeof book?.getCover === "function") {
+      try {
+        const blob = await book.getCover();
+        if (blob && typeof blob === "object" && typeof blob.arrayBuffer === "function") {
+          coverBlob = blob;
+        }
+      } catch (error) {
+        coverFailed = true;
+        console.warn(`No se pudo extraer la portada de «${file.name}»:`, error);
+      }
+    }
+
+    return { ...metadata, totalPages, coverBlob, coverFailed };
+  } finally {
+    try {
+      book?.destroy?.();
+    } catch {
+      // ignorar errores al liberar el libro
+    }
+  }
+}
+
+export async function inspectBookFile(
+  file,
+  { format = "", docType = "", inspectPdf = inspectPdfFile, inspectEpub = inspectEpubFile } = {},
+) {
+  const fileName = file?.name || "documento";
+  const effectiveFormat = format || getFormatForFileName(fileName);
+  const effectiveDocType = docType || getDocTypeForFormat(effectiveFormat);
+  const base = {
+    ...extractBookMetadata(null, { fileName }),
+    totalPages: null,
+    coverBlob: null,
+    coverFailed: true,
+  };
+
+  try {
+    const inspected =
+      effectiveDocType === "pdf"
+        ? await inspectPdf(file, { format: effectiveFormat, docType: effectiveDocType })
+        : await inspectEpub(file, { format: effectiveFormat, docType: effectiveDocType });
+    return {
+      ...base,
+      ...inspected,
+      title: inspected?.title || base.title,
+      author: inspected?.author || "",
+      totalPages:
+        Number.isFinite(inspected?.totalPages) && inspected.totalPages > 0
+          ? Math.round(inspected.totalPages)
+          : null,
+      coverBlob: inspected?.coverBlob || null,
+      coverFailed: Boolean(inspected?.coverFailed),
+    };
+  } catch (error) {
+    console.warn(`No se pudieron inspeccionar los metadatos de «${fileName}»:`, error);
+    return { ...base, error };
+  }
+}

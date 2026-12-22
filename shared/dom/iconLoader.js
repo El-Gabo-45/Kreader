@@ -1,19 +1,45 @@
 const cache = new Map();
 
-export async function loadIcons() {
-  const elements = document.querySelectorAll("[data-icon]");
+async function getIconSvg(name) {
+  if (!cache.has(name)) {
+    const res = await fetch(`./assets/icons/${name}.svg`);
+    if (res && res.ok === false) {
+      throw new Error(`No se pudo cargar el icono ${name}`);
+    }
+    const svg = await res.text();
+    cache.set(name, svg);
+  }
+  return cache.get(name);
+}
+
+export async function loadIcons(root = document) {
+  const elements = root.querySelectorAll("[data-icon]");
 
   await Promise.all(
     Array.from(elements).map(async (el) => {
       const name = el.dataset.icon;
+      const svg = await getIconSvg(name);
+      el.innerHTML = svg;
+      el.dataset.iconLoaded = name;
+    }),
+  );
+}
 
-      if (!cache.has(name)) {
-        const res = await fetch(`./assets/icons/${name}.svg`);
-        const svg = await res.text();
-        cache.set(name, svg);
-      }
-
-      el.innerHTML = cache.get(name);
+/**
+ * Rellena solo los iconos nuevos dentro de `root` (útil tras renderizar DOM
+ * dinámico). No rechaza si un icono no está disponible.
+ */
+export async function applyIcons(root = document) {
+  const elements = Array.from(root.querySelectorAll("[data-icon]")).filter(
+    (el) => el.dataset.icon && el.dataset.iconLoaded !== el.dataset.icon,
+  );
+  return Promise.allSettled(
+    elements.map(async (el) => {
+      const name = el.dataset.icon;
+      const svg = await getIconSvg(name);
+      if (el.dataset.icon !== name) return;
+      el.innerHTML = svg;
+      el.dataset.iconLoaded = name;
     }),
   );
 }

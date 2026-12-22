@@ -22,4 +22,45 @@ describe("index.html", () => {
     expect(html).toContain("toolbar__button--chapters");
     expect(html).toContain("Chapter titles");
   });
+
+  it("incluye el botón y la vista de biblioteca con todas sus secciones", () => {
+    expect(html).toContain('class="content-area"');
+    expect(html).toContain('id="library-btn"');
+    expect(html).toContain('data-icon="library"');
+    expect(html).toContain('aria-controls="library-view"');
+    expect(html).toContain('id="library-view"');
+    expect(html).toContain('id="library-add-folder"');
+    expect(html).toContain('id="library-add-files"');
+    expect(html).toContain('id="library-refresh"');
+    expect(html).toContain('id="library-sources-btn"');
+    expect(html).toContain('id="library-close"');
+    expect(html).toContain('id="library-search-input"');
+    expect(html).toContain('data-filter="all"');
+    expect(html).toContain('data-filter="reading"');
+    expect(html).toContain('data-filter="favorites"');
+    expect(html).toContain('data-filter="collections"');
+    expect(html).toContain('id="library-sort-select"');
+    expect(html).toContain('id="library-sources-panel"');
+    expect(html).toContain('id="library-collections-panel"');
+    expect(html).toContain('id="library-continue"');
+    expect(html).toContain('id="library-grid"');
+    expect(html).toContain('id="library-empty"');
+    expect(html).toContain('id="library-book-menu"');
+    expect(html).toContain('id="library-drop-overlay"');
+    expect(html).toContain('id="library-folder-input"');
+    expect(html).toContain("webkitdirectory");
+    expect(html).toContain('id="library-files-input"');
+    expect(html).toContain(".cbz");
+  });
+
+  it("carga los estilos de la biblioteca desde main.css", () => {
+    const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
+    expect(css).toContain('@import "./components/library.css";');
+    const libraryCss = readFileSync(path.join(ROOT, "styles/components/library.css"), "utf8");
+    expect(libraryCss).toContain(".library-view");
+    expect(libraryCss).toContain(".library-grid");
+    expect(libraryCss).toContain(".library-card");
+    expect(libraryCss).toContain("@media (max-width: 760px)");
+    expect(libraryCss).toContain("prefers-reduced-motion");
+  });
 });
