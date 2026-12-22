@@ -80,6 +80,35 @@ El modo **presentación** (pantalla completa con navegación por flechas y salid
 con `Esc`) y el modo **grab** (arrastrar para desplazar en PDF o pasar de página
 en libros) están disponibles tanto en PDF como en EPUB.
 
+## Diccionarios
+
+El botón de **diccionario** de la barra abre un panel para consultar
+definiciones sin salir del lector. También aparece la acción **Definir** en el
+menú flotante al seleccionar texto en PDF y en libros EPUB/MOBI/FB2/CBZ, de modo
+que la palabra o frase seleccionada se busca directamente.
+
+Kreader no incluye la extensión Yomitan, pero sí lee e importa sus diccionarios
+y diccionarios comunes. Los formatos admitidos son:
+
+- **Yomitan** (`.zip`): `index.json` y bancos `term_bank_*.json`,
+  `term_meta_bank_*.json`, `kanji_bank_*.json`, `kanji_meta_bank_*.json` y
+  `tag_bank_*.json` (formatos 1, 2 y 3). Se muestran definiciones, etiquetas,
+  frecuencia, acento (pitch), IPA y kanji.
+- **StarDict**: `.ifo` + `.idx` + `.dict` o `.dict.dz`, seleccionados juntos o
+  empaquetados en un `.zip`.
+- **JSON**: listas de entradas, mapas `palabra → definición` o bancos de
+  términos con formato Yomitan.
+- **CSV/TSV** con o sin cabecera y **texto plano** con líneas
+  `término: definición` o `término - definición`.
+- Archivos `.json`, `.csv`, `.tsv` o `.txt` empaquetados en un `.zip`.
+
+Los diccionarios se guardan localmente en IndexedDB (`kreader-dictionaries`) y
+se consultan todos los activos a la vez, con prioridad para coincidencias
+exactas, sin acentos y por prefijo. Desde el panel se pueden activar,
+desactivar o eliminar; las definiciones se convierten a texto seguro y nunca se
+inyecta HTML o CSS procedente del diccionario. La descompresión ZIP/gzip usa
+`fflate`.
+
 ## OCR local (PaddleOCR PP-OCRv5)
 
 El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para

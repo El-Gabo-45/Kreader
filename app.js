@@ -31,7 +31,14 @@ function initFilename(url, fileName) {
   input.value = clean;
 }
 
-export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pdf" }) {
+export async function initApp({
+  dom,
+  pdf,
+  url,
+  fileName,
+  docType: _docType = "pdf",
+  onDictionaryLookup = null,
+}) {
   initFilename(url, fileName);
   setOverlayContainer(dom.viewer);
   setCurrentPageGetter(pdf.getCurrentPage);
@@ -57,6 +64,7 @@ export async function initApp({ dom, pdf, url, fileName, docType: _docType = "pd
     viewer: dom.viewer,
     getCurrentPage: pdf.getCurrentPage,
     getCurrentRotation: pdf.getCurrentRotation,
+    onDictionaryLookup,
   });
   initAddImage({ viewer: dom.viewer });
   const pdfDoc = pdf.getPdfDoc ? pdf.getPdfDoc() : null;

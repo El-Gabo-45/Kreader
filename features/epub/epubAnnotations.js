@@ -184,7 +184,12 @@ function resolveChapterLabel(view, index) {
  * foliate-js. Usa el Overlayer nativo para libros reflowables y una capa
  * absoluta dentro del iframe para libros de maquetación fija.
  */
-export function setupEpubAnnotations({ view, initialAnnotations = [], onChange = null }) {
+export function setupEpubAnnotations({
+  view,
+  initialAnnotations = [],
+  onChange = null,
+  onDictionaryLookup = null,
+}) {
   const annotations = new Map();
   const docsByIndex = new Map();
   const attachedDocs = new Map();
@@ -326,6 +331,10 @@ export function setupEpubAnnotations({ view, initialAnnotations = [], onChange =
         rect: payload.rect,
         onHighlight: (color) => applyPayload(payload, "highlight", color),
         onUnderline: (color) => applyPayload(payload, "underline", color),
+        onDictionary:
+          typeof onDictionaryLookup === "function"
+            ? () => onDictionaryLookup(payload.text || payload.excerpt)
+            : undefined,
       });
     }
 

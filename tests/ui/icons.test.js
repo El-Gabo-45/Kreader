@@ -17,6 +17,7 @@ const REDESIGNED_ICONS = [
   "pagesview.svg",
   "pages.svg",
   "list.svg",
+  "dictionary.svg",
 ];
 
 describe("iconos de la barra", () => {

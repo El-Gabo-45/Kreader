@@ -258,4 +258,26 @@ describe("selectionController", () => {
     });
     expect(removeAllRanges).toHaveBeenCalled();
   });
+
+  it("ofrece Definir en el popup y envía el texto seleccionado al diccionario", () => {
+    mockSelection(0, 4);
+    const onDictionaryLookup = vi.fn();
+    initSelection({
+      viewer,
+      getCurrentPage: () => 1,
+      getCurrentRotation: () => 0,
+      onDictionaryLookup,
+    });
+    document.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    const action = popup.querySelector('[data-action="dictionary"]');
+    expect(action.hidden).toBe(false);
+    expect(action.textContent).toContain("Definir");
+
+    action.click();
+    expect(onDictionaryLookup).toHaveBeenCalledWith("hola");
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
+    expect(annotations).toHaveLength(0);
+  });
 });

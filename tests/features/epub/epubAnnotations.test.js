@@ -18,7 +18,12 @@ function makeRange() {
   };
 }
 
-function createFixture({ fixed = false, initialAnnotations = [], onChange = null } = {}) {
+function createFixture({
+  fixed = false,
+  initialAnnotations = [],
+  onChange = null,
+  onDictionaryLookup = null,
+} = {}) {
   const view = document.createElement("div");
   const renderer = document.createElement("div");
   const doc = document.implementation.createHTMLDocument("book");
@@ -59,6 +64,7 @@ function createFixture({ fixed = false, initialAnnotations = [], onChange = null
     view,
     initialAnnotations,
     onChange,
+    onDictionaryLookup,
   });
   renderer.dispatchEvent(new CustomEvent("load", { detail: { doc, index: 0 } }));
 
@@ -179,6 +185,20 @@ describe("epubAnnotations", () => {
     ]);
     const overlay = fixture.doc.getElementById("kreader-epub-annotations");
     expect(overlay?.children.length).toBe(2);
+  });
+
+  it("ofrece Definir en el popup de EPUB y envía el texto al diccionario", () => {
+    const onDictionaryLookup = vi.fn();
+    const fixture = createFixture({ onDictionaryLookup });
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    const action = popup.querySelector('[data-action="dictionary"]');
+    expect(action.hidden).toBe(false);
+    action.click();
+    expect(onDictionaryLookup).toHaveBeenCalledWith("texto seleccionado");
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
   });
 
   it("actualiza el popup al cambiar la selección y lo oculta al colapsarla", () => {

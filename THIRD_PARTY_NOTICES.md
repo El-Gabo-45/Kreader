@@ -27,6 +27,14 @@ PaddlePaddle PP-OCRv5 model repositories:
 - https://huggingface.co/PaddlePaddle/PP-OCRv5_server_det_onnx
 - https://huggingface.co/PaddlePaddle/latin_PP-OCRv5_mobile_rec
 
+## fflate
+
+Kreader uses `fflate` (MIT), copyright Arjun Barrett, to decompress ZIP archives
+and gzip data for Yomitan and StarDict dictionaries in the browser.
+
+Source: https://github.com/101arrowz/fflate
+License: `THIRD_PARTY_LICENSES/MIT-fflate.txt`
+
 ## ONNX Runtime Web and OpenCV.js
 
 The PaddleOCR SDK depends on `onnxruntime-web` (MIT) and `@techstark/opencv-js`

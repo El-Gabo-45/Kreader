@@ -20,6 +20,7 @@ import {
 } from "./shared/storage/readingProgress.js";
 import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationStore.js";
 import { initLibrary } from "./features/library/index.js";
+import { initDictionary } from "./features/dictionary/index.js";
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -48,6 +49,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   let appInitialized = false;
   let manualOpenRequested = false;
   let libraryController = null;
+  let dictionaryController = null;
+
+  function lookupDictionary(text) {
+    if (!dictionaryController) return;
+    void dictionaryController.lookup(text, { open: true });
+  }
 
   // Stable proxy so controllers bound once keep working after doc switches.
   const rendererProxy = {
@@ -127,6 +134,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               ? savedProgress.page
               : null,
           initialAnnotations: storedAnnotations,
+          onDictionaryLookup: lookupDictionary,
           onAnnotationsChange: (list) => {
             saveAnnotations(file, "epub", list);
             document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
@@ -145,7 +153,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         rendererProxy.type = "epub";
 
         if (!appInitialized) {
-          await initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "epub" });
+          await initApp({
+            dom,
+            pdf: rendererProxy,
+            url,
+            fileName: file.name,
+            docType: "epub",
+            onDictionaryLookup: lookupDictionary,
+          });
           appInitialized = true;
         } else {
           syncPerDocUi({
@@ -173,7 +188,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         rendererProxy.type = "pdf";
 
         if (!appInitialized) {
-          await initApp({ dom, pdf: rendererProxy, url, fileName: file.name, docType: "pdf" });
+          await initApp({
+            dom,
+            pdf: rendererProxy,
+            url,
+            fileName: file.name,
+            docType: "pdf",
+            onDictionaryLookup: lookupDictionary,
+          });
           appInitialized = true;
         } else {
           const page = clampPage(savedProgress.page, pdf.totalPages);
@@ -210,6 +232,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
   });
   libraryController = library.controller;
+
+  const dictionary = initDictionary();
+  dictionaryController = dictionary.controller;
 
   openBtn.addEventListener("click", () => fileInput.click());
 

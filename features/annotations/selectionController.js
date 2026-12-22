@@ -11,7 +11,12 @@ import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry
 import { saveActiveAnnotations } from "../../shared/storage/annotationStore.js";
 import { getSelectionPopup, hideSelectionPopup } from "./selectionPopup.js";
 
-export function initSelection({ viewer, getCurrentPage, getCurrentRotation }) {
+export function initSelection({
+  viewer,
+  getCurrentPage,
+  getCurrentRotation,
+  onDictionaryLookup = null,
+}) {
   let selectionSyncTimer = null;
   let pointerIsDown = false;
 
@@ -106,6 +111,10 @@ export function initSelection({ viewer, getCurrentPage, getCurrentRotation }) {
       onHighlight: (color) => applySelectionPayload(payload, "highlight", color),
       onUnderline: (color) => applySelectionPayload(payload, "underline", color),
       onSearch: canSearch ? () => searchSelectedText(payload.excerpt) : undefined,
+      onDictionary:
+        typeof onDictionaryLookup === "function"
+          ? () => onDictionaryLookup(payload.text || payload.excerpt)
+          : undefined,
     });
   }
 

@@ -48,10 +48,11 @@ describe("selectionPopup", () => {
     const actions = Array.from(root.querySelectorAll(".kreader-selection-popup__action")).map(
       (button) => button.dataset.action,
     );
-    expect(actions).toEqual(["highlight", "underline", "copy", "search", "share"]);
+    expect(actions).toEqual(["highlight", "underline", "copy", "dictionary", "search", "share"]);
     expect(root.querySelector('[data-action="highlight"]').textContent).toContain("Highlight");
     expect(root.querySelector('[data-action="underline"]').textContent).toContain("Underline");
     expect(root.querySelector('[data-action="copy"]').textContent).toContain("Copy");
+    expect(root.querySelector('[data-action="dictionary"]').textContent).toContain("Definir");
 
     const swatches = root.querySelectorAll(".kreader-selection-popup__swatch");
     expect(swatches).toHaveLength(SELECTION_COLORS.length);
@@ -202,36 +203,52 @@ describe("selectionPopup", () => {
     expect(document.querySelector("textarea")).toBeNull();
   });
 
-  it("muestra Search y Share solo cuando están disponibles", () => {
+  it("muestra Search, Definir y Share solo cuando están disponibles", () => {
     popup.show({ key: "a", text: "hola", rect: selectableRect(100, 300, 120, 20) });
     expect(popup.element.querySelector('[data-action="search"]').hidden).toBe(true);
     expect(popup.element.querySelector('[data-action="share"]').hidden).toBe(true);
+    expect(popup.element.querySelector('[data-action="dictionary"]').hidden).toBe(true);
 
     const onSearch = vi.fn();
     const onShare = vi.fn();
+    const onDictionary = vi.fn();
     popup.show({
       key: "a",
       text: "hola",
       rect: selectableRect(100, 300, 120, 20),
       onSearch,
       onShare,
+      onDictionary,
     });
     expect(popup.element.querySelector('[data-action="search"]').hidden).toBe(false);
     expect(popup.element.querySelector('[data-action="share"]').hidden).toBe(false);
+    expect(popup.element.querySelector('[data-action="dictionary"]').hidden).toBe(false);
   });
 
-  it("invoca las acciones de búsqueda y compartir", () => {
+  it("invoca las acciones de búsqueda, definición y compartir", () => {
     const onSearch = vi.fn();
     const onShare = vi.fn((text) => text);
+    const onDictionary = vi.fn();
     popup.show({
       key: "a",
       text: "hola",
       rect: selectableRect(100, 300, 120, 20),
       onSearch,
       onShare,
+      onDictionary,
     });
     popup.element.querySelector('[data-action="search"]').click();
     expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(popup.isOpen()).toBe(false);
+
+    popup.show({
+      key: "a",
+      text: "definir",
+      rect: selectableRect(100, 300, 120, 20),
+      onDictionary,
+    });
+    popup.element.querySelector('[data-action="dictionary"]').click();
+    expect(onDictionary).toHaveBeenCalledWith("definir");
     expect(popup.isOpen()).toBe(false);
 
     popup.show({

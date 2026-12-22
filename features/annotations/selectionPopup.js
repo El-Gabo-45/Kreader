@@ -40,6 +40,12 @@ const ICONS = {
       <circle cx="11" cy="11" r="7"/>
       <path d="m20 20-3.6-3.6"/>
     </svg>`,
+  dictionary: `
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v16H6.5A2.5 2.5 0 0 0 4 21.5Z"/>
+      <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v16h5.5a2.5 2.5 0 0 1 2.5 2.5Z"/>
+      <path d="M7.2 7h2.2M7.2 10h2.2M14.6 7h2.2M14.6 10h2.2"/>
+    </svg>`,
   share: `
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d="M12 15V3"/>
@@ -86,6 +92,7 @@ function buildPopupElement(doc) {
       )}
       ${actionButton("underline", ICONS.underline, "Underline")}
       ${actionButton("copy", ICONS.copy, "Copy")}
+      ${actionButton("dictionary", ICONS.dictionary, "Definir")}
       ${actionButton("search", ICONS.search, "Search")}
       ${actionButton("share", ICONS.share, "Share")}
     </div>
@@ -356,6 +363,8 @@ export function createSelectionPopup(doc = document) {
   function configureActions() {
     const searchButton = actions.get("search");
     if (searchButton) searchButton.hidden = typeof current?.onSearch !== "function";
+    const dictionaryButton = actions.get("dictionary");
+    if (dictionaryButton) dictionaryButton.hidden = typeof current?.onDictionary !== "function";
     const shareButton = actions.get("share");
     if (shareButton) {
       shareButton.hidden =
@@ -415,6 +424,18 @@ export function createSelectionPopup(doc = document) {
       const text = current?.text || "";
       hide();
       copyTextToClipboard(text, win);
+      return;
+    }
+
+    if (action === "dictionary") {
+      const text = current?.text || "";
+      const callback = current?.onDictionary;
+      hide();
+      try {
+        callback?.(text);
+      } catch (error) {
+        console.warn("No se pudo consultar el diccionario para la selección:", error);
+      }
       return;
     }
 

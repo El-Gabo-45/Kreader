@@ -53,6 +53,35 @@ describe("index.html", () => {
     expect(html).toContain(".cbz");
   });
 
+  it("incluye el botón y el panel de diccionario", () => {
+    expect(html).toContain('class="toolbar__button toolbar__button--dictionary"');
+    expect(html).toContain('id="dictionary-btn"');
+    expect(html).toContain('data-icon="dictionary"');
+    expect(html).toContain('aria-controls="dictionary-panel"');
+    expect(html).toContain('id="dictionary-panel"');
+    expect(html).toContain('id="dictionary-import-btn"');
+    expect(html).toContain('id="dictionary-file-input"');
+    expect(html).toContain(".dict.dz");
+    expect(html).toContain('id="dictionary-close"');
+    expect(html).toContain('id="dictionary-search-form"');
+    expect(html).toContain('id="dictionary-search-input"');
+    expect(html).toContain('id="dictionary-status"');
+    expect(html).toContain('id="dictionary-results"');
+    expect(html).toContain('id="dictionary-installed"');
+    expect(html).toContain(".zip,.json,.csv,.tsv,.txt,.ifo,.idx,.dict,.dict.dz");
+  });
+
+  it("carga los estilos del diccionario desde main.css", () => {
+    const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
+    expect(css).toContain('@import "./components/dictionary.css";');
+    const dictionaryCss = readFileSync(path.join(ROOT, "styles/components/dictionary.css"), "utf8");
+    expect(dictionaryCss).toContain(".dictionary-panel");
+    expect(dictionaryCss).toContain(".dictionary-entry");
+    expect(dictionaryCss).toContain(".dictionary-installed");
+    expect(dictionaryCss).toContain("@media (max-width: 820px)");
+    expect(dictionaryCss).toContain("prefers-reduced-motion");
+  });
+
   it("carga los estilos de la biblioteca desde main.css", () => {
     const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
     expect(css).toContain('@import "./components/library.css";');
