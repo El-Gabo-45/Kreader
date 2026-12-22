@@ -304,7 +304,6 @@ describe("ttsController", () => {
     expect(dom.download.hidden).toBe(false);
     expect(dom.clearCache.hidden).toBe(true);
     expect(dom.sourceLabel.textContent).toBe("Página 1 de 1");
-    expect(dom.preview.textContent).toBe("Hola mundo desde el PDF.");
     expect(dom.play.disabled).toBe(false);
     expect(dom.pause.disabled).toBe(true);
     expect(dom.resume.disabled).toBe(true);
@@ -918,7 +917,6 @@ describe("ttsController", () => {
     dom.toggle.click();
     await flush();
     expect(dom.sourceLabel.textContent).toBe("Página 1 de 1");
-    expect(dom.preview.textContent).toBe("Texto del documento.");
 
     options.currentRenderer = null;
     getRenderer.mockImplementation(() => null);
@@ -926,8 +924,6 @@ describe("ttsController", () => {
     await flush();
     expect(controller.getState().source).toBeNull();
     expect(dom.sourceLabel.textContent).toBe("Sin documento");
-    expect(dom.preview.textContent).toContain("Abre un PDF o EPUB");
-    expect(dom.preview.classList.contains("tts-preview--empty")).toBe(true);
 
     options.currentRenderer = renderer;
     getRenderer.mockImplementation(() => renderer);
@@ -1022,7 +1018,7 @@ describe("ttsController", () => {
     const { dom, controller } = ctx;
     dom.toggle.click();
     await flush();
-    expect(dom.preview.textContent).toContain("Primera frase.");
+    expect(dom.sourceLabel.textContent).toBe("Página 1 de 1");
     expect(splitTtsText("Hola. Mundo.")).toHaveLength(1);
     expect(await controller.play()).toBe(true);
     await flush();

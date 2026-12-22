@@ -1,23 +1,29 @@
-/* Lectura en voz alta: popup compacto con narración de página y opciones */
+/* Lectura en voz alta: popup compacto (mismo patrón que otros popups de la barra) */
 
-.tts-panel {
+.toolbar__popup--tts.tts-panel {
   --tts-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
-  position: fixed;
-  top: calc(var(--toolbar-height, 3.5rem) + 0.5rem);
-  right: 0.75rem;
-  width: min(24rem, calc(100vw - 1.5rem));
-  max-height: calc(100vh - var(--toolbar-height, 3.5rem) - 1rem);
+  width: min(22rem, calc(100vw - 1.5rem));
+  max-height: min(70vh, 34rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  z-index: 40;
-  border: 1px solid var(--border-color);
-  border-radius: 0.9rem;
-  background-color: var(--surface-elevated);
-  background-image: radial-gradient(circle at 90% -10%, var(--accent-soft), transparent 45%);
+  padding: 0;
+  gap: 0;
+  left: auto;
+  right: 0;
+  transform: none;
   color: var(--text-color);
   font-family: var(--primary-font);
-  box-shadow: var(--shadow-md);
-  animation: tts-panel-in 0.16s ease-out;
+}
+
+.toolbar__popup--tts.tts-panel::before,
+.toolbar__popup--tts.tts-panel::after {
+  left: auto;
+  right: calc(var(--btn-width, 2.25rem) / 2 - 6px);
+  transform: rotate(45deg);
+}
+
+.toolbar__popup--tts.tts-panel:not([hidden]) {
+  display: flex;
 }
 
 .tts-panel[hidden],
@@ -27,7 +33,7 @@
 
 .tts-panel__inner {
   width: 100%;
-  padding: 0.85rem;
+  padding: 0.8rem;
 }
 
 .tts-panel [data-icon] {

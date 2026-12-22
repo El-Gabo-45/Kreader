@@ -101,7 +101,6 @@ describe("index.html", () => {
     expect(html).toContain('id="tts-download-btn"');
     expect(html).toContain('id="tts-clear-cache-btn"');
     expect(html).toContain('id="tts-source-label"');
-    expect(html).toContain('id="tts-preview"');
     expect(html).toContain('id="tts-status"');
   });
 

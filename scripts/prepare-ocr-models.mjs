@@ -11,8 +11,8 @@ const FORCE = process.argv.includes("--force");
 const PADDLE_MODEL_BASE =
   "https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/";
 
-// Archivos oficiales de PP-OCRv5 (detección móvil + reconocimiento latino).
-// El reconocimiento latino cubre español y 31 idiomas con alfabeto latino.
+// Archivos oficiales de PP-OCRv5 (detección móvil + reconocimiento multilingüe).
+// PP-OCRv5_mobile_rec soporta japonés, chino, inglés y alfabetos latinos.
 const ASSETS = [
   {
     output: "detection-PP-OCRv5_mobile_det.tar",
@@ -21,14 +21,18 @@ const ASSETS = [
     minArchiveBytes: 4 * 1024 * 1024,
   },
   {
-    output: "recognition-latin_PP-OCRv5_mobile_rec.tar",
-    url: `${PADDLE_MODEL_BASE}latin_PP-OCRv5_mobile_rec_onnx_infer.tar`,
-    expectedModelName: "latin_PP-OCRv5_mobile_rec",
+    output: "recognition-PP-OCRv5_mobile_rec.tar",
+    url: `${PADDLE_MODEL_BASE}PP-OCRv5_mobile_rec_onnx_infer.tar`,
+    expectedModelName: "PP-OCRv5_mobile_rec",
     minArchiveBytes: 7 * 1024 * 1024,
   },
 ];
 
-const OBSOLETE_MODELS = ["detection-v5.tar", "latin-recognition-v5.tar"];
+const OBSOLETE_MODELS = [
+  "detection-v5.tar",
+  "latin-recognition-v5.tar",
+  "recognition-latin_PP-OCRv5_mobile_rec.tar",
+];
 
 async function download(url, destination, { minBytes = 64 } = {}) {
   let lastError;
