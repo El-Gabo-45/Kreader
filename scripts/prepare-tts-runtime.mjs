@@ -240,7 +240,69 @@ async function prepareRuntime() {
   }
 }
 
+function tokensFromPhonemeIdMap(configJson) {
+  const map = configJson?.phoneme_id_map;
+  if (!map || typeof map !== "object") {
+    throw new Error("El archivo de configuración no contiene phoneme_id_map.");
+  }
+  const entries = Object.entries(map).map(([token, value]) => {
+    const id = Array.isArray(value) ? Number(value[0]) : Number(value);
+    return { token, id };
+  });
+  entries.sort((a, b) => a.id - b.id);
+  return entries.map((e) => `${e.token} ${e.id}`).join("\n") + "\n";
+}
+
+async function prepareVoiceFromHuggingFace(voice) {
+  const modelPath = path.join(PUBLIC_DIR, voice.modelPath);
+  const tokensPath = path.join(PUBLIC_DIR, voice.tokensPath);
+  const outputDir = path.dirname(modelPath);
+  const modelsRoot = path.resolve(MODELS_DIR);
+  if (path.dirname(tokensPath) !== outputDir || !outputDir.startsWith(`${modelsRoot}${path.sep}`)) {
+    throw new Error(`Rutas de voz no válidas en el catálogo: ${voice.id}`);
+  }
+  await mkdir(MODELS_DIR, { recursive: true });
+  const markerPath = path.join(outputDir, VOICE_MARKER);
+  const hfMarker = `hf:${voice.id}`;
+
+  if (!FORCE) {
+    try {
+      const marker = (await readFile(markerPath, "utf8")).trim();
+      if (
+        marker === hfMarker &&
+        (await hasMinSize(modelPath, MIN_MODEL_BYTES)) &&
+        (await hasMinSize(tokensPath, MIN_TOKENS_BYTES))
+      ) {
+        console.log(`✓ Voz ${voice.id} ya preparada`);
+        return;
+      }
+    } catch {
+      // Sin marcador: se prepara la voz.
+    }
+  }
+
+  console.log(`Descargando modelo de ${voice.id} desde HuggingFace…`);
+  await download(voice.hfModelUrl, modelPath, { minBytes: MIN_MODEL_BYTES });
+
+  const configTmp = path.join(outputDir, ".config-tmp.json");
+  console.log(`Descargando configuración de ${voice.id} desde HuggingFace…`);
+  await download(voice.hfConfigUrl, configTmp, { minBytes: 100 });
+  const configJson = JSON.parse(await readFile(configTmp, "utf8"));
+  const tokensText = tokensFromPhonemeIdMap(configJson);
+  await writeFile(tokensPath, tokensText);
+  await rm(configTmp, { force: true });
+
+  await writeFile(markerPath, `${hfMarker}\n`);
+  const modelMB = ((await stat(modelPath)).size / 1024 / 1024).toFixed(1);
+  console.log(`✓ Voz ${voice.id}: model.onnx (${modelMB} MB) + tokens.txt`);
+}
+
 async function prepareVoice(voice) {
+  if (voice.source === "huggingface") {
+    await prepareVoiceFromHuggingFace(voice);
+    return;
+  }
+
   const modelPath = path.join(PUBLIC_DIR, voice.modelPath);
   const tokensPath = path.join(PUBLIC_DIR, voice.tokensPath);
   const outputDir = path.dirname(modelPath);
