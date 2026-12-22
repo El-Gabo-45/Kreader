@@ -48,7 +48,7 @@ describe("selectionPopup", () => {
     const actions = Array.from(root.querySelectorAll(".kreader-selection-popup__action")).map(
       (button) => button.dataset.action,
     );
-    expect(actions).toEqual(["highlight", "underline", "copy", "dictionary", "search", "share"]);
+    expect(actions).toEqual(["highlight", "underline", "copy", "dictionary", "speak", "search", "share"]);
     expect(root.querySelector('[data-action="highlight"]').textContent).toContain("Highlight");
     expect(root.querySelector('[data-action="underline"]').textContent).toContain("Underline");
     expect(root.querySelector('[data-action="copy"]').textContent).toContain("Copy");
@@ -248,7 +248,7 @@ describe("selectionPopup", () => {
       onDictionary,
     });
     popup.element.querySelector('[data-action="dictionary"]').click();
-    expect(onDictionary).toHaveBeenCalledWith("definir");
+    expect(onDictionary).toHaveBeenCalledWith("definir", { left: 100, top: 300, width: 120, height: 20, right: 220, bottom: 320 });
     expect(popup.isOpen()).toBe(false);
 
     popup.show({

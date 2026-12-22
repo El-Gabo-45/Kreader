@@ -276,7 +276,14 @@ describe("selectionController", () => {
     expect(action.textContent).toContain("Definir");
 
     action.click();
-    expect(onDictionaryLookup).toHaveBeenCalledWith("hola");
+    expect(onDictionaryLookup).toHaveBeenCalledWith("hola", {
+      left: 80,
+      top: 220,
+      width: 120,
+      height: 18,
+      right: 200,
+      bottom: 238,
+    });
     expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
     expect(annotations).toHaveLength(0);
   });
