@@ -681,6 +681,25 @@ export const TTS_CATALOG = [
     modelPath: "tts-models/zh-CN-huayan-medium/model.onnx",
     tokensPath: "tts-models/zh-CN-huayan-medium/tokens.txt",
   },
+  {
+    id: "ja-JP-hi_fi_captain-medium",
+    name: "Hi Fi Captain",
+    language: "ja-JP",
+    languageLabel: "日本語",
+    quality: "Media",
+    qualityLevel: "medium",
+    sampleRate: 22050,
+    speakers: 2,
+    defaultSpeaker: 0,
+    sizeMB: 74,
+    phonemeVoice: "ja",
+    inference: { noiseScale: 0.667, noiseScaleW: 0.8, lengthScale: 1 },
+    license: { name: "CC BY-NC-SA 4.0", url: "https://creativecommons.org/licenses/by-nc-sa/4.0/" },
+    dataset: { name: "Hi-Fi Captain (NICT)", url: "https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/" },
+    releaseAsset: "vits-piper-ja_JP-hi_fi_captain-medium-int8.tar.bz2",
+    modelPath: "tts-models/ja-JP-hi_fi_captain-medium/model.onnx",
+    tokensPath: "tts-models/ja-JP-hi_fi_captain-medium/tokens.txt",
+  },
 ];
 
 export const TTS_LANGUAGES_ORDER = [...new Set(TTS_CATALOG.map((voice) => voice.language))];

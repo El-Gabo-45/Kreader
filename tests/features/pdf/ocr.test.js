@@ -88,9 +88,9 @@ describe("OCR local PP-OCRv5", () => {
         textDetectionModelAsset: {
           url: expect.stringContaining("ocr-models/detection-PP-OCRv5_mobile_det.tar"),
         },
-        textRecognitionModelName: "latin_PP-OCRv5_mobile_rec",
+        textRecognitionModelName: "PP-OCRv5_mobile_rec",
         textRecognitionModelAsset: {
-          url: expect.stringContaining("ocr-models/recognition-latin_PP-OCRv5_mobile_rec.tar"),
+          url: expect.stringContaining("ocr-models/recognition-PP-OCRv5_mobile_rec.tar"),
         },
         worker: expect.any(Boolean),
         ortOptions: expect.objectContaining({

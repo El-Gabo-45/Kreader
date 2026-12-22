@@ -9,7 +9,7 @@ const OCR_SCALE = 2.2;
 const OCR_MAX_SIDE = 3840;
 const OCR_MAX_PIXELS = 14_000_000;
 const DETECTION_MODEL = "PP-OCRv5_mobile_det";
-const RECOGNITION_MODEL = "latin_PP-OCRv5_mobile_rec";
+const RECOGNITION_MODEL = "PP-OCRv5_mobile_rec";
 
 let enginePromise = null;
 const pageObjectCache = new WeakMap();
@@ -75,7 +75,7 @@ async function getOcrEngine(onProgress) {
         },
         textRecognitionModelName: RECOGNITION_MODEL,
         textRecognitionModelAsset: {
-          url: assetUrl("./ocr-models/recognition-latin_PP-OCRv5_mobile_rec.tar"),
+          url: assetUrl("./ocr-models/recognition-PP-OCRv5_mobile_rec.tar"),
         },
         worker: typeof Worker === "function" && typeof createImageBitmap === "function",
         ortOptions: {

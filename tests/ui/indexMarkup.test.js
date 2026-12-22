@@ -12,7 +12,7 @@ describe("index.html", () => {
     const ocrLabel = html.match(/<span\s+class="toolbar__ocr-language"[\s\S]*?<\/span>/)?.[0];
     expect(ocrLabel).toBeDefined();
     expect(ocrLabel).toContain("hidden");
-    expect(ocrLabel).toContain("Español y 31 idiomas latinos");
+    expect(ocrLabel).toContain("Japonés, chino, inglés y 46 idiomas latinos");
   });
 
   it("incluye el menú lateral con submenús de páginas y capítulos", () => {

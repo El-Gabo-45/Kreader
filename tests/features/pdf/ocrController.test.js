@@ -15,7 +15,7 @@ function setupDom() {
   document.body.innerHTML = `
     <div class="toolbar__ocr-controls">
       <button id="pdf-ocr-btn" type="button">OCR</button>
-      <span class="toolbar__ocr-language" hidden>Español y 31 idiomas latinos</span>
+      <span class="toolbar__ocr-language" hidden>Japonés, chino, inglés y 46 idiomas latinos</span>
       <span id="pdf-ocr-status"></span>
     </div>
   `;
