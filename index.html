@@ -14,12 +14,12 @@
       src="https://cdn.jsdelivr.net/gh/mdbassit/Coloris@latest/dist/coloris.min.js"
       defer
     ></script>
-    <script type="module" crossorigin src="./assets/index-CeP0yZPx.js"></script>
+    <script type="module" crossorigin src="./assets/index-BASIzC2A.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
     <link rel="modulepreload" crossorigin href="./assets/view-Cmk8w2Mq.js">
     <link rel="modulepreload" crossorigin href="./assets/ocr-DjIrhRe2.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-i1OC3D9N.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-BqnCvTXe.css">
   </head>
   <body>
     <nav class="toolbar" aria-label="Herramientas del lector">
@@ -134,6 +134,17 @@
           aria-controls="library-view"
           data-icon="library"
           title="Biblioteca"
+        ></button>
+        <button
+          class="toolbar__button toolbar__button--dictionary"
+          id="dictionary-btn"
+          type="button"
+          aria-label="Diccionario"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="dictionary-panel"
+          data-icon="dictionary"
+          title="Diccionario"
         ></button>
         <input
           type="text"
@@ -515,6 +526,95 @@
         </div>
         <div id="epub-viewer" class="epub-viewer" hidden></div>
       </main>
+
+      <section
+        id="dictionary-panel"
+        class="dictionary-panel"
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby="dictionary-title"
+        hidden
+      >
+        <div class="dictionary-panel__inner">
+          <header class="dictionary-panel__header">
+            <div class="dictionary-panel__heading">
+              <span class="dictionary-panel__eyebrow">Consulta rápida</span>
+              <h1 class="dictionary-panel__title" id="dictionary-title">Diccionario</h1>
+              <p class="dictionary-panel__summary" id="dictionary-summary">
+                Cargando diccionarios…
+              </p>
+            </div>
+            <div class="dictionary-panel__actions">
+              <button
+                type="button"
+                class="dictionary-button dictionary-button--primary"
+                id="dictionary-import-btn"
+              >
+                <span class="dictionary-button__icon" data-icon="upload" aria-hidden="true"></span>
+                <span>Importar diccionario</span>
+              </button>
+              <input
+                type="file"
+                id="dictionary-file-input"
+                accept=".zip,.json,.csv,.tsv,.txt,.ifo,.idx,.dict,.dict.dz,application/zip,application/json,text/csv,text/plain"
+                multiple
+                hidden
+              />
+              <button
+                type="button"
+                class="dictionary-icon-button"
+                id="dictionary-close"
+                aria-label="Cerrar diccionario"
+                data-icon="close"
+              ></button>
+            </div>
+          </header>
+
+          <form class="dictionary-search" id="dictionary-search-form" role="search">
+            <label class="dictionary-search__field">
+              <span class="dictionary-search__icon" data-icon="search" aria-hidden="true"></span>
+              <input
+                type="search"
+                class="dictionary-search__input"
+                id="dictionary-search-input"
+                placeholder="Escribe una palabra o frase…"
+                aria-label="Consultar en los diccionarios"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </label>
+            <button type="submit" class="dictionary-button dictionary-button--primary">
+              Consultar
+            </button>
+          </form>
+
+          <p
+            class="dictionary-status"
+            id="dictionary-status"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
+
+          <div class="dictionary-panel__layout">
+            <section
+              class="dictionary-results"
+              id="dictionary-results"
+              aria-label="Definiciones"
+              aria-live="polite"
+            ></section>
+            <aside class="dictionary-installed" aria-label="Diccionarios instalados">
+              <header class="dictionary-installed__header">
+                <h2 class="dictionary-installed__title">Instalados</h2>
+                <p class="dictionary-installed__hint">
+                  Se consultan todos los diccionarios activos a la vez.
+                </p>
+              </header>
+              <div class="dictionary-installed__list" id="dictionary-installed" role="list"></div>
+            </aside>
+          </div>
+        </div>
+      </section>
 
       <section
         id="library-view"
