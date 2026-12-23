@@ -26,6 +26,8 @@ export async function createEpubRenderer({
   onAnnotationsChange = null,
   onDictionaryLookup = null,
   onSpeakSelection = null,
+  initialFontSize = 100,
+  onFontSizeChange = null,
 }) {
   container.innerHTML = "";
 
@@ -42,7 +44,7 @@ export async function createEpubRenderer({
   const isFixedLayout = Boolean(view.isFixedLayout);
 
   let currentSection = 0;
-  let fontSize = 100;
+  let fontSize = normalizeFontSize(initialFontSize);
   let layoutKey = "";
   let layoutPending = false;
   let destroyed = false;
@@ -116,6 +118,27 @@ export async function createEpubRenderer({
     if (view.renderer?.setStyles) {
       view.renderer.setStyles(styleForFontSize(fontSize));
     }
+  }
+
+  function changeFontSize(value, { notify = false } = {}) {
+    const next = normalizeFontSize(value);
+    if (next === fontSize) return fontSize;
+    fontSize = next;
+    const key = getLayoutKey();
+    if (key !== layoutKey) {
+      resetLayoutFor(key);
+      layoutPending = true;
+    }
+    applyFontSize();
+    scheduleLayoutSettle(0);
+    if (notify) {
+      try {
+        onFontSizeChange?.(fontSize);
+      } catch (error) {
+        console.warn("No se pudo guardar el tamaño de letra del EPUB:", error);
+      }
+    }
+    return fontSize;
   }
 
   function getLayoutKey() {
@@ -567,29 +590,13 @@ export async function createEpubRenderer({
 
     // Zoom as font size for reflowable EPUBs.
     zoomIn: () => {
-      const next = Math.min(fontSize + 10, 300);
-      if (next === fontSize) return;
-      fontSize = next;
-      const key = getLayoutKey();
-      if (key !== layoutKey) {
-        resetLayoutFor(key);
-        layoutPending = true;
-      }
-      applyFontSize();
-      scheduleLayoutSettle(0);
+      changeFontSize(fontSize + 10, { notify: true });
     },
     zoomOut: () => {
-      const next = Math.max(fontSize - 10, 50);
-      if (next === fontSize) return;
-      fontSize = next;
-      const key = getLayoutKey();
-      if (key !== layoutKey) {
-        resetLayoutFor(key);
-        layoutPending = true;
-      }
-      applyFontSize();
-      scheduleLayoutSettle(0);
+      changeFontSize(fontSize - 10, { notify: true });
     },
+    getFontSize: () => fontSize,
+    setFontSize: (value) => changeFontSize(value, { notify: false }),
 
     // Rotation is not meaningful for reflowable EPUB; no-op.
     rotateLeft: () => {},
@@ -670,6 +677,13 @@ function normalizeInitialLocation(value) {
     if (typeof value.cfi === "string" && value.cfi) return value.cfi;
   }
   return null;
+}
+
+function normalizeFontSize(value) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 100;
+  const stepped = Math.round(numeric / 10) * 10;
+  return Math.min(Math.max(stepped, 50), 300);
 }
 
 function clamp(n, min, max) {

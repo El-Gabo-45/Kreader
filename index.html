@@ -394,6 +394,17 @@
             aria-live="polite"
           ></span>
         </div>
+        <button
+          class="toolbar__button toolbar__button--settings"
+          id="settings-btn"
+          type="button"
+          aria-label="Ajustes y personalización"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="settings-panel"
+          data-icon="settings"
+          title="Ajustes"
+        ></button>
         <div class="toolbar__popup"></div>
         <button class="toolbar__button toolbar__button--themeswitch" aria-label="Toggle theme">
           <span data-icon="moon"></span>
@@ -773,6 +784,16 @@
               </button>
               <button
                 type="button"
+                class="library-button"
+                id="library-opds-btn"
+                aria-expanded="false"
+                aria-controls="library-opds-panel"
+              >
+                <span class="library-button__icon" data-icon="opds" aria-hidden="true"></span>
+                <span>Catálogos OPDS</span>
+              </button>
+              <button
+                type="button"
                 class="library-icon-button"
                 id="library-close"
                 aria-label="Cerrar biblioteca"
@@ -880,6 +901,98 @@
           </section>
 
           <section
+            class="library-panel library-opds-panel"
+            id="library-opds-panel"
+            aria-label="Catálogos OPDS"
+            hidden
+          >
+            <header class="library-panel__header">
+              <div>
+                <h2 class="library-panel__title">Catálogos OPDS</h2>
+                <p class="library-panel__hint">
+                  Añade un catálogo por URL o abre un archivo OPDS local; después podrás navegar
+                  por sus secciones e importar libros a tu biblioteca.
+                </p>
+              </div>
+              <button
+                type="button"
+                class="library-icon-button"
+                id="opds-panel-close"
+                aria-label="Cerrar catálogos OPDS"
+                data-icon="close"
+              ></button>
+            </header>
+
+            <form class="opds-catalog-form" id="opds-catalog-form">
+              <input
+                type="text"
+                class="library-input"
+                id="opds-catalog-name"
+                maxlength="80"
+                placeholder="Nombre del catálogo (opcional)"
+                aria-label="Nombre del catálogo OPDS"
+                autocomplete="off"
+              />
+              <input
+                type="url"
+                class="library-input opds-catalog-form__url"
+                id="opds-catalog-url"
+                placeholder="https://ejemplo.org/opds"
+                aria-label="URL del catálogo OPDS"
+                autocomplete="off"
+                required
+              />
+              <button type="submit" class="library-button library-button--primary">
+                <span class="library-button__icon" data-icon="circle-plus" aria-hidden="true"></span>
+                <span>Añadir catálogo</span>
+              </button>
+              <button type="button" class="library-button" id="opds-catalog-file-btn">
+                <span class="library-button__icon" data-icon="upload" aria-hidden="true"></span>
+                <span>Abrir archivo local</span>
+              </button>
+              <input
+                type="file"
+                id="opds-catalog-file-input"
+                accept=".xml,.atom,.json,application/atom+xml,application/opds+json,application/json,text/xml"
+                hidden
+              />
+            </form>
+
+            <p
+              class="library-status opds-status"
+              id="opds-status"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+
+            <div class="opds-catalogs" id="opds-catalogs" role="list"></div>
+
+            <p class="library-panel__empty" id="opds-empty" hidden>
+              No hay catálogo abierto todavía. Elige uno guardado o añade una URL OPDS.
+            </p>
+
+            <section class="opds-feed" id="opds-feed" aria-label="Contenido del catálogo" hidden>
+              <header class="opds-feed__header">
+                <div>
+                  <span class="library-view__eyebrow">Catálogo OPDS</span>
+                  <h3 class="opds-feed__title" id="opds-feed-title">Catálogo OPDS</h3>
+                </div>
+                <button
+                  type="button"
+                  class="library-button library-button--small"
+                  id="opds-feed-back"
+                  data-icon="previous"
+                  hidden
+                >
+                  Volver
+                </button>
+              </header>
+              <div class="opds-entries" id="opds-entries" role="list"></div>
+            </section>
+          </section>
+
+          <section
             class="library-panel library-collections-panel"
             id="library-collections-panel"
             aria-label="Colecciones"
@@ -977,5 +1090,164 @@
         />
       </section>
     </div>
+
+    <section
+      id="settings-panel"
+      class="settings-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="settings-title"
+      hidden
+    >
+      <div class="settings-panel__inner">
+        <header class="settings-panel__header">
+          <div class="settings-panel__heading">
+            <span class="settings-panel__eyebrow">Personalización local</span>
+            <h1 class="settings-panel__title" id="settings-title">Ajustes</h1>
+            <p class="settings-panel__summary">
+              Todo se guarda en este navegador: tema, color de acento, zoom y copias de seguridad.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="settings-icon-button"
+            id="settings-close"
+            aria-label="Cerrar ajustes"
+            data-icon="close"
+          ></button>
+        </header>
+
+        <div class="settings-panel__layout">
+          <section class="settings-card" aria-labelledby="settings-appearance-title">
+            <h2 class="settings-card__title" id="settings-appearance-title">Apariencia</h2>
+            <div class="settings-field">
+              <label class="settings-field__label" for="settings-theme-select">Tema</label>
+              <select class="settings-select" id="settings-theme-select">
+                <option value="system">Según el sistema</option>
+                <option value="light">Claro</option>
+                <option value="dark">Oscuro</option>
+              </select>
+            </div>
+            <div class="settings-field">
+              <span class="settings-field__label" id="settings-accent-label">Color de acento</span>
+              <div
+                class="settings-swatches"
+                id="settings-accent-swatches"
+                role="group"
+                aria-labelledby="settings-accent-label"
+              ></div>
+              <div class="settings-accent-custom">
+                <label class="settings-field__sublabel" for="settings-accent-input">
+                  Color personalizado
+                </label>
+                <input
+                  type="color"
+                  class="settings-color-input"
+                  id="settings-accent-input"
+                  value="#2f6feb"
+                />
+                <button
+                  type="button"
+                  class="settings-button settings-button--small"
+                  id="settings-accent-reset"
+                  aria-pressed="true"
+                >
+                  Restablecer
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-card" aria-labelledby="settings-reading-title">
+            <h2 class="settings-card__title" id="settings-reading-title">Lectura</h2>
+            <div class="settings-field">
+              <label class="settings-field__label" for="settings-pdf-scale">
+                Zoom de documentos PDF
+                <output class="settings-field__value" id="settings-pdf-scale-output">1.5×</output>
+              </label>
+              <input
+                type="range"
+                class="settings-range"
+                id="settings-pdf-scale"
+                min="0.5"
+                max="4"
+                step="0.25"
+                value="1.5"
+              />
+              <p class="settings-field__hint">
+                Se restaura automáticamente al volver a abrir un PDF.
+              </p>
+            </div>
+            <div class="settings-field">
+              <label class="settings-field__label" for="settings-epub-font">
+                Tamaño de texto en EPUB
+                <output class="settings-field__value" id="settings-epub-font-output">100 %</output>
+              </label>
+              <input
+                type="range"
+                class="settings-range"
+                id="settings-epub-font"
+                min="50"
+                max="300"
+                step="10"
+                value="100"
+              />
+              <p class="settings-field__hint">
+                Se conserva entre recargas y se aplica al abrir tus libros EPUB.
+              </p>
+            </div>
+          </section>
+
+          <section class="settings-card" aria-labelledby="settings-backup-title">
+            <h2 class="settings-card__title" id="settings-backup-title">Backup y sincronización</h2>
+            <p class="settings-card__text">
+              Exporta ajustes, progreso de lectura, anotaciones y catálogos OPDS a un archivo JSON
+              local. La sincronización comparte ajustes entre pestañas de este navegador.
+            </p>
+            <div class="settings-actions">
+              <button
+                type="button"
+                class="settings-button settings-button--primary"
+                id="settings-backup-export"
+              >
+                <span class="settings-button__icon" data-icon="download" aria-hidden="true"></span>
+                <span>Exportar copia</span>
+              </button>
+              <button type="button" class="settings-button" id="settings-backup-import-btn">
+                <span class="settings-button__icon" data-icon="upload" aria-hidden="true"></span>
+                <span>Importar copia</span>
+              </button>
+              <input
+                type="file"
+                id="settings-backup-file-input"
+                accept=".json,application/json"
+                hidden
+              />
+            </div>
+            <p
+              class="settings-status"
+              id="settings-backup-status"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+
+            <div class="settings-sync">
+              <label class="settings-toggle">
+                <input type="checkbox" id="settings-sync-enabled" checked />
+                <span>Sincronizar ajustes entre pestañas</span>
+              </label>
+              <button type="button" class="settings-button settings-button--small" id="settings-sync-now">
+                <span class="settings-button__icon" data-icon="refresh" aria-hidden="true"></span>
+                <span>Sincronizar ahora</span>
+              </button>
+              <p class="settings-status settings-sync__status" id="settings-sync-status">
+                Sincronización local activa.
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
   </body>
 </html>

@@ -22,6 +22,19 @@ import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationSto
 import { initLibrary } from "./features/library/index.js";
 import { initDictionary } from "./features/dictionary/index.js";
 import { initTts } from "./features/tts/index.js";
+import { initSettings } from "./features/settings/index.js";
+import { createOpdsService } from "./features/opds/opdsService.js";
+import { createOpdsController } from "./features/opds/opdsController.js";
+import { applyThemePreference, initTheme } from "./features/viewer/themeController.js";
+import {
+  applyAccentColor,
+  loadAppSettings,
+  updateAppSettings,
+} from "./shared/storage/appSettings.js";
+import {
+  getScale as getPdfPageScale,
+  setScale as setPdfPageScale,
+} from "./features/pdf/pageRenderer.js";
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -52,6 +65,20 @@ document.addEventListener("DOMContentLoaded", async () => {
   let libraryController = null;
   let dictionaryController = null;
   let ttsController = null;
+  let settingsController = null;
+  let opdsController = null;
+
+  function persistZoomPreference() {
+    if (!currentDoc) return;
+    if (currentDoc.type === "epub") {
+      const size = currentDoc.api?.getFontSize?.();
+      if (Number.isFinite(size)) {
+        updateAppSettings({ epubFontSize: size }, { source: "local" });
+      }
+      return;
+    }
+    updateAppSettings({ pdfScale: getPdfPageScale() }, { source: "local" });
+  }
 
   function lookupDictionaryFromSelection(text, anchorRect) {
     if (!dictionaryController) return;
@@ -77,8 +104,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     type: "pdf",
     _impl: null,
     renderPage: (...args) => rendererProxy._impl?.renderPage?.(...args),
-    zoomIn: (...args) => rendererProxy._impl?.zoomIn?.(...args),
-    zoomOut: (...args) => rendererProxy._impl?.zoomOut?.(...args),
+    zoomIn: (...args) => {
+      const result = rendererProxy._impl?.zoomIn?.(...args);
+      persistZoomPreference();
+      return result;
+    },
+    zoomOut: (...args) => {
+      const result = rendererProxy._impl?.zoomOut?.(...args);
+      persistZoomPreference();
+      return result;
+    },
+    getScale: () =>
+      rendererProxy.type === "epub"
+        ? (rendererProxy._impl?.getFontSize?.() ?? 100)
+        : getPdfPageScale(),
+    getFontSize: () => rendererProxy._impl?.getFontSize?.() ?? null,
     rotateLeft: (...args) => rendererProxy._impl?.rotateLeft?.(...args),
     rotateRight: (...args) => rendererProxy._impl?.rotateRight?.(...args),
     flip: (...args) => rendererProxy._impl?.flip?.(...args),
@@ -139,6 +179,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const url = URL.createObjectURL(file);
     setActiveDocument(file, docType);
+    const appSettings = loadAppSettings();
     const storedAnnotations = loadAnnotations(file, docType);
     if (docType === "epub") {
       // Las anotaciones de libros las gestiona su propio renderer.
@@ -160,6 +201,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               ? savedProgress.page
               : null,
           initialAnnotations: storedAnnotations,
+          initialFontSize: appSettings.epubFontSize,
+          onFontSizeChange: (size) => {
+            updateAppSettings({ epubFontSize: size }, { source: "local" });
+          },
           onDictionaryLookup: lookupDictionaryFromSelection,
           onSpeakSelection: speakSelection,
           onAnnotationsChange: (list) => {
@@ -211,6 +256,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             renderSearchAnnotations(page);
           },
         });
+        // createPdfRenderer inicializa la escala en 1.5; restauramos la
+        // preferencia guardada antes de renderizar la primera página.
+        setPdfPageScale(appSettings.pdfScale);
 
         currentDoc = { type: "pdf", api: pdf, url };
         rendererProxy._impl = pdf;
@@ -270,6 +318,44 @@ document.addEventListener("DOMContentLoaded", async () => {
   const tts = initTts({ getRenderer: () => rendererProxy });
   ttsController = tts.controller;
 
+  initTheme();
+  settingsController = initSettings({
+    root: document.getElementById("settings-panel"),
+    toggleButton: document.querySelector(".toolbar__button--settings"),
+    adapter: {
+      applyAccent: (color) => applyAccentColor(color),
+      applyTheme: (theme) => applyThemePreference(theme),
+      getPdfScale: () => getPdfPageScale(),
+      applyPdfScale: (scale) => {
+        setPdfPageScale(scale);
+        if (currentDoc?.type === "pdf") {
+          const page = currentDoc.api?.getCurrentPage?.() ?? 1;
+          void currentDoc.api?.renderPage?.(page);
+        }
+      },
+      getEpubFontSize: () =>
+        currentDoc?.type === "epub" ? (currentDoc.api?.getFontSize?.() ?? null) : null,
+      applyEpubFontSize: (size) => {
+        if (currentDoc?.type === "epub") {
+          currentDoc.api?.setFontSize?.(size);
+        }
+      },
+    },
+  });
+
+  if (document.getElementById("library-opds-panel")) {
+    opdsController = createOpdsController({
+      root: document.getElementById("library-opds-panel"),
+      toggleButton: document.getElementById("library-opds-btn"),
+      service: createOpdsService({
+        importFiles: (files, options) => library.service.importFiles(files, options),
+      }),
+      onImported: async () => {
+        await libraryController?.reloadState?.();
+      },
+    });
+  }
+
   openBtn.addEventListener("click", () => fileInput.click());
 
   fileInput.addEventListener("change", async (e) => {
@@ -279,7 +365,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     await loadDocument(file);
   });
 
-  // Reabrir automáticamente el último documento guardado en este navegador.
+  // La biblioteca es la pantalla inicial. El último documento se restaura en
+  // segundo plano para que el lector esté listo al cerrar la biblioteca.
+  await libraryController.open();
+
   const lastDocument = await loadLastDocument();
   if (lastDocument?.file && !manualOpenRequested) {
     await loadDocument(lastDocument.file, { silent: true, persist: false });

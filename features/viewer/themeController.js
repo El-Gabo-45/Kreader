@@ -1,37 +1,113 @@
-export function initTheme() {
+import {
+  loadAppSettings,
+  normalizeTheme,
+  updateAppSettings,
+} from "../../shared/storage/appSettings.js";
+
+let activeTheme = null;
+
+function applyDomTheme(isDark, elements) {
+  const { btn, moon, sun } = elements;
+  document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  document.body?.classList.toggle("dark-mode", isDark);
+
+  if (moon) moon.style.display = isDark ? "none" : "block";
+  if (sun) sun.style.display = isDark ? "block" : "none";
+
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(isDark));
+    btn.setAttribute("aria-label", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+    btn.title = isDark ? "Tema claro" : "Tema oscuro";
+  }
+}
+
+function systemPrefersDark() {
+  try {
+    return Boolean(window.matchMedia?.("(prefers-color-scheme: dark)")?.matches);
+  } catch {
+    return false;
+  }
+}
+
+export function applyThemePreference(theme) {
+  const normalized = normalizeTheme(theme);
+  if (activeTheme?.api?.applyPreference) {
+    activeTheme.api.applyPreference(normalized);
+    return;
+  }
   const btn = document.querySelector(".toolbar__button--themeswitch");
+  const moon = document.querySelector("#moon") || btn?.querySelector('[data-icon="moon"]');
+  const sun = document.querySelector("#sun") || btn?.querySelector('[data-icon="sun"]');
+  const isDark = normalized === "dark" || (normalized === "system" && systemPrefersDark());
+  applyDomTheme(isDark, { btn, moon, sun });
+}
+
+export function initTheme({ storage } = {}) {
+  const btn = document.querySelector(".toolbar__button--themeswitch");
+  if (activeTheme && activeTheme.btn === btn && (btn === null || btn.isConnected)) {
+    return activeTheme.api;
+  }
+  activeTheme?.destroy?.();
+
   const moon = document.querySelector("#moon") || btn?.querySelector('[data-icon="moon"]');
   const sun = document.querySelector("#sun") || btn?.querySelector('[data-icon="sun"]');
 
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+  let currentTheme = normalizeTheme(loadAppSettings(storage).theme);
+  let systemListenerAttached = false;
 
   function applyTheme(isDark) {
-    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
-    document.body.classList.toggle("dark-mode", isDark);
+    applyDomTheme(isDark, { btn, moon, sun });
+  }
 
-    if (moon) moon.style.display = isDark ? "none" : "block";
-    if (sun) sun.style.display = isDark ? "block" : "none";
+  function attachSystemListener() {
+    if (systemListenerAttached) return;
+    prefersDark.addEventListener?.("change", handleSystemChange);
+    prefersDark.addListener?.(handleSystemChange);
+    systemListenerAttached = true;
+  }
 
-    if (btn) {
-      btn.setAttribute("aria-pressed", String(isDark));
-      btn.setAttribute("aria-label", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
-      btn.title = isDark ? "Tema claro" : "Tema oscuro";
-    }
+  function detachSystemListener() {
+    if (!systemListenerAttached) return;
+    prefersDark.removeEventListener?.("change", handleSystemChange);
+    prefersDark.removeListener?.(handleSystemChange);
+    systemListenerAttached = false;
   }
 
   function handleSystemChange(e) {
-    applyTheme(e.matches);
+    if (currentTheme !== "system") return;
+    applyTheme(Boolean(e?.matches));
   }
 
-  applyTheme(prefersDark.matches);
+  function applyPreference(theme) {
+    currentTheme = normalizeTheme(theme);
+    const isDark =
+      currentTheme === "system" ? Boolean(prefersDark.matches) : currentTheme === "dark";
+    applyTheme(isDark);
+    if (currentTheme === "system") attachSystemListener();
+    else detachSystemListener();
+  }
 
-  prefersDark.addEventListener("change", handleSystemChange);
-
-  btn?.addEventListener("click", () => {
+  function onClick() {
+    if (!btn) return;
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    const nextTheme = isDark ? "light" : "dark";
+    applyPreference(nextTheme);
+    updateAppSettings({ theme: nextTheme }, { storage });
+  }
 
-    applyTheme(!isDark);
+  applyPreference(currentTheme);
+  btn?.addEventListener("click", onClick);
 
-    prefersDark.removeEventListener("change", handleSystemChange);
-  });
+  const api = {
+    applyPreference,
+    destroy() {
+      btn?.removeEventListener("click", onClick);
+      detachSystemListener();
+      if (activeTheme?.api === api) activeTheme = null;
+    },
+  };
+  activeTheme = { btn, api };
+  return api;
 }
+
