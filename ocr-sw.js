@@ -1,5 +1,12 @@
-const OCR_ASSET_CACHE = "kreader-ocr-assets-v1";
-const OCR_ASSET_PATH_RE = /\/ocr-(?:models|runtime)\//;
+const OCR_ASSET_CACHE = "kreader-ocr-assets-v2";
+// Runtime OCR y TTS se guardan en Cache Storage tras la primera descarga. Las
+// voces TTS (/tts-models/) se cachean bajo demanda desde la página.
+const OCR_ASSET_PATH_RE = /\/ocr-(?:models|runtime)\/|\/tts-runtime\//;
+
+function isHtmlResponse(response) {
+  const contentType = String(response?.headers?.get?.("content-type") || "").toLowerCase();
+  return contentType.includes("text/html");
+}
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -35,9 +42,25 @@ self.addEventListener("fetch", (event) => {
     (async () => {
       const cache = await caches.open(OCR_ASSET_CACHE);
       const cached = await cache.match(request, { ignoreVary: true });
-      if (cached) return cached;
+      if (cached) {
+        // Las cachés antiguas pudieron guardar el index.html que Vite devuelve
+        // con estado 200 para rutas inexistentes; no debe reutilizarse.
+        if (!isHtmlResponse(cached)) return cached;
+        try {
+          await cache.delete(request);
+        } catch {
+          // Si no se puede borrar, se continúa con la red.
+        }
+      }
 
       const response = await fetch(request);
+      if (isHtmlResponse(response)) {
+        return new Response("Recurso no encontrado", {
+          status: 404,
+          statusText: "Not Found",
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        });
+      }
       if (response.ok && response.status === 200) {
         try {
           await cache.put(request, response.clone());
