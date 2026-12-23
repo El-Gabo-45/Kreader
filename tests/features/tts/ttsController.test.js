@@ -68,6 +68,43 @@ function makePdfRenderer(text = "Hola mundo.") {
   };
 }
 
+function makePagedDomRenderer(pageTexts) {
+  let currentPage = 1;
+  const totalPages = pageTexts.length;
+  const renderer = {
+    type: "pdf",
+    totalPages,
+    isLoaded: () => true,
+    getCurrentPage: () => currentPage,
+    getPdfDoc: () => ({
+      numPages: totalPages,
+      getPage: async (pageNumber) => ({
+        getTextContent: async () => ({
+          items: (pageTexts[pageNumber - 1] || []).map((str) => ({ str, hasEOL: true })),
+        }),
+      }),
+    }),
+    renderPage: vi.fn(async (page) => {
+      await Promise.resolve();
+      renderer.paint(page);
+      return true;
+    }),
+    paint(page) {
+      currentPage = page;
+      const layer = document.getElementById("text-layer");
+      if (!layer) return;
+      layer.dataset.pageNumber = String(page);
+      layer.replaceChildren();
+      for (const text of pageTexts[page - 1] || []) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        layer.appendChild(span);
+      }
+    },
+  };
+  return renderer;
+}
+
 const SYSTEM_VOICES = [
   { name: "Español", lang: "es-ES", voiceURI: "es" },
   { name: "México", lang: "es-MX", voiceURI: "mx" },
@@ -243,6 +280,7 @@ function setup(options = {}) {
     detectSupport,
     getRenderer,
     splitText: options.splitText,
+    highlighter: options.highlighter,
   });
   return {
     dom,
@@ -502,9 +540,19 @@ describe("ttsController", () => {
     expect(controller.getState().phase).toBe("playing");
     expect(synth.entries[0].request.speed).toBe(1);
     expect(synth.synthesize).toHaveBeenCalledTimes(2);
+    expect(controller.getState()).toMatchObject({
+      continuous: true,
+      chunkPage: 1,
+      chunkTotal: 1,
+    });
 
     expect(controller.setSpeed(1.5)).toBe(1.5);
     await flush();
+    expect(controller.getState()).toMatchObject({
+      continuous: true,
+      chunkPage: 1,
+      chunkTotal: 1,
+    });
     expect(synth.synthesize).toHaveBeenCalledTimes(3);
     expect(synth.entries[2].request).toMatchObject({ text: "Primera frase.", speed: 1.5 });
     synth.resolveText("Primera frase.");
@@ -1024,5 +1072,231 @@ describe("ttsController", () => {
     await flush();
     expect(controller.getState().fragments.length).toBeGreaterThanOrEqual(1);
     controller.stop({ silent: true });
+  });
+
+  it("narra de forma continua entre páginas, resalta cada frase y sincroniza la posición", async () => {
+    const pageTexts = [
+      [
+        "Esta es la primera frase larga que pertenece a la página uno.",
+        "Esta es la segunda frase larga que pertenece a la página uno.",
+      ],
+      ["Esta es la primera frase larga que pertenece a la página dos."],
+    ];
+    const renderer = makePagedDomRenderer(pageTexts);
+    const highlighter = { show: vi.fn(), clear: vi.fn() };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    const pageEvents = [];
+    const onPageSync = (event) => pageEvents.push(event.detail);
+    document.addEventListener("kreader:page-sync", onPageSync);
+    try {
+      ctx = setup({ renderer, systemSpeaker, highlighter, splitText: splitTtsText });
+      const { controller } = ctx;
+      renderer.paint(1);
+      controller.setEngine("system");
+
+      expect(await controller.play()).toBe(true);
+      await flush();
+      expect(controller.getState()).toMatchObject({
+        phase: "playing",
+        activeEngine: "system",
+        continuous: true,
+        chunkPage: 1,
+        chunkTotal: 2,
+        source: { label: "Página 1 de 2", kind: "document" },
+      });
+      expect(speakPending[0].text).toBe(pageTexts[0][0]);
+      expect(highlighter.show).toHaveBeenCalledTimes(1);
+      const firstRanges = highlighter.show.mock.calls[0][0];
+      expect(firstRanges).toHaveLength(1);
+      expect(firstRanges[0].range.toString()).toContain("Esta es la primera frase larga");
+
+      speakPending[0].resolve("ended");
+      await flush();
+      expect(controller.getState().fragmentIndex).toBe(1);
+      expect(speakPending[1].text).toBe(pageTexts[0][1]);
+      expect(highlighter.show).toHaveBeenCalledTimes(2);
+
+      speakPending[1].resolve("ended");
+      await flush();
+      expect(renderer.renderPage).toHaveBeenCalledWith(2);
+      expect(pageEvents.some((detail) => detail.page === 2 && detail.total === 2)).toBe(true);
+      expect(controller.getState()).toMatchObject({
+        phase: "playing",
+        continuous: true,
+        chunkPage: 2,
+        chunkTotal: 2,
+        fragmentIndex: 0,
+        source: { label: "Página 2 de 2", kind: "document" },
+      });
+      expect(speakPending[2].text).toBe(pageTexts[1][0]);
+      expect(highlighter.show).toHaveBeenCalledTimes(3);
+      const pageTwoRange = highlighter.show.mock.calls[2][0][0].range;
+      expect(pageTwoRange.toString()).toContain("página dos");
+
+      speakPending[2].resolve("ended");
+      await flush();
+      expect(controller.getState()).toMatchObject({
+        phase: "idle",
+        fragments: [],
+        fragmentIndex: 0,
+        continuous: false,
+        status: { type: "success", text: "Lectura finalizada." },
+      });
+      expect(highlighter.clear).toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("kreader:page-sync", onPageSync);
+    }
+  });
+
+  it("detiene la narración continua desde el botón Detener y limpia el resaltado", async () => {
+    const pageTexts = [
+      ["Primera frase suficientemente larga para leerse completa en la página uno."],
+      ["Segunda frase suficientemente larga para leerse completa en la página dos."],
+    ];
+    const renderer = makePagedDomRenderer(pageTexts);
+    const highlighter = { show: vi.fn(), clear: vi.fn() };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    ctx = setup({ renderer, systemSpeaker, highlighter, splitText: splitTtsText });
+    const { controller, dom } = ctx;
+    controller.setEngine("system");
+
+    expect(await controller.play()).toBe(true);
+    await flush();
+    expect(speakPending).toHaveLength(1);
+    dom.stop.click();
+    expect(systemSpeaker.stop).toHaveBeenCalled();
+    expect(controller.getState()).toMatchObject({
+      phase: "idle",
+      fragments: [],
+      continuous: false,
+      activeEngine: null,
+      status: { type: "info", text: "Lectura detenida." },
+    });
+    expect(highlighter.clear).toHaveBeenCalled();
+    expect(dom.stop.disabled).toBe(true);
+
+    speakPending[0].resolve("ended");
+    await flush();
+    expect(renderer.renderPage).not.toHaveBeenCalled();
+    expect(speakPending).toHaveLength(1);
+  });
+
+  it("inicia la selección desde su posición en el documento y continúa con el resto", async () => {
+    const renderer = {
+      type: "pdf",
+      isLoaded: () => true,
+      getCurrentPage: () => 1,
+      getNarrationPage: () => 1,
+      getPdfDoc: () => ({ numPages: 1 }),
+      // El proxy estable del lector expone getView aunque el documento sea PDF.
+      getView: () => null,
+    };
+    const highlighter = { show: vi.fn(), clear: vi.fn() };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    ctx = setup({ renderer, systemSpeaker, highlighter, splitText: splitTtsText });
+    const { controller } = ctx;
+    const layer = document.getElementById("text-layer");
+    layer.dataset.pageNumber = "1";
+    layer.innerHTML = `
+      <span>Inicio de la página anterior.</span>
+      <span>Texto seleccionado que debe leerse primero.</span>
+      <span>Resto final de la página que debe continuar.</span>
+    `;
+    const spans = layer.querySelectorAll("span");
+    const range = document.createRange();
+    range.setStart(spans[1].firstChild, 0);
+    range.setEnd(spans[2].firstChild, spans[2].firstChild.nodeValue.length);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    controller.setEngine("system");
+
+    expect(await controller.speakSelection("Texto seleccionado que debe leerse primero.")).toBe(
+      true,
+    );
+    await flush();
+    expect(controller.getState()).toMatchObject({
+      phase: "playing",
+      continuous: true,
+      source: { label: "Página 1 de 1", kind: "document" },
+    });
+    expect(speakPending[0].text).toMatch(/^Texto seleccionado/);
+    expect(speakPending[0].text).not.toContain("Inicio de la página anterior");
+    expect(controller.getState().source.text).toContain("Resto final de la página");
+    expect(highlighter.show).toHaveBeenCalled();
+    const highlighted = highlighter.show.mock.calls[0][0][0].range.toString();
+    expect(highlighted).toContain("Texto seleccionado");
+    expect(highlighted).not.toContain("Inicio de la página anterior");
+
+    speakPending[0].resolve("ended");
+    await flush();
+    expect(speakPending[1].text).toContain("Resto final de la página");
+    expect(speakPending[1].text).not.toContain("Inicio de la página anterior");
+
+    controller.stop();
+    selection.removeAllRanges();
+  });
+
+  it("lee solo el término consultado desde el diccionario sin recorrer el documento", async () => {
+    const renderer = makePagedDomRenderer([
+      ["Texto de la página que no debe narrarse desde el diccionario."],
+      ["Texto de otra página."],
+    ]);
+    const highlighter = { show: vi.fn(), clear: vi.fn() };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    ctx = setup({ renderer, systemSpeaker, highlighter, splitText: splitTtsText });
+    const { controller, dom } = ctx;
+    renderer.paint(1);
+    controller.setEngine("system");
+
+    expect(await controller.speakTerm("perro")).toBe(true);
+    await flush();
+    expect(controller.getState()).toMatchObject({
+      phase: "playing",
+      continuous: false,
+      source: { label: "Término consultado", text: "perro", kind: "selection" },
+      fragments: ["perro"],
+      chunkTotal: 0,
+    });
+    expect(speakPending[0].text).toBe("perro");
+    expect(renderer.renderPage).not.toHaveBeenCalled();
+    expect(highlighter.show).not.toHaveBeenCalled();
+
+    speakPending[0].resolve("ended");
+    await flush();
+    expect(controller.getState().phase).toBe("idle");
+    expect(dom.currentFragment.hidden).toBe(true);
   });
 });

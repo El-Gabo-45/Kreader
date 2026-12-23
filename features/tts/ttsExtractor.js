@@ -111,6 +111,13 @@ export function joinPdfTextItems(items) {
   return normalizeExtractedText(lines.join("\n"));
 }
 
+export function isEpubRenderer(renderer) {
+  if (!renderer) return false;
+  if (renderer.type === "epub") return true;
+  if (renderer.type === "pdf") return false;
+  return typeof renderer.getView === "function";
+}
+
 export function getEpubSelectionText(renderer) {
   const view = renderer?.getView?.();
   const contents = view?.renderer?.getContents?.() || [];
@@ -125,8 +132,10 @@ export function getEpubSelectionText(renderer) {
 }
 
 export function getSelectionText(renderer, scope = globalThis) {
-  const epubSelection = getEpubSelectionText(renderer);
-  if (epubSelection.trim()) return epubSelection;
+  if (isEpubRenderer(renderer)) {
+    const epubSelection = getEpubSelectionText(renderer);
+    if (epubSelection.trim()) return epubSelection;
+  }
   try {
     const selection = scope?.getSelection?.();
     return selection?.toString?.() || "";
@@ -198,7 +207,7 @@ export async function captureTtsSource(renderer, scope = globalThis) {
     };
   }
 
-  if (renderer.type === "epub" || renderer.getView) {
+  if (isEpubRenderer(renderer)) {
     const page = Number(renderer.getCurrentPage?.() || 1);
     const total = Number(renderer.totalPages) || 1;
     const text = await extractEpubSectionText(renderer);

@@ -25,12 +25,21 @@ import {
   saveTtsSettings,
   selectPiperVoice,
 } from "./ttsModel.js";
-import { captureTtsSource } from "./ttsExtractor.js";
+import { captureTtsSource, isEpubRenderer } from "./ttsExtractor.js";
+import { createTtsHighlighter } from "./ttsHighlighter.js";
+import {
+  advanceRendererPage,
+  createNarrationChunk,
+  getNarrationPage,
+  getNarrationTotalPages,
+} from "./ttsNarration.js";
+import { createDomRangesForSpan, createPlainTextMap, findFragmentRange } from "./ttsTextMap.js";
 import { getPreviewText, splitTtsText } from "./ttsText.js";
 import { createTtsVoiceCache } from "./ttsVoiceCache.js";
 import { createTtsWorkerClient } from "./ttsWorkerClient.js";
 import { createTtsPlayer } from "./ttsPlayer.js";
 import { createSystemSpeaker } from "./ttsSystemSpeaker.js";
+import { saveActiveReadingProgress } from "../../shared/storage/readingProgress.js";
 
 function systemVoiceValue(voice) {
   return String(voice?.voiceURI || voice?.name || "");
@@ -59,6 +68,7 @@ export function createTtsController({
   detectSupport = () => detectLocalTtsSupport(globalThis),
   getRenderer = () => null,
   splitText = splitTtsText,
+  highlighter = createTtsHighlighter(),
 } = {}) {
   if (!root) throw new Error("La lectura en voz alta necesita un contenedor");
 
@@ -96,6 +106,9 @@ export function createTtsController({
     source: null,
     fragments: [],
     fragmentIndex: 0,
+    fragmentMatches: [],
+    chunk: null,
+    continuous: false,
     status: null,
     sessionToken: 0,
     resumeGate: null,
@@ -354,6 +367,130 @@ export function createTtsController({
     renderProgress();
   }
 
+  function splitChunkText(text) {
+    return splitText(text)
+      .map((fragment) => String(fragment || "").trim())
+      .filter(Boolean);
+  }
+
+  function indexFragmentMatches(textMap, fragments) {
+    if (!textMap?.positions?.length) return fragments.map(() => null);
+    let cursor = 0;
+    return fragments.map((fragment) => {
+      const match = findFragmentRange(textMap, fragment, cursor);
+      if (match) cursor = match.end;
+      return match;
+    });
+  }
+
+  function applyChunkState(chunk, fragments = null) {
+    const list = fragments || splitChunkText(chunk?.text || "");
+    state.chunk = chunk || null;
+    state.fragments = list;
+    state.fragmentIndex = 0;
+    state.fragmentMatches = indexFragmentMatches(chunk?.textMap, list);
+    state.source = chunk?.text
+      ? {
+          text: chunk.text,
+          label: chunk.label || "",
+          kind: chunk.kind || "document",
+        }
+      : null;
+    renderSource();
+  }
+
+  function clearNarrationHighlight() {
+    try {
+      highlighter.clear?.();
+    } catch {
+      // El resaltado es auxiliar y no debe interrumpir la lectura.
+    }
+  }
+
+  function showFragmentHighlight(index) {
+    const match = state.fragmentMatches?.[index];
+    const map = state.chunk?.textMap;
+    if (!match || !map?.positions?.length) {
+      clearNarrationHighlight();
+      return;
+    }
+    const ranges = createDomRangesForSpan(map, match.start, match.end);
+    if (ranges.length === 0) {
+      clearNarrationHighlight();
+      return;
+    }
+    try {
+      highlighter.show?.(ranges);
+    } catch {
+      clearNarrationHighlight();
+    }
+  }
+
+  function syncNarrationPosition(renderer, page, total) {
+    const safePage = Math.max(1, Math.round(Number(page) || 1));
+    const safeTotal = Math.max(safePage, Math.round(Number(total) || safePage));
+    try {
+      const docType = isEpubRenderer(renderer) ? "epub" : "pdf";
+      saveActiveReadingProgress(docType, { page: safePage });
+    } catch {
+      // Sin almacenamiento disponible: la lectura continúa igualmente.
+    }
+    try {
+      document.dispatchEvent(
+        new CustomEvent("kreader:page-sync", {
+          detail: { page: safePage, total: safeTotal },
+        }),
+      );
+    } catch {
+      // Entornos sin CustomEvent (pruebas mínimas).
+    }
+  }
+
+  function getSelectionRangeFromScope(scope) {
+    try {
+      const selection = scope?.getSelection?.() || scope?.defaultView?.getSelection?.() || null;
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
+      const range = selection.getRangeAt(0);
+      if (!range || range.collapsed) return null;
+      return range.cloneRange?.() || range;
+    } catch {
+      return null;
+    }
+  }
+
+  function getActiveSelectionRange(renderer) {
+    if (isEpubRenderer(renderer)) {
+      const contents = renderer?.getView?.()?.renderer?.getContents?.() || [];
+      for (const content of contents) {
+        const range = getSelectionRangeFromScope(content?.doc);
+        if (range) return range;
+      }
+    }
+    return getSelectionRangeFromScope(globalThis);
+  }
+
+  function getRangeText(range) {
+    try {
+      return String(range?.toString?.() || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  function plainChunk(
+    text,
+    { label = "Selección", kind = "selection", page = null, total = 0 } = {},
+  ) {
+    return {
+      text,
+      textMap: createPlainTextMap(text),
+      page,
+      total,
+      kind,
+      label,
+    };
+  }
+
   function populateLanguageOptions() {
     if (!elements.language) return;
     elements.language.replaceChildren();
@@ -540,6 +677,7 @@ export function createTtsController({
   function haltPlayback() {
     state.sessionToken += 1;
     clearResumeGate();
+    clearNarrationHighlight();
     try {
       player.stop?.();
     } catch {
@@ -567,6 +705,9 @@ export function createTtsController({
     state.phase = "idle";
     state.fragments = [];
     state.fragmentIndex = 0;
+    state.fragmentMatches = [];
+    state.chunk = null;
+    state.continuous = false;
     state.activeEngine = null;
     setStatus("error", message);
     syncUi();
@@ -599,8 +740,36 @@ export function createTtsController({
     state.activeEngine = "piper";
   }
 
+  async function loadNextChunk(token) {
+    if (!state.continuous) return false;
+    const renderer = getRenderer?.();
+    if (!renderer || renderer.isLoaded?.() === false) return false;
+
+    const currentPage = Number(state.chunk?.page) || getNarrationPage(renderer);
+    const total = Number(state.chunk?.total) || getNarrationTotalPages(renderer);
+    let nextPage = currentPage + 1;
+    clearNarrationHighlight();
+
+    while (nextPage <= total) {
+      if (token !== state.sessionToken) return false;
+      await advanceRendererPage(renderer, nextPage);
+      if (token !== state.sessionToken) return false;
+      syncNarrationPosition(renderer, nextPage, total);
+      const chunk = await createNarrationChunk(renderer, { page: nextPage });
+      if (token !== state.sessionToken) return false;
+      const fragments = splitChunkText(chunk?.text || "");
+      if (fragments.length > 0) {
+        applyChunkState(chunk, fragments);
+        return true;
+      }
+      nextPage += 1;
+    }
+    return false;
+  }
+
   async function runSession(token) {
-    const audioRequests = new Map();
+    let audioRequests = new Map();
+    let activeChunk = state.chunk;
     const requestAudio = (index) => {
       if (audioRequests.has(index)) return audioRequests.get(index);
       const promise = workerClient.synthesize({
@@ -612,14 +781,30 @@ export function createTtsController({
       return promise;
     };
 
-    while (token === state.sessionToken && state.fragmentIndex < state.fragments.length) {
+    while (token === state.sessionToken) {
       await waitForPauseGate(token);
       if (token !== state.sessionToken) return;
+
+      if (state.chunk !== activeChunk) {
+        activeChunk = state.chunk;
+        audioRequests = new Map();
+      }
+
+      if (state.fragmentIndex >= state.fragments.length) {
+        const advanced = await loadNextChunk(token);
+        if (token !== state.sessionToken) return;
+        if (!advanced) break;
+        activeChunk = state.chunk;
+        audioRequests = new Map();
+        continue;
+      }
+
       const index = state.fragmentIndex;
       const text = state.fragments[index];
       const total = state.fragments.length;
 
       if (state.activeEngine === "system") {
+        showFragmentHighlight(index);
         if (state.phase !== "paused") {
           state.phase = "playing";
           syncUi();
@@ -675,6 +860,7 @@ export function createTtsController({
         if (index + 1 < total) {
           void requestAudio(index + 1).catch(() => {});
         }
+        showFragmentHighlight(index);
         if (state.phase !== "paused") {
           state.phase = "playing";
           syncUi();
@@ -694,9 +880,13 @@ export function createTtsController({
     }
 
     if (token === state.sessionToken) {
+      clearNarrationHighlight();
       state.phase = "idle";
       state.fragments = [];
       state.fragmentIndex = 0;
+      state.fragmentMatches = [];
+      state.chunk = null;
+      state.continuous = false;
       state.activeEngine = null;
       state.needsResynth = false;
       state.playbackAbort = null;
@@ -705,9 +895,125 @@ export function createTtsController({
     }
   }
 
-  async function speakText(text) {
+  async function buildInitialChunk(renderer, options = {}) {
+    if (!renderer || renderer.isLoaded?.() === false) return null;
+    try {
+      return await createNarrationChunk(renderer, options);
+    } catch (error) {
+      console.warn("No se pudo extraer el texto para leer:", error);
+      return null;
+    }
+  }
+
+  function launchSession(token) {
+    runSession(token).catch((error) => {
+      if (token !== state.sessionToken) return;
+      failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+    });
+  }
+
+  async function prepareNarrationEngine(token) {
+    const mode = currentMode();
+    if (!mode) {
+      failSession(token, "Este navegador no permite leer en voz alta.");
+      return false;
+    }
+
+    let engine = mode;
+    let fallbackNotice = "";
+
+    if (engine === "piper") {
+      const voice = currentVoice();
+      if (!voice) {
+        failSession(token, "No hay voces Piper configuradas para este idioma.");
+        return false;
+      }
+      try {
+        await ensurePiperReady(voice, {
+          token,
+          onProgress: (message) => {
+            if (token === state.sessionToken && message) setStatus("info", message);
+          },
+        });
+        if (token !== state.sessionToken) return false;
+      } catch (error) {
+        if (token !== state.sessionToken || error?.name === "AbortError") return false;
+        if (state.settings.engine === "auto" && systemSpeaker.supported) {
+          engine = "system";
+          state.localFailure = true;
+          state.activeEngine = "system";
+          fallbackNotice = "Piper local no está disponible; usando la voz del sistema.";
+          renderVoiceOptions();
+        } else {
+          failSession(
+            token,
+            `No se pudo preparar la voz Piper: ${error?.message || "error desconocido"}`,
+          );
+          return false;
+        }
+      }
+    }
+
+    if (token !== state.sessionToken) return false;
+    if (engine === "system" && !systemSpeaker.supported) {
+      failSession(token, "La voz del sistema no está disponible.");
+      return false;
+    }
+    state.activeEngine = engine;
+    state.phase = "synthesizing";
+    if (fallbackNotice) setStatus("info", fallbackNotice);
+    else setStatus(null);
+    syncUi();
+    return true;
+  }
+
+  async function startPreparedChunk(token, chunk, options = {}) {
+    const {
+      continuous = false,
+      emptyMessage = "No hay texto legible para leer.",
+      statusText = null,
+    } = options;
+    const fragments = splitChunkText(chunk?.text || "");
+    if (fragments.length === 0) {
+      failSession(token, emptyMessage);
+      return false;
+    }
+
+    state.chunk = chunk;
+    state.continuous = Boolean(continuous);
+    state.fragments = fragments;
+    state.fragmentIndex = 0;
+    state.fragmentMatches = indexFragmentMatches(chunk?.textMap, fragments);
+    state.source = {
+      text: chunk.text || "",
+      label: chunk.label || "",
+      kind: chunk.kind || "document",
+    };
+    renderSource();
+    setStatus(statusText ? "info" : null, statusText || "");
+    syncUi();
+
+    const ready = await prepareNarrationEngine(token);
+    if (!ready) return false;
+    launchSession(token);
+    return true;
+  }
+
+  async function speakText(text, options = {}) {
     const normalized = String(text ?? "").trim();
     if (!normalized) return false;
+    const continuous = options.continuous === true;
+    let renderer = null;
+    let startRange = null;
+    try {
+      renderer = getRenderer?.() ?? null;
+      startRange = continuous ? options.startRange || getActiveSelectionRange(renderer) : null;
+    } catch (error) {
+      console.warn("No se pudo extraer el texto para leer:", error);
+      renderer = null;
+      startRange = null;
+    }
+
     if (state.phase !== "idle") stop({ silent: true });
 
     try {
@@ -728,81 +1034,57 @@ export function createTtsController({
     state.activeEngine = null;
     state.fragments = [];
     state.fragmentIndex = 0;
+    state.fragmentMatches = [];
+    state.chunk = null;
+    state.continuous = continuous;
     state.pausedWhilePlaying = false;
     state.needsResynth = false;
     syncUi();
 
-    const fragments = splitText(normalized)
-      .map((fragment) => String(fragment || "").trim())
-      .filter(Boolean);
-    if (fragments.length === 0) {
-      failSession(token, "No hay texto legible para leer.");
-      return false;
+    let chunk = null;
+    if (continuous) {
+      chunk = await buildInitialChunk(renderer, {
+        startRange,
+        selectionText: normalized,
+      });
+      if (token !== state.sessionToken) return false;
+    }
+    if (!chunk || !String(chunk.text || "").trim()) {
+      chunk = plainChunk(normalized, {
+        label: options.label || "Selección",
+        kind: options.kind || "selection",
+        page: chunk?.page ?? getNarrationPage(renderer),
+        total: chunk?.total ?? 0,
+      });
     }
 
-    state.source = { text: normalized, label: "Selección", kind: "selection" };
-    state.fragments = fragments;
-    state.fragmentIndex = 0;
-    renderSource();
-    setStatus("info", "Preparando lectura de la selección…");
-    syncUi();
-
-    let mode = currentMode();
-    if (!mode) {
-      failSession(token, "Este navegador no permite leer en voz alta.");
-      return false;
-    }
-    let engine = mode;
-    let fallbackNotice = "";
-
-    if (engine === "piper") {
-      const voice = currentVoice();
-      if (!voice) {
-        failSession(token, "No hay voces Piper configuradas para este idioma.");
-        return false;
-      }
-      try {
-        await ensurePiperReady(voice, {
-          token,
-          onProgress: (message) => {
-            if (token === state.sessionToken && message) setStatus("info", message);
-          },
-        });
-        if (token !== state.sessionToken) return false;
-      } catch (error) {
-        if (token !== state.sessionToken || error?.name === "AbortError") return false;
-        if (state.settings.engine === "auto" && systemSpeaker.supported) {
-          engine = "system";
-          state.localFailure = true;
-          state.activeEngine = "system";
-          fallbackNotice = "Piper local no está disponible; usando la voz del sistema.";
-          renderVoiceOptions();
-        } else {
-          failSession(
-            token,
-            `No se pudo preparar la voz Piper: ${error?.message || "error desconocido"}`,
-          );
-          return false;
-        }
-      }
-    }
-
-    if (token !== state.sessionToken) return false;
-    if (engine === "system" && !systemSpeaker.supported) {
-      failSession(token, "La voz del sistema no está disponible.");
-      return false;
-    }
-    state.activeEngine = engine;
-    state.phase = "synthesizing";
-    if (fallbackNotice) setStatus("info", fallbackNotice);
-    else setStatus(null);
-    syncUi();
-
-    runSession(token).catch((error) => {
-      if (token !== state.sessionToken) return;
-      failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+    const label = chunk.label || options.label || "";
+    const statusText =
+      options.statusText ||
+      (label ? `Preparando lectura de ${label.toLowerCase()}…` : "Preparando lectura…");
+    return startPreparedChunk(token, chunk, {
+      continuous,
+      emptyMessage: options.emptyMessage || "No hay texto legible para leer.",
+      statusText,
     });
-    return true;
+  }
+
+  function speakSelection(text) {
+    return speakText(text, {
+      continuous: true,
+      label: "Selección",
+      kind: "selection",
+      statusText: "Preparando lectura de la selección…",
+    });
+  }
+
+  function speakTerm(text) {
+    return speakText(text, {
+      continuous: false,
+      label: "Término consultado",
+      kind: "selection",
+      statusText: "Preparando lectura del término consultado…",
+    });
   }
 
   async function play() {
@@ -811,6 +1093,20 @@ export function createTtsController({
       return true;
     }
     if (state.phase !== "idle") return false;
+
+    let renderer = null;
+    let startRange = null;
+    let selectionText = "";
+    try {
+      renderer = getRenderer?.() ?? null;
+      startRange = renderer ? getActiveSelectionRange(renderer) : null;
+      selectionText = getRangeText(startRange);
+    } catch (error) {
+      console.warn("No se pudo extraer el texto para leer:", error);
+      renderer = null;
+      startRange = null;
+      selectionText = "";
+    }
 
     try {
       void player.unlock?.();
@@ -830,93 +1126,31 @@ export function createTtsController({
     state.activeEngine = null;
     state.fragments = [];
     state.fragmentIndex = 0;
+    state.fragmentMatches = [];
+    state.chunk = null;
+    state.continuous = true;
     state.pausedWhilePlaying = false;
     state.needsResynth = false;
     syncUi();
 
-    let source;
-    try {
-      source = await captureTtsSource(getRenderer?.());
-    } catch (error) {
-      console.warn("No se pudo extraer el texto para leer:", error);
-      source = { text: "", label: "", kind: "none" };
-    }
+    const chunk = await buildInitialChunk(renderer, {
+      startRange,
+      selectionText,
+    });
     if (token !== state.sessionToken) return false;
-
-    const fragments = splitText(source?.text || "")
-      .map((fragment) => String(fragment || "").trim())
-      .filter(Boolean);
-    if (fragments.length === 0) {
+    if (!chunk || !String(chunk.text || "").trim()) {
       failSession(token, "No hay texto legible en la selección ni en la página o sección actual.");
       return false;
     }
 
-    state.source = source;
-    state.fragments = fragments;
-    state.fragmentIndex = 0;
-    setStatus(
-      "info",
-      source.label ? `Preparando lectura de ${source.label.toLowerCase()}…` : "Preparando lectura…",
-    );
-    renderSource();
-    syncUi();
-
-    let mode = currentMode();
-    if (!mode) {
-      failSession(token, "Este navegador no permite leer en voz alta.");
-      return false;
-    }
-    let engine = mode;
-    let fallbackNotice = "";
-
-    if (engine === "piper") {
-      const voice = currentVoice();
-      if (!voice) {
-        failSession(token, "No hay voces Piper configuradas para este idioma.");
-        return false;
-      }
-      try {
-        await ensurePiperReady(voice, {
-          token,
-          onProgress: (message) => {
-            if (token === state.sessionToken && message) setStatus("info", message);
-          },
-        });
-        if (token !== state.sessionToken) return false;
-      } catch (error) {
-        if (token !== state.sessionToken || error?.name === "AbortError") return false;
-        if (state.settings.engine === "auto" && systemSpeaker.supported) {
-          engine = "system";
-          state.localFailure = true;
-          state.activeEngine = "system";
-          fallbackNotice = "Piper local no está disponible; usando la voz del sistema.";
-          renderVoiceOptions();
-        } else {
-          failSession(
-            token,
-            `No se pudo preparar la voz Piper: ${error?.message || "error desconocido"}`,
-          );
-          return false;
-        }
-      }
-    }
-
-    if (token !== state.sessionToken) return false;
-    if (engine === "system" && !systemSpeaker.supported) {
-      failSession(token, "La voz del sistema no está disponible.");
-      return false;
-    }
-    state.activeEngine = engine;
-    state.phase = "synthesizing";
-    if (fallbackNotice) setStatus("info", fallbackNotice);
-    else setStatus(null);
-    syncUi();
-
-    runSession(token).catch((error) => {
-      if (token !== state.sessionToken) return;
-      failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+    const statusText = chunk.label
+      ? `Preparando lectura de ${chunk.label.toLowerCase()}…`
+      : "Preparando lectura…";
+    return startPreparedChunk(token, chunk, {
+      continuous: true,
+      emptyMessage: "No hay texto legible en la selección ni en la página o sección actual.",
+      statusText,
     });
-    return true;
   }
 
   function pause() {
@@ -981,6 +1215,9 @@ export function createTtsController({
     state.phase = "idle";
     state.fragments = [];
     state.fragmentIndex = 0;
+    state.fragmentMatches = [];
+    state.chunk = null;
+    state.continuous = false;
     state.activeEngine = null;
     if (silent) {
       setStatus(null);
@@ -1308,6 +1545,8 @@ export function createTtsController({
     toggle,
     play,
     speakText,
+    speakSelection,
+    speakTerm,
     pause,
     resume,
     stop,
@@ -1330,6 +1569,9 @@ export function createTtsController({
       source: state.source ? { ...state.source } : null,
       fragments: [...state.fragments],
       fragmentIndex: state.fragmentIndex,
+      continuous: state.continuous,
+      chunkPage: state.chunk?.page ?? null,
+      chunkTotal: state.chunk?.total ?? null,
       status: state.status ? { ...state.status } : null,
       cache: { ...state.cache },
     }),

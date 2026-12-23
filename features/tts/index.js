@@ -31,6 +31,21 @@ export function initTts({
 }
 
 export { createTtsController } from "./ttsController.js";
+export { createTtsHighlighter, TTS_HIGHLIGHT_NAME } from "./ttsHighlighter.js";
+export {
+  advanceRendererPage,
+  createNarrationChunk,
+  getNarrationPage,
+  getNarrationTotalPages,
+} from "./ttsNarration.js";
+export {
+  buildDomTextMap,
+  createDomRangesForSpan,
+  createPlainTextMap,
+  findFragmentRange,
+  findSelectionStartIndex,
+  sliceTextMap,
+} from "./ttsTextMap.js";
 export {
   createTtsVoiceCache,
   TTS_VOICE_CACHE_NAME,

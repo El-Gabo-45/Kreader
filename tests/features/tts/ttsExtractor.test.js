@@ -178,6 +178,12 @@ describe("ttsExtractor", () => {
       label: "Página 2 de 3",
       kind: "document",
     });
+    const pdfProxy = { ...pdfRenderer, getView: () => null, getBook: () => null };
+    expect(await captureTtsSource(pdfProxy, { getSelection: () => null })).toEqual({
+      text: "Página PDF",
+      label: "Página 2 de 3",
+      kind: "document",
+    });
     expect(
       await captureTtsSource({ type: "pdf", isLoaded: () => true, getPdfDoc: () => null }),
     ).toEqual({ text: "", label: "", kind: "none" });

@@ -64,7 +64,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   function speakSelection(text) {
     if (!ttsController) return;
-    void ttsController.speakText?.(text);
+    void ttsController.speakSelection?.(text);
+  }
+
+  function speakDictionaryTerm(text) {
+    if (!ttsController) return;
+    void ttsController.speakTerm?.(text);
   }
 
   // Stable proxy so controllers bound once keep working after doc switches.
@@ -251,7 +256,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   libraryController = library.controller;
 
-  const dictionary = initDictionary();
+  const dictionary = initDictionary({ onSpeak: speakDictionaryTerm });
   dictionaryController = dictionary.controller;
 
   const tts = initTts({ getRenderer: () => rendererProxy });

@@ -30,6 +30,19 @@ describe("ttsText", () => {
     expect(fragments).toEqual(["Sí. Claro. Vamos."]);
   });
 
+  it("divide frases japonesas cortas en fragmentos para resaltar por frase", () => {
+    const fragments = splitTtsText(
+      "日本語テスト\nこんにちは世界。\n今日は晴れています。日本語のテキストです。\nコーヒーを飲みますか？\n2026年12月22日。",
+    );
+    expect(fragments).toEqual([
+      "日本語テスト こんにちは世界。",
+      "今日は晴れています。",
+      "日本語のテキストです。",
+      "コーヒーを飲みますか？",
+      "2026年12月22日。",
+    ]);
+  });
+
   it("parte frases largas priorizando pausas naturales o espacios", () => {
     const long =
       "Esta primera parte de la frase es bastante larga, y continúa con más palabras para " +

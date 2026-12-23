@@ -28,6 +28,7 @@ export function createDictionaryController({
   toggleButton = document.querySelector(".toolbar__button--dictionary"),
   fileInput = null,
   confirmAction = (message) => window.confirm(message),
+  onSpeak = null,
 } = {}) {
   if (!service || !root) {
     throw new Error("El diccionario necesita servicio y contenedor");
@@ -44,6 +45,7 @@ export function createDictionaryController({
     close: byId("dictionary-close"),
     searchForm: byId("dictionary-search-form"),
     searchInput: byId("dictionary-search-input"),
+    listen: byId("dictionary-listen-btn"),
     status: byId("dictionary-status"),
     results: byId("dictionary-results"),
     installed: byId("dictionary-installed"),
@@ -68,6 +70,42 @@ export function createDictionaryController({
     } catch {
       // Los iconos son decorativos.
     }
+  }
+
+  function speakableQuery() {
+    if (elements.searchInput) return String(elements.searchInput.value || "").trim();
+    const resultQuery = typeof state.result?.query === "string" ? state.result.query : "";
+    return String(state.query || resultQuery || "").trim();
+  }
+
+  function speakQuery(text = speakableQuery()) {
+    const normalized = String(text ?? "").trim();
+    if (!normalized || typeof onSpeak !== "function") return false;
+    try {
+      onSpeak(normalized);
+      return true;
+    } catch (error) {
+      console.warn("No se pudo leer la consulta del diccionario:", error);
+      return false;
+    }
+  }
+
+  function renderListenUi() {
+    const button = elements.listen;
+    if (!button) return;
+    const available = typeof onSpeak === "function";
+    button.hidden = !available;
+    if (!available) {
+      button.disabled = true;
+      return;
+    }
+    const query = speakableQuery();
+    button.disabled = !query;
+    button.title = query ? `Escuchar solo «${query}»` : "Escribe una palabra para escucharla";
+    button.setAttribute(
+      "aria-label",
+      query ? `Escuchar solo «${query}»` : "Escuchar solo la consulta",
+    );
   }
 
   function setNotice(type, text) {
@@ -213,6 +251,7 @@ export function createDictionaryController({
         FORMATS_HINT,
       ),
     );
+    renderListenUi();
     refreshIcons();
   }
 
@@ -324,6 +363,7 @@ export function createDictionaryController({
   }
 
   function renderLookupResult(result) {
+    renderListenUi();
     const container = elements.results;
     if (!container) return;
     container.replaceChildren();
@@ -387,6 +427,26 @@ export function createDictionaryController({
 
   let floatingPopup = null;
   let floatingSeq = 0;
+  let floatingTerm = "";
+
+  function renderFloatingListenUi(query = floatingTerm) {
+    if (!floatingPopup) return;
+    const button = floatingPopup.querySelector(".dictionary-float__listen");
+    if (!button) return;
+    const available = typeof onSpeak === "function";
+    button.hidden = !available;
+    if (!available) {
+      button.disabled = true;
+      return;
+    }
+    const term = String(query ?? "").trim();
+    button.disabled = !term;
+    button.title = term ? `Escuchar solo «${term}»` : "Sin texto para escuchar";
+    button.setAttribute(
+      "aria-label",
+      term ? `Escuchar «${term}»` : "Escuchar solo el texto consultado",
+    );
+  }
 
   function ensureFloatingPopup() {
     if (floatingPopup && floatingPopup.isConnected) return floatingPopup;
@@ -398,13 +458,30 @@ export function createDictionaryController({
     root.innerHTML = `
       <div class="dictionary-float__header">
         <span class="dictionary-float__title">Diccionario</span>
-        <button type="button" class="dictionary-float__close" aria-label="Cerrar definición">×</button>
+        <div class="dictionary-float__actions">
+          <button type="button" class="dictionary-float__listen" aria-label="Escuchar solo el texto consultado" title="Escuchar solo el texto consultado" hidden>
+            <span class="dictionary-float__icon" data-icon="listen" aria-hidden="true"></span>
+            <span class="dictionary-float__listen-label">Escuchar</span>
+          </button>
+          <button type="button" class="dictionary-float__close" aria-label="Cerrar definición" title="Cerrar definición">
+            <span class="dictionary-float__icon" data-icon="close" aria-hidden="true"></span>
+          </button>
+        </div>
       </div>
       <div class="dictionary-float__body"></div>
     `;
     root.querySelector(".dictionary-float__close")?.addEventListener("click", hideFloatingPopup);
+    root.querySelector(".dictionary-float__listen")?.addEventListener("click", () => {
+      speakQuery(floatingTerm);
+    });
     document.body.appendChild(root);
     floatingPopup = root;
+    try {
+      Promise.resolve(applyIcons(root)).catch(() => {});
+    } catch {
+      // Los iconos del popup son decorativos.
+    }
+    renderFloatingListenUi();
     return root;
   }
 
@@ -442,7 +519,9 @@ export function createDictionaryController({
   }
 
   function renderFloatingResult(result, anchorRect) {
+    floatingTerm = String(floatingTerm || result?.query || "").trim();
     const popup = ensureFloatingPopup();
+    renderFloatingListenUi(floatingTerm);
     const body = popup.querySelector(".dictionary-float__body");
     if (!body) return;
     body.replaceChildren();
@@ -470,7 +549,9 @@ export function createDictionaryController({
   }
 
   function showFloatingLoading(query, anchorRect) {
+    floatingTerm = String(query ?? "").trim();
     const popup = ensureFloatingPopup();
+    renderFloatingListenUi(floatingTerm);
     const body = popup.querySelector(".dictionary-float__body");
     if (!body) return;
     body.replaceChildren();
@@ -518,6 +599,7 @@ export function createDictionaryController({
     state.query = raw.trim();
     const seq = ++lookupSeq;
     setNotice(null);
+    renderListenUi();
 
     if (!state.query) {
       state.result = null;
@@ -546,6 +628,7 @@ export function createDictionaryController({
         `No se pudo consultar el diccionario: ${error?.message || "error desconocido"}`,
       );
       renderIdle();
+      renderListenUi();
       return null;
     }
   }
@@ -668,6 +751,7 @@ export function createDictionaryController({
   }
 
   function onSearchInput() {
+    renderListenUi();
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
@@ -698,10 +782,15 @@ export function createDictionaryController({
     }
   }
 
+  function onListenClick() {
+    speakQuery();
+  }
+
   toggleButton?.addEventListener("click", toggle);
   elements.close?.addEventListener("click", close);
   elements.importButton?.addEventListener("click", () => elements.fileInput?.click());
   elements.fileInput?.addEventListener("change", (event) => void handleFileInputChange(event));
+  elements.listen?.addEventListener("click", onListenClick);
   elements.searchForm?.addEventListener("submit", onSearchSubmit);
   elements.searchInput?.addEventListener("input", onSearchInput);
   document.addEventListener("keydown", onDocumentKeyDown);
@@ -710,6 +799,7 @@ export function createDictionaryController({
   renderNotice();
   renderSummary();
   renderInstalled();
+  renderListenUi();
   renderIdle();
   void refreshDictionaries();
   updateImportUi();
@@ -739,6 +829,7 @@ export function createDictionaryController({
       debounceTimer = null;
       toggleButton?.removeEventListener("click", toggle);
       elements.close?.removeEventListener("click", close);
+      elements.listen?.removeEventListener("click", onListenClick);
       document.removeEventListener("keydown", onDocumentKeyDown);
       document.removeEventListener("pointerdown", onDocumentPointerDown, true);
       hideFloatingPopup();

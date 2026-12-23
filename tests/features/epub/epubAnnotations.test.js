@@ -23,6 +23,7 @@ function createFixture({
   initialAnnotations = [],
   onChange = null,
   onDictionaryLookup = null,
+  onSpeakSelection = null,
 } = {}) {
   const view = document.createElement("div");
   const renderer = document.createElement("div");
@@ -65,6 +66,7 @@ function createFixture({
     initialAnnotations,
     onChange,
     onDictionaryLookup,
+    onSpeakSelection,
   });
   renderer.dispatchEvent(new CustomEvent("load", { detail: { doc, index: 0 } }));
 
@@ -205,6 +207,20 @@ describe("epubAnnotations", () => {
       right: 140,
       bottom: 32,
     });
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
+  });
+
+  it("ofrece Escuchar en el popup de EPUB y envía el texto al lector", () => {
+    const onSpeakSelection = vi.fn();
+    const fixture = createFixture({ onSpeakSelection });
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    const action = popup.querySelector('[data-action="speak"]');
+    expect(action.hidden).toBe(false);
+    action.click();
+    expect(onSpeakSelection).toHaveBeenCalledWith("texto seleccionado");
     expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
   });
 

@@ -23,6 +23,7 @@ function mountDictionaryDom() {
     fileInput: document.getElementById("dictionary-file-input"),
     searchInput: document.getElementById("dictionary-search-input"),
     searchForm: document.getElementById("dictionary-search-form"),
+    listen: document.getElementById("dictionary-listen-btn"),
     results: document.getElementById("dictionary-results"),
     installed: document.getElementById("dictionary-installed"),
     status: document.getElementById("dictionary-status"),
@@ -50,7 +51,7 @@ describe("dictionaryController", () => {
   let controller;
   let confirmAction;
 
-  function setup(serviceOptions = {}) {
+  function setup(serviceOptions = {}, controllerOptions = {}) {
     const store = createDictionaryStore({ indexedDB: null });
     const service = createDictionaryService({
       store,
@@ -63,6 +64,7 @@ describe("dictionaryController", () => {
       root: dom.root,
       toggleButton: dom.toggle,
       confirmAction,
+      ...controllerOptions,
     });
     return { store, service };
   }
@@ -219,6 +221,80 @@ describe("dictionaryController", () => {
     expect(controller.getState().dictionaries).toEqual([]);
     expect(dom.status.dataset.state).toBe("error");
     expect(dom.status.textContent).toContain("no admitido");
+  });
+
+  it("muestra el botón Escuchar y lee solo la consulta actual del panel", async () => {
+    const onSpeak = vi.fn();
+    setup({}, { onSpeak });
+    await flush();
+    expect(dom.listen.hidden).toBe(false);
+    expect(dom.listen.disabled).toBe(true);
+
+    await controller.importFiles([makeDictionaryFile()]);
+    dom.searchInput.value = "canción";
+    dom.searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(dom.listen.disabled).toBe(false);
+
+    dom.searchForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await flush();
+    dom.listen.click();
+    expect(onSpeak).toHaveBeenLastCalledWith("canción");
+
+    dom.searchInput.value = "perro";
+    dom.searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    dom.listen.click();
+    expect(onSpeak).toHaveBeenLastCalledWith("perro");
+
+    dom.searchInput.value = "";
+    dom.searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(dom.listen.disabled).toBe(true);
+  });
+
+  it("oculta el botón Escuchar si no hay lector disponible", async () => {
+    setup();
+    await flush();
+    expect(dom.listen.hidden).toBe(true);
+    expect(dom.listen.disabled).toBe(true);
+  });
+
+  it("abre el popup flotante con audio del término y cierre con icono", async () => {
+    const onSpeak = vi.fn();
+    setup({}, { onSpeak });
+    await flush();
+    await controller.importFiles([makeDictionaryFile()]);
+
+    const anchorRect = { left: 100, top: 100, width: 80, height: 18, right: 180, bottom: 118 };
+    await controller.lookupPopup("canción", { anchorRect });
+
+    const popup = document.querySelector(".dictionary-float");
+    expect(popup).not.toBeNull();
+    expect(popup.hidden).toBe(false);
+    expect(popup.querySelector(".dictionary-entry__term").textContent).toBe("canción");
+    expect(popup.querySelector('[data-icon="close"]')).not.toBeNull();
+
+    const listen = popup.querySelector(".dictionary-float__listen");
+    expect(listen.hidden).toBe(false);
+    expect(listen.disabled).toBe(false);
+    expect(listen.querySelector('[data-icon="listen"]')).not.toBeNull();
+    listen.click();
+    expect(onSpeak).toHaveBeenCalledWith("canción");
+
+    popup.querySelector(".dictionary-float__close").click();
+    expect(popup.hidden).toBe(true);
+
+    await controller.lookupPopup("perro", { anchorRect });
+    expect(popup.hidden).toBe(false);
+    popup.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(popup.hidden).toBe(false);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(popup.hidden).toBe(true);
+
+    await controller.lookupPopup("canción", { anchorRect });
+    expect(popup.hidden).toBe(false);
+    popup.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(popup.hidden).toBe(false);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(popup.hidden).toBe(true);
   });
 
   it("lee archivos desde el input de importación", async () => {

@@ -82,6 +82,26 @@ describe("selectionController", () => {
     expect(annotations).toHaveLength(0);
   });
 
+  it("ofrece Escuchar en el popup y envía el texto seleccionado al lector", () => {
+    mockSelection(0, 4);
+    const onSpeakSelection = vi.fn();
+    initSelection({
+      viewer,
+      getCurrentPage: () => 1,
+      getCurrentRotation: () => 0,
+      onSpeakSelection,
+    });
+    document.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    const action = popup.querySelector('[data-action="speak"]');
+    expect(action.hidden).toBe(false);
+    action.click();
+    expect(onSpeakSelection).toHaveBeenCalledWith("hola");
+    expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
+    expect(annotations).toHaveLength(0);
+  });
+
   it("aplica resaltado con el color elegido desde el popup y cierra la selección", () => {
     const removeAllRanges = mockSelection(0, 4);
     initSelection({ viewer, getCurrentPage: () => 3, getCurrentRotation: () => 0 });

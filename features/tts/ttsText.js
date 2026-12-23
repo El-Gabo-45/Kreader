@@ -6,6 +6,7 @@
 const DEFAULT_MAX_CHARS = 220;
 const DEFAULT_MIN_CHARS = 24;
 const INVISIBLE_CHARS_RE = /[\u200B-\u200D\uFEFF]/g;
+const CJK_CHAR_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
 
 function replaceControlChars(text) {
   let output = "";
@@ -136,6 +137,9 @@ export function splitTtsText(
     }
   }
 
+  // En japonés, chino y coreano una frase completa suele ocupar pocos caracteres;
+  // un umbral menor evita agrupar toda la sección en un único fragmento.
+  const mergeMin = CJK_CHAR_RE.test(normalized) ? Math.min(safeMin, 8) : safeMin;
   const fragments = [];
   let current = "";
   const flush = () => {
@@ -151,7 +155,7 @@ export function splitTtsText(
     }
     const combined = `${current} ${unit}`;
     const shouldMerge =
-      combined.length <= safeMax && (current.length < safeMin || unit.length < safeMin);
+      combined.length <= safeMax && (current.length < mergeMin || unit.length < mergeMin);
     if (shouldMerge) current = combined;
     else {
       flush();

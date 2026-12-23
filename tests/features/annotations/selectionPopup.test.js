@@ -278,6 +278,24 @@ describe("selectionPopup", () => {
     expect(popup.isOpen()).toBe(false);
   });
 
+  it("muestra Escuchar solo con lector disponible y envía el texto seleccionado", () => {
+    const onSpeak = vi.fn();
+    popup.show({
+      key: "a",
+      text: "hola",
+      rect: selectableRect(100, 300, 120, 20),
+      onSpeak,
+    });
+    const speak = popup.element.querySelector('[data-action="speak"]');
+    expect(speak.hidden).toBe(false);
+    speak.click();
+    expect(onSpeak).toHaveBeenCalledWith("hola");
+    expect(popup.isOpen()).toBe(false);
+
+    popup.show({ key: "b", text: "hola", rect: selectableRect(100, 300, 120, 20) });
+    expect(speak.hidden).toBe(true);
+  });
+
   it("cierra al pulsar fuera, con Escape, al hacer scroll o redimensionar", () => {
     popup.show({ key: "a", text: "hola", rect: selectableRect(100, 300, 120, 20) });
     document.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
