@@ -1,26 +1,35 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { initTheme } from "../../../features/viewer/themeController.js";
+import { loadAppSettings, saveAppSettings } from "../../../shared/storage/appSettings.js";
+
+function mountThemeDom() {
+  document.body.innerHTML = "";
+  const btn = document.createElement("button");
+  btn.className = "toolbar__button--themeswitch";
+  const moon = document.createElement("span");
+  moon.id = "moon";
+  const sun = document.createElement("span");
+  sun.id = "sun";
+  document.body.appendChild(btn);
+  document.body.appendChild(moon);
+  document.body.appendChild(sun);
+  return { btn, moon, sun };
+}
 
 describe("themeController", () => {
   let btn, moon, sun;
 
   beforeEach(() => {
-    document.body.innerHTML = "";
+    localStorage.clear();
     document.documentElement.removeAttribute("data-theme");
-    btn = document.createElement("button");
-    btn.className = "toolbar__button--themeswitch";
-    moon = document.createElement("span");
-    moon.id = "moon";
-    sun = document.createElement("span");
-    sun.id = "sun";
-    document.body.appendChild(btn);
-    document.body.appendChild(moon);
-    document.body.appendChild(sun);
+    ({ btn, moon, sun } = mountThemeDom());
   });
 
   afterEach(() => {
+    localStorage.clear();
     document.body.innerHTML = "";
     document.documentElement.removeAttribute("data-theme");
+    vi.restoreAllMocks();
   });
 
   it("aplica tema oscuro según prefers-color-scheme", () => {
@@ -57,5 +66,36 @@ describe("themeController", () => {
     const mq = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
     vi.spyOn(window, "matchMedia").mockReturnValue(mq);
     expect(() => initTheme()).not.toThrow();
+  });
+
+  it("restaura el tema guardado aunque el sistema prefiera lo contrario", () => {
+    saveAppSettings({ theme: "dark" });
+    const mq = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.spyOn(window, "matchMedia").mockReturnValue(mq);
+    const theme = initTheme();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    expect(moon.style.display).toBe("none");
+    expect(sun.style.display).toBe("block");
+    theme.destroy();
+  });
+
+  it("persiste el tema al alternar y lo reaplica tras recargar", () => {
+    const mq = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    vi.spyOn(window, "matchMedia").mockReturnValue(mq);
+    const first = initTheme();
+    btn.click();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(loadAppSettings().theme).toBe("dark");
+    first.destroy();
+
+    // Simula una recarga completa: nuevo DOM y nueva inicialización.
+    document.body.innerHTML = "";
+    document.documentElement.removeAttribute("data-theme");
+    ({ btn, moon, sun } = mountThemeDom());
+    const second = initTheme();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(loadAppSettings().theme).toBe("dark");
+    second.destroy();
   });
 });

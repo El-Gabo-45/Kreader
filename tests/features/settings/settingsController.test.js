@@ -166,12 +166,13 @@ describe("settingsController", () => {
       );
       return { restored: 3, skipped: 0, settings: loadAppSettings(storage) };
     });
+    const exportTime = new Date(2026, 0, 2, 3, 4, 5).getTime();
     create({
       exportBackup,
       downloadBackup,
       importBackup,
       readBackupFile: vi.fn(async () => '{"format":"kreader-backup"}'),
-      now: () => 20260102030405,
+      now: () => exportTime,
     });
 
     dom.root.querySelector("#settings-backup-export").click();

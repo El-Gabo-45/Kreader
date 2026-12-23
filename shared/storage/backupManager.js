@@ -197,6 +197,9 @@ export function downloadTextFile(
   link.download = fileName;
   link.rel = "noopener";
   link.style.display = "none";
+  // El clic sintético para descargar no debe cerrar paneles abiertos que
+  // escuchan clics fuera de su contenedor (por ejemplo, el panel de ajustes).
+  link.addEventListener("click", (event) => event.stopPropagation());
   documentRef.body.appendChild(link);
   try {
     link.click();

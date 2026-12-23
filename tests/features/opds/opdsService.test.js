@@ -198,7 +198,7 @@ describe("opdsStore", () => {
     );
     expect(saved).toEqual([
       { id: "a", name: "Uno", url: "https://opds.example/uno", addedAt: 10 },
-      { id: "c", name: "www.dos.example", url: "https://www.dos.example/catalogo", addedAt: 30 },
+      { id: "c", name: "dos.example", url: "https://www.dos.example/catalogo", addedAt: 30 },
     ]);
     expect(loadOpdsCatalogs(storage)).toEqual(saved);
   });

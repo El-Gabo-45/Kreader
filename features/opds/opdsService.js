@@ -90,9 +90,15 @@ export function extractDownloadFileName({
         .replace(/^.*%2F/i, "");
     }
   }
+  // Las URLs tipo /descargar?id=123 no aportan un nombre útil: preferimos el título.
+  if (name && !getFormatForFileName(name) && !/\.[a-z0-9]{2,5}$/i.test(name)) {
+    name = "";
+  }
   if (!name) {
     const cleanTitle = String(title || "libro")
-      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ")
+      .split("")
+      .map((char) => (char.charCodeAt(0) < 32 || /[\\/:*?"<>|]/.test(char) ? " " : char))
+      .join("")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, 90);

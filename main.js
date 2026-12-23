@@ -65,8 +65,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   let libraryController = null;
   let dictionaryController = null;
   let ttsController = null;
-  let settingsController = null;
-  let opdsController = null;
 
   function persistZoomPreference() {
     if (!currentDoc) return;
@@ -319,7 +317,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   ttsController = tts.controller;
 
   initTheme();
-  settingsController = initSettings({
+  initSettings({
     root: document.getElementById("settings-panel"),
     toggleButton: document.querySelector(".toolbar__button--settings"),
     adapter: {
@@ -344,7 +342,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   if (document.getElementById("library-opds-panel")) {
-    opdsController = createOpdsController({
+    createOpdsController({
       root: document.getElementById("library-opds-panel"),
       toggleButton: document.getElementById("library-opds-btn"),
       service: createOpdsService({

@@ -226,16 +226,6 @@ function localNameOf(node) {
     .toLowerCase();
 }
 
-function getElementsByLocalName(root, name) {
-  if (!root) return [];
-  const wanted = name.toLowerCase();
-  const namespaceList = root.getElementsByTagNameNS?.("*", wanted);
-  if (namespaceList?.length) return Array.from(namespaceList);
-  return Array.from(root.getElementsByTagName?.(name) || []).filter(
-    (node) => localNameOf(node) === wanted,
-  );
-}
-
 function childElementsByLocalName(root, name) {
   const wanted = name.toLowerCase();
   return Array.from(root?.childNodes || []).filter(

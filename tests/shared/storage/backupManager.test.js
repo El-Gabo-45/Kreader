@@ -3,6 +3,7 @@ import {
   BACKUP_FORMAT,
   BackupError,
   collectBackupEntries,
+  downloadTextFile,
   exportBackup,
   importBackup,
   makeBackupFileName,
@@ -116,6 +117,47 @@ describe("backupManager", () => {
   it("genera nombres de archivo con fecha local", () => {
     const name = makeBackupFileName(new Date(2026, 0, 2, 3, 4, 5).getTime());
     expect(name).toBe("kreader-backup-20260102-030405.json");
+  });
+
+  it("descarga sin propagar el clic a listeners externos (no cierra paneles)", () => {
+    let clicked = false;
+    const link = {
+      style: {},
+      addEventListener: vi.fn(),
+      click: vi.fn(() => {
+        clicked = true;
+      }),
+      remove: vi.fn(),
+    };
+    const fakeDocument = {
+      createElement: vi.fn(() => link),
+      body: { appendChild: vi.fn() },
+    };
+    const fakeUrl = {
+      createObjectURL: vi.fn(() => "blob:test"),
+      revokeObjectURL: vi.fn(),
+    };
+    class FakeBlob {
+      constructor(parts, options) {
+        this.parts = parts;
+        this.type = options.type;
+      }
+    }
+    const result = downloadTextFile("hola", "copia.json", {
+      documentRef: fakeDocument,
+      urlApi: fakeUrl,
+      BlobCtor: FakeBlob,
+    });
+    expect(clicked).toBe(true);
+    expect(link.download).toBe("copia.json");
+    expect(fakeDocument.body.appendChild).toHaveBeenCalledWith(link);
+    expect(link.addEventListener).toHaveBeenCalledWith("click", expect.any(Function));
+    const handler = link.addEventListener.mock.calls[0][1];
+    const event = { stopPropagation: vi.fn() };
+    handler(event);
+    expect(event.stopPropagation).toHaveBeenCalled();
+    expect(link.remove).toHaveBeenCalled();
+    expect(result.fileName).toBe("copia.json");
   });
 
   it("propaga errores de almacenamiento al importar si se agotan cuotas", () => {

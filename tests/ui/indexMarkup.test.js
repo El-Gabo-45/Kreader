@@ -125,4 +125,61 @@ describe("index.html", () => {
     expect(libraryCss).toContain("@media (max-width: 760px)");
     expect(libraryCss).toContain("prefers-reduced-motion");
   });
+
+  it("incluye el panel de ajustes con apariencia, lectura, backup y sincronización", () => {
+    expect(html).toContain('class="toolbar__button toolbar__button--settings"');
+    expect(html).toContain('id="settings-btn"');
+    expect(html).toContain('aria-controls="settings-panel"');
+    expect(html).toContain('id="settings-panel"');
+    expect(html).toContain('id="settings-close"');
+    expect(html).toContain('id="settings-theme-select"');
+    expect(html).toContain('id="settings-accent-swatches"');
+    expect(html).toContain('id="settings-accent-input"');
+    expect(html).toContain('id="settings-accent-reset"');
+    expect(html).toContain('id="settings-pdf-scale"');
+    expect(html).toContain('id="settings-epub-font"');
+    expect(html).toContain('id="settings-backup-export"');
+    expect(html).toContain('id="settings-backup-import-btn"');
+    expect(html).toContain('id="settings-backup-file-input"');
+    expect(html).toContain('id="settings-backup-status"');
+    expect(html).toContain('id="settings-sync-enabled"');
+    expect(html).toContain('id="settings-sync-now"');
+    expect(html).toContain('id="settings-sync-status"');
+  });
+
+  it("incluye el panel OPDS dentro de la biblioteca", () => {
+    expect(html).toContain('id="library-opds-btn"');
+    expect(html).toContain('aria-controls="library-opds-panel"');
+    expect(html).toContain('id="library-opds-panel"');
+    expect(html).toContain('id="opds-panel-close"');
+    expect(html).toContain('id="opds-catalog-form"');
+    expect(html).toContain('id="opds-catalog-name"');
+    expect(html).toContain('id="opds-catalog-url"');
+    expect(html).toContain('id="opds-catalog-file-btn"');
+    expect(html).toContain('id="opds-catalog-file-input"');
+    expect(html).toContain('id="opds-status"');
+    expect(html).toContain('id="opds-catalogs"');
+    expect(html).toContain('id="opds-feed"');
+    expect(html).toContain('id="opds-feed-title"');
+    expect(html).toContain('id="opds-feed-back"');
+    expect(html).toContain('id="opds-entries"');
+  });
+
+  it("carga los estilos de ajustes y OPDS desde main.css", () => {
+    const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
+    expect(css).toContain('@import "./components/settings.css";');
+    expect(css).toContain('@import "./components/opds.css";');
+    const settingsCss = readFileSync(path.join(ROOT, "styles/components/settings.css"), "utf8");
+    expect(settingsCss).toContain(".settings-panel");
+    expect(settingsCss).toContain(".settings-swatch");
+    expect(settingsCss).toContain(".settings-range");
+    expect(settingsCss).toContain("@media (max-width: 640px)");
+    expect(settingsCss).toContain("prefers-reduced-motion");
+    const opdsCss = readFileSync(path.join(ROOT, "styles/components/opds.css"), "utf8");
+    expect(opdsCss).toContain(".library-opds-panel");
+    expect(opdsCss).toContain(".opds-catalog-form");
+    expect(opdsCss).toContain(".opds-entry");
+    expect(opdsCss).toContain("@media (max-width: 760px)");
+    expect(opdsCss).toContain("prefers-reduced-motion");
+  });
 });

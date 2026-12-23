@@ -13,7 +13,6 @@ import {
   PDF_SCALE_MIN,
   PDF_SCALE_STEP,
   SETTINGS_CHANGED_EVENT,
-  applyAccentColor,
   clampEpubFontSize,
   clampPdfScale,
   dispatchSettingsChanged,
