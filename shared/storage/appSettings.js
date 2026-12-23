@@ -158,9 +158,7 @@ export function hexToRgba(hex, alpha = 1) {
   const red = Number.parseInt(value.slice(0, 2), 16);
   const green = Number.parseInt(value.slice(2, 4), 16);
   const blue = Number.parseInt(value.slice(4, 6), 16);
-  const safeAlpha = Number.isFinite(Number(alpha))
-    ? Math.min(Math.max(Number(alpha), 0), 1)
-    : 1;
+  const safeAlpha = Number.isFinite(Number(alpha)) ? Math.min(Math.max(Number(alpha), 0), 1) : 1;
   return `rgba(${red}, ${green}, ${blue}, ${safeAlpha})`;
 }
 

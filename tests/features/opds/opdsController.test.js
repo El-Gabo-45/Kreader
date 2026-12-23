@@ -123,7 +123,9 @@ describe("opdsController", () => {
   it("abre y cierra el panel y muestra el estado vacío", () => {
     create();
     expect(dom.root.hidden).toBe(true);
-    expect(dom.root.querySelector("#opds-catalogs").textContent).toContain("Todavía no has añadido");
+    expect(dom.root.querySelector("#opds-catalogs").textContent).toContain(
+      "Todavía no has añadido",
+    );
     dom.toggle.click();
     expect(dom.root.hidden).toBe(false);
     expect(dom.toggle.getAttribute("aria-expanded")).toBe("true");
@@ -189,8 +191,8 @@ describe("opdsController", () => {
     expect(controller.getState().currentFeed.title).toBe("Catálogo raíz");
     expect(dom.root.querySelector("#opds-feed-back").hidden).toBe(true);
 
-    const importButton = Array.from(dom.root.querySelectorAll(".opds-entry button")).find((button) =>
-      button.textContent.includes("Importar EPUB"),
+    const importButton = Array.from(dom.root.querySelectorAll(".opds-entry button")).find(
+      (button) => button.textContent.includes("Importar EPUB"),
     );
     importButton.click();
     await flush();
@@ -198,7 +200,9 @@ describe("opdsController", () => {
     expect(service.importEntry.mock.calls[0][2]).toEqual({ catalogName: "Catálogo raíz" });
     expect(onImported).toHaveBeenCalledTimes(1);
     expect(dom.root.querySelector("#opds-status").dataset.type).toBe("success");
-    expect(dom.root.querySelector("#opds-status").textContent).toContain("se añadió a la biblioteca");
+    expect(dom.root.querySelector("#opds-status").textContent).toContain(
+      "se añadió a la biblioteca",
+    );
   });
 
   it("informa de errores de descarga y de catálogo sin ocultar la interfaz", async () => {
@@ -212,8 +216,8 @@ describe("opdsController", () => {
     service.loadFeed.mockResolvedValue(makeFeed());
     await controller.openCatalog(loadOpdsCatalogs(storage)[0]);
     service.importEntry.mockRejectedValueOnce(new Error("No se pudo descargar el archivo."));
-    const importButton = Array.from(dom.root.querySelectorAll(".opds-entry button")).find((button) =>
-      button.textContent.includes("Importar EPUB"),
+    const importButton = Array.from(dom.root.querySelectorAll(".opds-entry button")).find(
+      (button) => button.textContent.includes("Importar EPUB"),
     );
     importButton.click();
     await flush();
@@ -233,7 +237,10 @@ describe("opdsController", () => {
     expect(dom.root.querySelector("#opds-feed-title").textContent).toBe("Catálogo local");
     expect(dom.root.querySelector("#opds-status").textContent).toContain("Catálogo local");
 
-    const record = await controller.addCatalog({ name: "Guardado", url: "https://opds.example/root" });
+    const record = await controller.addCatalog({
+      name: "Guardado",
+      url: "https://opds.example/root",
+    });
     controller.removeCatalog(record);
     expect(confirmAction).toHaveBeenCalledWith(expect.stringContaining("Guardado"));
     expect(loadOpdsCatalogs(storage)).toEqual([]);

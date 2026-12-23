@@ -186,14 +186,28 @@ function classifyLinks(links) {
   return { navigation, acquisitions, other };
 }
 
-function normalizeEntry({ id = "", title = "", author = "", summary = "", updated = "", links = [] }) {
+function normalizeEntry({
+  id = "",
+  title = "",
+  author = "",
+  summary = "",
+  updated = "",
+  links = [],
+}) {
   const { navigation, acquisitions, other } = classifyLinks(links);
-  const cleanTitle = String(title || "").replace(/\s+/g, " ").trim() || "Sin título";
+  const cleanTitle =
+    String(title || "")
+      .replace(/\s+/g, " ")
+      .trim() || "Sin título";
   return {
     id: String(id || cleanTitle),
     title: cleanTitle,
-    author: String(author || "").replace(/\s+/g, " ").trim(),
-    summary: String(summary || "").replace(/\s+/g, " ").trim(),
+    author: String(author || "")
+      .replace(/\s+/g, " ")
+      .trim(),
+    summary: String(summary || "")
+      .replace(/\s+/g, " ")
+      .trim(),
     updated: String(updated || "").trim(),
     links,
     navigation,
@@ -428,8 +442,7 @@ export function parseOpdsFeed(input, { contentType = "", baseUrl = "" } = {}) {
   if (!text) throw new OpdsError("invalid", "El catálogo OPDS está vacío.");
   const type = String(contentType || "").toLowerCase();
   const looksJson = text.startsWith("{") || text.startsWith("[");
-  const isJson =
-    type.includes("json") || type.includes("opds+json") || (!type && looksJson);
+  const isJson = type.includes("json") || type.includes("opds+json") || (!type && looksJson);
   if (isJson) return parseJsonFeed(text, baseUrl);
   return parseAtomFeed(text, baseUrl);
 }

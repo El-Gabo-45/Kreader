@@ -54,7 +54,7 @@ describe("backupManager", () => {
     const storage = createMemoryStorage({
       "kreader:progress:a": "viejo",
       "kreader:opds-catalogs-v1": "[]",
-      "ajena": "intacta",
+      ajena: "intacta",
     });
     const snapshot = {
       format: BACKUP_FORMAT,
@@ -109,7 +109,7 @@ describe("backupManager", () => {
       "versión",
     );
     expect(() =>
-      parseBackup({ format: BACKUP_FORMAT, version: 1, entries: { "ajena": "x" } }),
+      parseBackup({ format: BACKUP_FORMAT, version: 1, entries: { ajena: "x" } }),
     ).toThrow(BackupError);
   });
 

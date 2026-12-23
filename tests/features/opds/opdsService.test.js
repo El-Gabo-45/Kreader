@@ -24,7 +24,15 @@ function createMemoryStorage() {
   };
 }
 
-function makeResponse({ url = "https://opds.example/catalog", text = "", blob = null, type = "", status = 200, ok = true, headers = {} } = {}) {
+function makeResponse({
+  url = "https://opds.example/catalog",
+  text = "",
+  blob = null,
+  type = "",
+  status = 200,
+  ok = true,
+  headers = {},
+} = {}) {
   const normalized = {};
   for (const [key, value] of Object.entries(headers)) normalized[key.toLowerCase()] = value;
   return {
@@ -198,6 +206,6 @@ describe("opdsStore", () => {
 
 describe("opdsModel: extractDownloadFileName", () => {
   it("sanea títulos sin nombre de archivo", () => {
-    expect(extractDownloadFileName({ title: 'A/B:C*D?', format: "epub" })).toBe("A B C D.epub");
+    expect(extractDownloadFileName({ title: "A/B:C*D?", format: "epub" })).toBe("A B C D.epub");
   });
 });

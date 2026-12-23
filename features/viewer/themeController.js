@@ -110,4 +110,3 @@ export function initTheme({ storage } = {}) {
   activeTheme = { btn, api };
   return api;
 }
-

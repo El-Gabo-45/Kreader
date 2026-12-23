@@ -225,7 +225,8 @@ export function readFileText(file) {
     }
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error || new BackupError("invalid", "Error al leer el archivo."));
+    reader.onerror = () =>
+      reject(reader.error || new BackupError("invalid", "Error al leer el archivo."));
     reader.readAsText(file);
   });
 }

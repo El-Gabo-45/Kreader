@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from "vite-plus/test";
-import { APP_SETTINGS_KEY, loadAppSettings, saveAppSettings } from "../../../shared/storage/appSettings.js";
+import {
+  APP_SETTINGS_KEY,
+  loadAppSettings,
+  saveAppSettings,
+} from "../../../shared/storage/appSettings.js";
 import { createLocalSettingsSync } from "../../../shared/storage/localSettingsSync.js";
 
 function createMemoryStorage(initial = {}) {
@@ -68,7 +72,12 @@ describe("localSettingsSync", () => {
       now: () => 20,
     });
 
-    const next = { ...loadAppSettings(storage), theme: "dark", accentColor: "#c94a3f", pdfScale: 2 };
+    const next = {
+      ...loadAppSettings(storage),
+      theme: "dark",
+      accentColor: "#c94a3f",
+      pdfScale: 2,
+    };
     saveAppSettings(next, storage);
     syncA.broadcast(next);
 

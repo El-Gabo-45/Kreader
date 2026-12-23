@@ -142,7 +142,9 @@ export function createSettingsController({
     }
     const time = formatSyncTime(meta.at);
     setSyncStatus(
-      time ? `Sincronización local activa. Última actualización: ${time}.` : "Sincronización local activa.",
+      time
+        ? `Sincronización local activa. Última actualización: ${time}.`
+        : "Sincronización local activa.",
       "success",
     );
   }
@@ -328,7 +330,10 @@ export function createSettingsController({
   }
 
   function onThemeChange() {
-    updateAppSettings({ theme: elements.themeSelect?.value || "system" }, { storage, source: "local" });
+    updateAppSettings(
+      { theme: elements.themeSelect?.value || "system" },
+      { storage, source: "local" },
+    );
   }
 
   function onAccentInput() {

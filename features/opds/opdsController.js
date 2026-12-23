@@ -321,7 +321,10 @@ export function createOpdsController({
     }
     const record = {
       id: createId(),
-      name: String(name || "").trim().slice(0, 80) || deriveNameFromUrl(normalizedUrl),
+      name:
+        String(name || "")
+          .trim()
+          .slice(0, 80) || deriveNameFromUrl(normalizedUrl),
       url: normalizedUrl,
       addedAt: now(),
     };

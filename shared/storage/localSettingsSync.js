@@ -29,8 +29,9 @@ function signature(settings) {
 export function createLocalSettingsSync({
   storage = getDefaultStorage(),
   windowTarget = typeof window !== "undefined" ? window : null,
-  channelFactory =
-    typeof BroadcastChannel !== "undefined" ? (name) => new BroadcastChannel(name) : null,
+  channelFactory = typeof BroadcastChannel !== "undefined"
+    ? (name) => new BroadcastChannel(name)
+    : null,
   channelName = SETTINGS_SYNC_CHANNEL,
   onRemoteSettings = null,
   onStatus = null,

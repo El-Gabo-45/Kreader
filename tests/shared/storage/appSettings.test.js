@@ -117,7 +117,10 @@ describe("appSettings", () => {
     const storage = createMemoryStorage();
     const listener = vi.fn();
     document.addEventListener("kreader:settings-changed", listener);
-    const next = updateAppSettings({ pdfScale: 2, accentColor: "#112233" }, { storage, source: "test" });
+    const next = updateAppSettings(
+      { pdfScale: 2, accentColor: "#112233" },
+      { storage, source: "test" },
+    );
     expect(next).toMatchObject({ pdfScale: 2, accentColor: "#112233" });
     expect(storage.getItem(APP_SETTINGS_KEY)).toContain('"pdfScale":2');
     expect(listener).toHaveBeenCalledTimes(1);

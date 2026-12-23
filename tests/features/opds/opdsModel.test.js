@@ -62,7 +62,9 @@ const JSON_FEED = {
 describe("opdsModel", () => {
   it("normaliza URLs, nombres y formatos de enlaces", () => {
     expect(normalizeCatalogUrl("localhost:8080/opds")).toBe("http://localhost:8080/opds");
-    expect(normalizeCatalogUrl("opds.example.org/catalog")).toBe("https://opds.example.org/catalog");
+    expect(normalizeCatalogUrl("opds.example.org/catalog")).toBe(
+      "https://opds.example.org/catalog",
+    );
     expect(() => normalizeCatalogUrl("")).toThrow(OpdsError);
     expect(() => normalizeCatalogUrl("ftp://example.org/opds")).toThrow("http");
     expect(deriveCatalogName("https://www.ejemplo.org/opds")).toBe("ejemplo.org");
@@ -148,7 +150,11 @@ describe("opdsModel", () => {
       }),
     ).toBe("capitulo.pdf");
     expect(
-      extractDownloadFileName({ url: "https://x/descargar?id=1", title: "Mi: libro", format: "pdf" }),
+      extractDownloadFileName({
+        url: "https://x/descargar?id=1",
+        title: "Mi: libro",
+        format: "pdf",
+      }),
     ).toBe("Mi libro.pdf");
   });
 });

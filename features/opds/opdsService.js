@@ -29,7 +29,8 @@ function readBlobAsText(blob) {
     }
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error || new OpdsError("invalid", "Error al leer el archivo."));
+    reader.onerror = () =>
+      reject(reader.error || new OpdsError("invalid", "Error al leer el archivo."));
     reader.readAsText(blob);
   });
 }
@@ -63,7 +64,10 @@ export function extractDownloadFileName({
   let name = "";
   const extended = header.match(/filename\*\s*=\s*([^;]+)/i);
   if (extended) {
-    const raw = extended[1].trim().replace(/^UTF-8''/i, "").replace(/^"|"$/g, "");
+    const raw = extended[1]
+      .trim()
+      .replace(/^UTF-8''/i, "")
+      .replace(/^"|"$/g, "");
     try {
       name = decodeURIComponent(raw);
     } catch {
@@ -196,7 +200,8 @@ export function createOpdsService({
       title: entry?.title || link.title || "",
       format,
     });
-    const type = link.type || getMimeTypeForFormat(format) || blob.type || "application/octet-stream";
+    const type =
+      link.type || getMimeTypeForFormat(format) || blob.type || "application/octet-stream";
     if (typeof File !== "function") {
       throw new OpdsError("unsupported", "Este navegador no permite crear archivos para importar.");
     }
