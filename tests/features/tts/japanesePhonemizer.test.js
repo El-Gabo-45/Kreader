@@ -193,4 +193,66 @@ describe("japanesePhonemizer", () => {
       loadJapanesePhonemizer({ baseUrl: "https://example.test/ja/", fetchImpl: null }),
     ).rejects.toThrow(/fetch/);
   });
+
+  it("rechaza HTML del servidor en lugar de evaluarlo como JavaScript o WASM", async () => {
+    const base = "https://example.test/tts-runtime/ja/";
+    const html = "<!doctype html><html><body>fallback de Vite</body></html>";
+    const glue = `
+      export class Frontend {
+        constructor() { globalThis.__jaShouldNotLoad = true; }
+        analyze() { return JSON.stringify([[], []]); }
+        free() {}
+      }
+      async function __wbg_init() {}
+      export { initSync, __wbg_init as default };
+    `;
+    const okBytes = (bytes) => ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () =>
+        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    });
+    const gz = gzipSync(Uint8Array.from([1, 2, 3]));
+    const makeFetch =
+      ({ htmlUrl }) =>
+      async (url) => {
+        if (url === `${base}frontend.js`) {
+          if (htmlUrl === url) {
+            return { ok: true, status: 200, text: async () => html };
+          }
+          return { ok: true, status: 200, text: async () => glue };
+        }
+        if (url === `${base}frontend_bg.wasm`) {
+          if (htmlUrl === url) {
+            return {
+              ok: true,
+              status: 200,
+              headers: { get: () => "text/html; charset=utf-8" },
+              arrayBuffer: async () => new TextEncoder().encode(html).buffer,
+            };
+          }
+          return okBytes(Uint8Array.from([0, 97, 115, 109]));
+        }
+        if (JAPANESE_DICT_FILES.some((name) => url === `${base}${name}.gz`)) {
+          return okBytes(gz);
+        }
+        return { ok: false, status: 404 };
+      };
+
+    await expect(
+      loadJapanesePhonemizer({
+        baseUrl: base,
+        fetchImpl: makeFetch({ htmlUrl: `${base}frontend.js` }),
+      }),
+    ).rejects.toThrow(/devolvió HTML/);
+    expect(globalThis.__jaShouldNotLoad).toBeUndefined();
+
+    await expect(
+      loadJapanesePhonemizer({
+        baseUrl: base,
+        fetchImpl: makeFetch({ htmlUrl: `${base}frontend_bg.wasm` }),
+      }),
+    ).rejects.toThrow(/devolvió HTML/);
+    expect(globalThis.__jaShouldNotLoad).toBeUndefined();
+  });
 });

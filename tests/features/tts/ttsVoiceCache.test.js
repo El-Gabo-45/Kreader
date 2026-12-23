@@ -224,6 +224,57 @@ describe("ttsVoiceCache", () => {
     await expect(loading).rejects.toMatchObject({ name: "AbortError" });
   });
 
+  it("rechaza respuestas HTML de los assets y no las guarda en la caché", async () => {
+    const cacheStorage = new MemoryCacheStorage();
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: {
+        get: (name) => (name.toLowerCase() === "content-type" ? "text/html; charset=utf-8" : null),
+      },
+      body: null,
+      arrayBuffer: async () => new TextEncoder().encode("<!doctype html><html></html>").buffer,
+    }));
+    const voiceCache = createTtsVoiceCache({ fetchImpl, cacheStorage, baseUrl: BASE });
+    await expect(voiceCache.load(voice)).rejects.toThrow(/devolvió HTML/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await voiceCache.has(voice)).toBe(false);
+
+    const bodyOnlyCache = createTtsVoiceCache({
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: () => null },
+        body: null,
+        arrayBuffer: async () => new TextEncoder().encode("<!DOCTYPE html><html></html>").buffer,
+      }),
+      cacheStorage: new MemoryCacheStorage(),
+      baseUrl: BASE,
+    });
+    await expect(bodyOnlyCache.load(voice)).rejects.toThrow(/devolvió HTML/);
+  });
+
+  it("descarta entradas HTML envenenadas en la caché y vuelve a descargar la voz", async () => {
+    const cacheStorage = new MemoryCacheStorage();
+    const assets = resolveVoiceAssetUrls(voice, BASE);
+    const cache = await cacheStorage.open(TTS_VOICE_CACHE_NAME);
+    await cache.put(
+      assets[0].url,
+      new Response("<!doctype html><html></html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      }),
+    );
+    const fetchImpl = vi.fn(async () =>
+      makeFetchResponse([new Uint8Array([1, 2, 3])], { total: 3 }),
+    );
+    const voiceCache = createTtsVoiceCache({ fetchImpl, cacheStorage, baseUrl: BASE });
+    const loaded = await voiceCache.load(voice);
+    expect(new Uint8Array(loaded.model)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(new Uint8Array(loaded.tokens)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it("acepta vistas tipadas pequeñas al transferir modelos", async () => {
     const cacheStorage = new MemoryCacheStorage();
     const voiceCache = createTtsVoiceCache({

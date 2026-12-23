@@ -181,12 +181,38 @@ export function prepareJapaneseGlue(source) {
   return `${transformed}\n; return { init: __wbg_init, Frontend };`;
 }
 
+const HTML_PREFIX_RE = /^\s*<(?:!doctype\s+html|html[\s>])/i;
+
+function isHtmlResponse(response) {
+  const contentType = String(response?.headers?.get?.("content-type") || "").toLowerCase();
+  return contentType.includes("text/html");
+}
+
+function isHtmlBytes(bytes) {
+  if (!bytes || bytes.byteLength === 0) return false;
+  const prefix = new TextDecoder("utf-8").decode(
+    bytes.subarray(0, Math.min(bytes.byteLength, 512)),
+  );
+  return HTML_PREFIX_RE.test(prefix);
+}
+
+function htmlAssetError(url) {
+  return new Error(
+    `El servidor devolvió HTML en lugar de un recurso del fonemizador japonés: ${url}. ` +
+      "Comprueba que los archivos existan en tts-runtime/ja/ (npm run prepare:tts-assets).",
+  );
+}
+
 async function fetchText(url, fetchImpl) {
   const response = await fetchImpl(url, { credentials: "same-origin" });
   if (!response.ok) {
     throw new Error(`No se pudo cargar el fonemizador japonés (${response.status}): ${url}`);
   }
-  return response.text();
+  const text = await response.text();
+  if (isHtmlResponse(response) || HTML_PREFIX_RE.test(text)) {
+    throw htmlAssetError(url);
+  }
+  return text;
 }
 
 async function fetchBytes(url, fetchImpl) {
@@ -198,7 +224,11 @@ async function fetchBytes(url, fetchImpl) {
     error.status = response.status;
     throw error;
   }
-  return new Uint8Array(await response.arrayBuffer());
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (isHtmlResponse(response) || isHtmlBytes(bytes)) {
+    throw htmlAssetError(url);
+  }
+  return bytes;
 }
 
 function concatBuffers(parts) {

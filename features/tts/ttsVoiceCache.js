@@ -6,6 +6,28 @@
 
 export const TTS_VOICE_CACHE_NAME = "kreader-tts-voices-v1";
 
+const HTML_PREFIX_RE = /^\s*<(?:!doctype\s+html|html[\s>])/i;
+
+function isHtmlResponse(response) {
+  const contentType = String(response?.headers?.get?.("content-type") || "").toLowerCase();
+  return contentType.includes("text/html");
+}
+
+function isHtmlBuffer(buffer) {
+  if (!buffer || buffer.byteLength === 0) return false;
+  const prefix = new TextDecoder("utf-8").decode(
+    new Uint8Array(buffer, 0, Math.min(buffer.byteLength, 512)),
+  );
+  return HTML_PREFIX_RE.test(prefix);
+}
+
+function missingVoiceAssetMessage(asset, voice) {
+  return (
+    `No se pudo descargar ${asset.asset} de «${voice.name}»: el servidor devolvió HTML ` +
+    "en lugar del archivo. Comprueba que la voz esté preparada en el servidor."
+  );
+}
+
 function defaultBaseUrl() {
   if (typeof document !== "undefined" && document.baseURI) return document.baseURI;
   if (typeof location !== "undefined" && location.href) return location.href;
@@ -96,17 +118,37 @@ export function createTtsVoiceCache({
     return cachePromise;
   }
 
+  async function deleteCachedAsset(url) {
+    memory.delete(url);
+    const cache = await getCache();
+    if (cache) {
+      try {
+        await cache.delete(url);
+      } catch (error) {
+        console.warn("No se pudo eliminar la voz de Cache Storage:", error);
+      }
+    }
+  }
+
   async function readCached(url) {
     const cache = await getCache();
     if (cache) {
       try {
         const response = await cache.match(url);
-        if (response) return response.arrayBuffer();
+        if (response) {
+          const buffer = await response.arrayBuffer();
+          if (!isHtmlBuffer(buffer)) return buffer;
+          await deleteCachedAsset(url);
+        }
       } catch (error) {
         console.warn("No se pudo leer la voz desde Cache Storage:", error);
       }
     }
-    if (memory.has(url)) return toArrayBuffer(memory.get(url));
+    if (memory.has(url)) {
+      const buffer = toArrayBuffer(memory.get(url));
+      if (!isHtmlBuffer(buffer)) return buffer;
+      memory.delete(url);
+    }
     return null;
   }
 
@@ -184,6 +226,9 @@ export function createTtsVoiceCache({
               "Comprueba que la voz esté preparada en el servidor.",
           );
         }
+        if (isHtmlResponse(response)) {
+          throw new Error(missingVoiceAssetMessage(asset, voice));
+        }
         try {
           buffer = await readResponseWithProgress(response, {
             signal,
@@ -200,6 +245,9 @@ export function createTtsVoiceCache({
             throw new DOMException("Descarga cancelada", "AbortError");
           }
           throw error;
+        }
+        if (isHtmlBuffer(buffer)) {
+          throw new Error(missingVoiceAssetMessage(asset, voice));
         }
         await storeCached(asset, buffer);
       } else {
@@ -220,16 +268,8 @@ export function createTtsVoiceCache({
 
   async function deleteVoice(voice) {
     const assets = resolveVoiceAssetUrls(voice, baseUrl);
-    const cache = await getCache();
     for (const asset of assets) {
-      memory.delete(asset.url);
-      if (cache) {
-        try {
-          await cache.delete(asset.url);
-        } catch (error) {
-          console.warn("No se pudo eliminar la voz de Cache Storage:", error);
-        }
-      }
+      await deleteCachedAsset(asset.url);
     }
     return true;
   }

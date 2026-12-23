@@ -539,6 +539,66 @@ describe("tts.worker", () => {
     expect(worker.fetchMock).toHaveBeenCalledTimes(8);
   });
 
+  it("rechaza HTML del servidor al cargar el runtime y permite reintentar", async () => {
+    let returnHtml = true;
+    const fetchMap = makeFetchMap();
+    const worker = await loadWorker({
+      fetchMap,
+      fetchImpl: async (url) => {
+        if (returnHtml && url.endsWith("sherpa-onnx-wasm-main-tts.js")) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => "text/html" },
+            text: async () => "<!doctype html><html><body>fallback</body></html>",
+          };
+        }
+        return makeContentResponse(fetchMap[url]);
+      },
+    });
+    const failed = await worker.send(initMessage());
+    expect(failed.message.type).toBe("error");
+    expect(failed.message.message).toContain("devolvió HTML");
+    expect(failed.message.message).not.toContain("Unexpected token");
+
+    returnHtml = false;
+    const ready = await worker.send(initMessage({ id: 2 }));
+    expect(ready.message).toMatchObject({ id: 2, type: "ready" });
+  });
+
+  it("informa de HTML en los assets japoneses y permite reintentar la carga", async () => {
+    const fetchMap = makeJapaneseFetchMap();
+    let returnHtml = true;
+    const worker = await loadWorker({
+      fetchMap,
+      fetchImpl: async (url) => {
+        if (returnHtml && url === `${RUNTIME_BASE}ja/frontend.js`) {
+          return {
+            ok: true,
+            status: 200,
+            text: async () => "<!doctype html><html><body>fallback</body></html>",
+          };
+        }
+        return makeContentResponse(fetchMap[url]);
+      },
+    });
+    const japaneseVoice = {
+      id: "ja-JP-kokoro-medium",
+      name: "Kokoro",
+      language: "ja-JP",
+      phonemeVoice: "ja",
+      inference: {},
+    };
+    const failed = await worker.send(initMessage({ id: 20, voice: japaneseVoice }));
+    expect(failed.message.type).toBe("error");
+    expect(failed.message.message).toContain("devolvió HTML");
+    expect(failed.message.message).not.toContain("Unexpected token");
+
+    returnHtml = false;
+    const ready = await worker.send(initMessage({ id: 21, voice: japaneseVoice }));
+    expect(ready.message).toMatchObject({ id: 21, type: "ready" });
+  });
+
   it("informa de errores HTTP al cargar el runtime y de módulos que abortan", async () => {
     const worker = await loadWorker({
       fetchMap: makeFetchMap({

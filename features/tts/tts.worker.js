@@ -31,7 +31,15 @@ async function fetchText(url) {
   if (!response.ok) {
     throw new Error(`No se pudo cargar el runtime TTS (${response.status}): ${url}`);
   }
-  return response.text();
+  const text = await response.text();
+  const contentType = String(response.headers?.get?.("content-type") || "").toLowerCase();
+  if (contentType.includes("text/html") || /^\s*<(?:!doctype\s+html|html[\s>])/i.test(text)) {
+    throw new Error(
+      `El servidor devolvió HTML en lugar del recurso TTS: ${url}. ` +
+        "Comprueba que el runtime esté preparado con npm run prepare:tts-assets.",
+    );
+  }
+  return text;
 }
 
 function loadEmscriptenModule(glueSource, Module, urlForError) {
