@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
-import { initSidebarMenu } from "../../../features/navigation/sidebarMenu.js";
+import {
+  createEpubPreviewMarkup,
+  initSidebarMenu,
+} from "../../../features/navigation/sidebarMenu.js";
 
 function setupDom() {
   document.body.innerHTML = `
@@ -331,6 +334,256 @@ describe("sidebarMenu", () => {
     } finally {
       globalThis.IntersectionObserver = originalObserver;
     }
+  });
+
+  it("comparte la carga y el HTML de cada sección entre sus páginas y libera una sola vez", async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        this.callback([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () =>
+        `<html><head><link rel="stylesheet" href="blob:css"/></head><body><section><h1>Capítulo 1</h1><img src="blob:img" alt=""/><p>${"Texto de prueba ".repeat(400)}</p></section></body></html>`,
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const sections = [
+        { load: vi.fn(async () => "blob:sec-1"), unload: vi.fn() },
+        { load: vi.fn(async () => "blob:sec-2"), unload: vi.fn() },
+      ];
+      const view = {
+        book: { sections },
+        getProgressOf: (index) => ({ tocItem: { label: `Capítulo ${index + 1}` } }),
+      };
+      const pdf = {
+        type: "epub",
+        totalPages: 5,
+        getCurrentPage: () => 1,
+        getView: () => view,
+        getPageLocation: (page) =>
+          page <= 3 ? { section: 0, localPage: page } : { section: 1, localPage: page - 3 },
+      };
+      menu = initSidebarMenu({ pdf });
+
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      await flush();
+
+      expect(sections[0].load).toHaveBeenCalledTimes(1);
+      expect(sections[1].load).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      const frames = Array.from(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame"));
+      expect(frames).toHaveLength(5);
+      expect(frames[0].getAttribute("sandbox")).toBe("allow-same-origin");
+      expect(frames[0].hasAttribute("src")).toBe(false);
+
+      const previewDoc = frames[0].contentDocument;
+      expect(previewDoc?.querySelector('link[href="blob:css"]')).not.toBeNull();
+      expect(previewDoc?.querySelector('img[src="blob:img"]')).not.toBeNull();
+      expect(previewDoc?.body?.textContent?.length).toBeLessThanOrEqual(2400);
+
+      dom.button.click();
+      expect(sections[0].unload).toHaveBeenCalledTimes(1);
+      expect(sections[1].unload).toHaveBeenCalledTimes(1);
+      expect(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame")).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
+  it("libera una sección si el menú se cierra antes de que termine de cargar", async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        this.callback([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    let resolveLoad;
+    const loadPromise = new Promise((resolve) => {
+      resolveLoad = resolve;
+    });
+
+    try {
+      const sections = [{ load: vi.fn(() => loadPromise), unload: vi.fn() }];
+      const view = {
+        book: { sections },
+        getProgressOf: () => ({ tocItem: { label: "Capítulo 1" } }),
+      };
+      const pdf = {
+        type: "epub",
+        totalPages: 1,
+        getCurrentPage: () => 1,
+        getView: () => view,
+        getPageLocation: () => ({ section: 0, localPage: 1 }),
+      };
+      menu = initSidebarMenu({ pdf });
+
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      expect(sections[0].load).toHaveBeenCalledTimes(1);
+
+      dom.button.click();
+      resolveLoad("blob:sec-1");
+      await flush();
+      await flush();
+
+      expect(sections[0].unload).toHaveBeenCalledTimes(1);
+      expect(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame")).toHaveLength(0);
+    } finally {
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
+  it("reutiliza una carga pendiente si el submenú se reabre antes de que termine", async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        this.callback([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    let resolveLoad;
+    const loadPromise = new Promise((resolve) => {
+      resolveLoad = resolve;
+    });
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "<html><body><p>Capítulo 1</p></body></html>",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const sections = [{ load: vi.fn(() => loadPromise), unload: vi.fn() }];
+      const view = {
+        book: { sections },
+        getProgressOf: () => ({ tocItem: { label: "Capítulo 1" } }),
+      };
+      const pdf = {
+        type: "epub",
+        totalPages: 1,
+        getCurrentPage: () => 1,
+        getView: () => view,
+        getPageLocation: () => ({ section: 0, localPage: 1 }),
+      };
+      menu = initSidebarMenu({ pdf });
+
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      expect(sections[0].load).toHaveBeenCalledTimes(1);
+
+      dom.button.click();
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      expect(sections[0].load).toHaveBeenCalledTimes(1);
+
+      resolveLoad("blob:sec-1");
+      await flush();
+      await flush();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const frames = dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame");
+      expect(frames).toHaveLength(1);
+      expect(frames[0].contentDocument?.body?.textContent).toContain("Capítulo 1");
+
+      dom.button.click();
+      expect(sections[0].unload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
+  it("reintenta cargar una sección si falla y otra apertura la vuelve a pedir", async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        this.callback([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      text: async () => "<html><body><p>Capítulo 1</p></body></html>",
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const load = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("fallo"))
+        .mockResolvedValueOnce("blob:sec-1");
+      const sections = [{ load, unload: vi.fn() }];
+      const view = {
+        book: { sections },
+        getProgressOf: () => ({ tocItem: { label: "Capítulo 1" } }),
+      };
+      const pdf = {
+        type: "epub",
+        totalPages: 1,
+        getCurrentPage: () => 1,
+        getView: () => view,
+        getPageLocation: () => ({ section: 0, localPage: 1 }),
+      };
+      menu = initSidebarMenu({ pdf });
+
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      await flush();
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame")).toHaveLength(0);
+
+      dom.button.click();
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      await flush();
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame")).toHaveLength(1);
+
+      dom.button.click();
+      expect(sections[0].unload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
+  it("recorta el HTML de la vista previa también dentro de contenedores anidados", () => {
+    const html = `<html xmlns="http://www.w3.org/1999/xhtml"><head><link rel="stylesheet" href="blob:css"/></head><body><section epub:type="chapter"><h1>Capítulo</h1><img src="blob:img" alt=""/><p>${"palabra ".repeat(500)}</p><p>Texto que no debe aparecer</p></section></body></html>`;
+    const markup = createEpubPreviewMarkup(html);
+    const doc = new DOMParser().parseFromString(markup, "text/html");
+
+    expect(doc.querySelector('link[href="blob:css"]')).not.toBeNull();
+    expect(doc.querySelector('img[src="blob:img"]')).not.toBeNull();
+    expect(doc.body.textContent.length).toBeLessThanOrEqual(2400);
+    expect(doc.body.textContent).not.toContain("Texto que no debe aparecer");
   });
 
   it("muestra un estado vacío si no hay títulos de capítulos", async () => {

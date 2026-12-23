@@ -1,3 +1,25 @@
+/** 
+ * features/pdf/ocrController.js - Controlador de OCR para PDF.
+ *
+ * Controla la interacción del usuario con el OCR, incluyendo botones y estado.
+ * Controls user interaction with OCR, including buttons and status.
+ *
+ * Exponer en window.__KreaderDebug para usar desde la consola del navegador.
+ * Comandos disponibles:
+ *   __KreaderDebug.quality(page)   - Calidad del texto de una página
+ *   __KreaderDebug.forceOCR(page)  - Forzar OCR en una página
+ *   __KreaderDebug.text(page)      - Texto extraído de una página
+ *   __KreaderDebug.status()        - Estado general del renderizador
+ *   __KreaderDebug.registerRenderer(renderer) - Registrar el renderer PDF actual
+ *   __KreaderDebug.setPageNumber(page) - Establecer la página actual para debug
+ *
+ * Debug tools for the PDF reader.
+ *
+ * Expose on window.__KreaderDebug for use from the browser console.
+ * Available commands:
+ *   __KreaderDebug.quality(page)   - Text quality of a page
+ *   __KreaderDebug.forceOCR(page)  - Force OCR on a page 
+ */
 export function initOCRController({ pdf }) {
   const button = document.getElementById("pdf-ocr-btn");
   const status = document.getElementById("pdf-ocr-status");

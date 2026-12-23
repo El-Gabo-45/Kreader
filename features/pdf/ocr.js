@@ -1,8 +1,13 @@
 /**
  * OCR local de PaddleOCR PP-OCRv5.
+ * Local PaddleOCR PP-OCRv5 OCR.
  *
  * La inferencia se ejecuta en un Web Worker con ONNX Runtime Web (WebGPU si
  * está disponible; WASM como alternativa). Los PDF nunca salen del navegador.
+ * Inference runs in a Web Worker with ONNX Runtime Web (WebGPU if available
+ * ; WASM as a fallback). PDFs never leave the browser.
+ * 
+ * Local PaddleOCR PP-OCRv5.
  */
 
 const OCR_SCALE = 2.2;
@@ -180,6 +185,8 @@ function projectRecords({ records, textLayer, viewport }) {
     span.style.pointerEvents = "auto";
     // Igual que la capa nativa de PDF.js: seleccionable pero transparente,
     // para no tapar ni alterar visualmente la página renderizada.
+    // Same as the native PDF.js layer: selectable but transparent,
+    // so as not to block or visually alter the rendered page.
     span.style.color = "transparent";
     span.style.background = "transparent";
     span.style.padding = "0";

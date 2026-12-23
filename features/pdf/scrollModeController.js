@@ -16,9 +16,11 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
   if (!btn) return;
 
   // Retrocompatibilidad: aceptar url o pdfDoc. Si solo hay url, cargar el PDF.
+  // Backwards compatibility: accept url or pdfDoc. If only url, load the PDF.
   let doc = pdfDoc ?? (pdf?.getPdfDoc ? pdf.getPdfDoc() : null);
   let pdfLoading = null;
   const ensureDoc = async () => {
+    // Soporta proxy/cambio: preferir el doc del renderer cargado actualmente.
     // Support proxy/switching: prefer the currently loaded renderer's doc.
     const fromRenderer = pdf?.getPdfDoc ? pdf.getPdfDoc() : null;
     if (fromRenderer) {
@@ -27,6 +29,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     }
     if (doc) return doc;
     if (!pdfLoading && url) {
+      // Preferir mock global (tests) cuando esté presente, sino importación del módulo.
       // Prefer global mock (tests) when present, else module import.
       const pdfjs = globalThis.pdfjsLib?.getDocument ? globalThis.pdfjsLib : await getPdfjsLib();
       const getDocResult = pdfjs.getDocument(url);
@@ -87,6 +90,9 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
       // Fix shift: PDF.js usa --scale-factor para posicionar los spans del
       // textLayer. Sin esto los spans quedan desplazados respecto a donde
       // getBoundingClientRect los busca al renderizar anotaciones.
+      // Fix shift: PDF.js uses --scale-factor to position the spans of the
+      // textLayer. Without this, the spans are shifted relative to where
+      // getBoundingClientRect looks for them when rendering annotations.
       wrapper.style.setProperty("--scale-factor", scale);
       container.appendChild(wrapper);
     }
@@ -215,6 +221,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     if (!container) return;
 
     // Actualizar --scale-factor en todos los wrappers al hacer zoom
+    // Update --scale-factor on all wrappers when zooming
     container.querySelectorAll("[data-page]").forEach((w) => {
       w.dataset.rendered = "";
       w.style.setProperty("--scale-factor", scale);

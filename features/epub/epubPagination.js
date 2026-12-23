@@ -68,33 +68,62 @@ export function resolveSectionCounts(counts, sections, totalSections) {
 }
 
 export function getTotalPageCount(counts, sections, totalSections) {
-  return resolveSectionCounts(counts, sections, totalSections).reduce(
-    (sum, value) => sum + value,
-    0,
-  );
+  const resolved = resolveSectionCounts(counts, sections, totalSections);
+  let total = 0;
+  for (const value of resolved) total += value;
+  return total;
 }
 
-export function getSectionStartPage(index, counts, sections, totalSections) {
-  const resolved = resolveSectionCounts(counts, sections, totalSections);
+export function getSectionStartPage(index, counts, sections, totalSections, resolvedCounts = null) {
+  const resolved = resolvedCounts ?? resolveSectionCounts(counts, sections, totalSections);
   const safeIndex = Math.min(Math.max(0, index), resolved.length - 1);
   let start = 1;
   for (let current = 0; current < safeIndex; current += 1) start += resolved[current];
   return start;
 }
 
-export function getGlobalPage({ section, localPage, counts, sections, totalSections }) {
+/**
+ * Índice reutilizable de secciones: conteos resueltos, página inicial de cada
+ * sección y total. Evita recalcular y asignar arrays por cada consulta.
+ */
+export function createSectionPageIndex(counts, sections, totalSections) {
+  const resolved = resolveSectionCounts(counts, sections, totalSections);
+  const starts = [];
+  let totalPages = 0;
+  for (let index = 0; index < resolved.length; index += 1) {
+    starts[index] = totalPages + 1;
+    totalPages += resolved[index];
+  }
+  return { resolved, starts, totalPages };
+}
+
+export function getGlobalPage({
+  section,
+  localPage,
+  counts,
+  sections,
+  totalSections,
+  resolvedCounts = null,
+}) {
   const total = Math.max(1, Math.round(Number(totalSections) || sections?.length || 1));
   const safeSection = Math.min(Math.max(0, Math.round(Number(section) || 0)), total - 1);
-  const resolved = resolveSectionCounts(counts, sections, total);
-  const start = getSectionStartPage(safeSection, counts, sections, total);
+  const resolved = resolvedCounts ?? resolveSectionCounts(counts, sections, total);
+  let start = 1;
+  for (let current = 0; current < safeSection; current += 1) start += resolved[current];
   const count = resolved[safeSection];
   const local = Math.min(Math.max(1, Math.round(Number(localPage) || 1)), Math.max(1, count));
   return start + local - 1;
 }
 
-export function resolveGlobalPage({ page, counts, sections, totalSections }) {
+export function resolveGlobalPage({
+  page,
+  counts,
+  sections,
+  totalSections,
+  resolvedCounts = null,
+}) {
   const total = Math.max(1, Math.round(Number(totalSections) || sections?.length || 1));
-  const resolved = resolveSectionCounts(counts, sections, total);
+  const resolved = resolvedCounts ?? resolveSectionCounts(counts, sections, total);
   const totalPages = resolved.reduce((sum, value) => sum + value, 0);
   const requested = Math.round(Number(page) || 1);
   const target = Math.min(Math.max(1, requested), Math.max(1, totalPages));

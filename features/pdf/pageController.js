@@ -14,6 +14,7 @@ export function initPageController({ pdf, totalPages }) {
     const t = typeof totalPages === "number" ? totalPages : pdf?.totalPages;
     const dyn = pdf?.totalPages;
     // Prefer dynamic value from renderer when available (supports doc switching).
+    // Prefer dynamic value from renderer when available (supports doc switching).
     const value = typeof dyn === "number" && dyn > 0 ? dyn : t;
     return typeof value === "number" && value > 0 ? value : 1;
   };
@@ -21,6 +22,7 @@ export function initPageController({ pdf, totalPages }) {
   initUI(elements, getTotal());
   const goTo = (page) => goToPage(page, elements, state, pdf, getTotal());
   const goNext = () => {
+    // EPUB: prefer real page-by-page navigation.
     // EPUB: prefer real page-by-page navigation.
     if (!isScrollMode() && pdf?.type === "epub" && typeof pdf.next === "function") {
       return pdf.next();
@@ -35,6 +37,7 @@ export function initPageController({ pdf, totalPages }) {
   };
   initEvents(elements, state, { goTo, goNext, goPrev });
 
+  // Allow external updates (EPUB relocate, doc switching).
   // Allow external updates (EPUB relocate, doc switching).
   document.addEventListener("kreader:page-sync", (e) => {
     const { page, total } = e.detail || {};
@@ -52,11 +55,13 @@ export function initPageController({ pdf, totalPages }) {
     goTo(startPage);
   } else {
     // EPUB restaura su posición en el renderer antes de inicializar la UI.
+    // EPUB restores its position in the renderer before initializing the UI.
     const total = getTotal();
     const currentPage = clamp(Number(pdf.getCurrentPage?.()) || 1, 1, total);
     const savedPage = loadSavedPage(total, pdf);
     if (currentPage <= 1 && savedPage > 1 && typeof pdf.renderPage === "function") {
       // Respaldo cuando el renderer no aplicó la ubicación guardada.
+      // Fallback when the renderer did not apply the saved location.
       goTo(savedPage);
     } else {
       state.currentPage = currentPage;
@@ -93,6 +98,7 @@ function initEvents(elements, state, { goTo, goNext, goPrev }) {
   const { pageInput, prevBtn, nextBtn } = elements;
 
   // Solo navegar al perder foco o Enter, nunca mientras escribe
+  // Only navigate on blur or Enter, never while typing
   pageInput.addEventListener("blur", () => {
     const page = Number(pageInput.value);
     if (Number.isNaN(page)) {
@@ -108,6 +114,7 @@ function initEvents(elements, state, { goTo, goNext, goPrev }) {
       pageInput.blur();
     }
     // Cancelar cambio con Escape
+    // Cancel change with Escape
     if (e.key === "Escape") {
       pageInput.value = state.currentPage;
       pageInput.blur();
@@ -115,6 +122,7 @@ function initEvents(elements, state, { goTo, goNext, goPrev }) {
   });
 
   // Evitar que el scroll robe el foco del input en modo scroll
+  // Prevent sroll from stealing focus from the input in scroll mode
   pageInput.addEventListener("mousedown", (e) => {
     e.stopPropagation();
   });

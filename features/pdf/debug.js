@@ -7,6 +7,19 @@
  *   __KreaderDebug.forceOCR(page)  - Forzar OCR en una página
  *   __KreaderDebug.text(page)      - Texto extraído de una página
  *   __KreaderDebug.status()        - Estado general del renderizador
+ *   __KreaderDebug.registerRenderer(renderer) - Registrar el renderer PDF actual
+ *   __KreaderDebug.setPageNumber(page) - Establecer la página actual para debug
+ * 
+ * Debug tools for the PDF reader.
+ *
+ * Expose on window.__KreaderDebug for use from the browser console.
+ * Available commands:
+ *   __KreaderDebug.quality(page)   - Text quality of a page
+ *   __KreaderDebug.forceOCR(page)  - Force OCR on a page
+ *   __KreaderDebug.text(page)      - Extracted text of a page
+ *   __KreaderDebug.status()        - Overall renderer status
+ *   __KreaderDebug.registerRenderer(renderer) - Register the current PDF renderer
+ *   __KreaderDebug.setPageNumber(page) - Set the current page for debug
  */
 
 import { getPageTextQuality } from "./pageRenderer.js";
@@ -94,6 +107,7 @@ export async function forceOCR(pageNumber) {
     console.log(`[DEBUG] Texto antes del OCR (página ${pageNumber}):`, before.substring(0, 200));
 
     // Primero limpiar caracteres de control del texto embebido
+    // First clean control characters from embedded text
     const cleaned = cleanTextLayer(textLayer);
     console.log(
       `[DEBUG] Limpieza: ${cleaned.cleaned} spans limpiados, ${cleaned.removed} eliminados`,

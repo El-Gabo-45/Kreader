@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vite-plus/test";
 import {
   buildSectionPageRanges,
+  createSectionPageIndex,
   getGlobalPage,
   getSectionStartPage,
   getTotalPageCount,
@@ -79,5 +80,27 @@ describe("epubPagination", () => {
       { index: 0, startPage: 1, pages: 10, endPage: 10 },
       { index: 1, startPage: 11, pages: 7, endPage: 17 },
     ]);
+  });
+
+  it("reutiliza un índice con conteos resueltos, inicios y total", () => {
+    const index = createSectionPageIndex(
+      [10, null, null],
+      [{ size: 1000 }, { size: 500 }, { size: 2000 }],
+      3,
+    );
+    expect(index.resolved).toEqual([10, 5, 20]);
+    expect(index.starts).toEqual([1, 11, 16]);
+    expect(index.totalPages).toBe(35);
+    expect(
+      getGlobalPage({
+        section: 1,
+        localPage: 2,
+        resolvedCounts: index.resolved,
+        totalSections: 3,
+      }),
+    ).toBe(12);
+    expect(
+      resolveGlobalPage({ page: 17, resolvedCounts: index.resolved, totalSections: 3 }),
+    ).toMatchObject({ section: 2, localPage: 2, sectionPages: 20, page: 17, totalPages: 35 });
   });
 });

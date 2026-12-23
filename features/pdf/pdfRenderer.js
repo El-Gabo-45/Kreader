@@ -1,8 +1,31 @@
 /**
  * features/pdf/pdfRenderer.js - Fachada del renderizador PDF.
+ * features/pdf/pdfRenderer.js - PDF renderer facade.
  *
  * Orquesta document.js (carga) y pageRenderer.js (render)
  * exponiendo una API unificada para el resto de la aplicación.
+ * Orchestrates document.js (loading) and pageRenderer.js (rendering)
+ * exposing a unified API for the rest of the application.
+ *
+ * Exponer en window.__KreaderDebug para usar desde la consola del navegador.
+ * Comandos disponibles:
+ *   __KreaderDebug.quality(page)   - Calidad del texto de una página
+ *   __KreaderDebug.forceOCR(page)  - Forzar OCR en una página
+ *   __KreaderDebug.text(page)      - Texto extraído de una página
+ *   __KreaderDebug.status()        - Estado general del renderizador
+ *   __KreaderDebug.registerRenderer(renderer) - Registrar el renderer PDF actual
+ *   __KreaderDebug.setPageNumber(page) - Establecer la página actual para debug
+ *
+ * Debug tools for the PDF reader.
+ *
+ * Expose on window.__KreaderDebug for use from the browser console.
+ * Available commands:
+ *   __KreaderDebug.quality(page)   - Text quality of a page
+ *   __KreaderDebug.forceOCR(page)  - Force OCR on a page 
+ *   __KreaderDebug.text(page)      - Extracted text of a page
+ *   __KreaderDebug.status()        - Overall renderer status
+ *   __KreaderDebug.registerRenderer(renderer) - Register the current PDF renderer
+ *   __KreaderDebug.setPageNumber(page) - Set the current page for debug
  */
 
 import { loadPDF } from "./document.js";

@@ -48,6 +48,9 @@ function isCancelled(error) {
 /**
  * Implementación ligera de renderTextLayer (no exportada por pdf.js 6.x core).
  * Crea spans posicionados absolutamente para cada fragmento de texto embebido.
+ * 
+ * Lightweight implementation of renderTextLayer (not exported by pdf.js 6.x core).
+ * Creates absolutely positioned spans for each embedded text fragment.
  */
 export function renderTextLayer({ textContentSource, container, viewport }) {
   const fragment = document.createDocumentFragment();
@@ -63,10 +66,12 @@ export function renderTextLayer({ textContentSource, container, viewport }) {
     const [va, _vb, vc, vd, ve, vf] = viewport.transform || [1, 0, 0, 1, 0, 0];
 
     // Convertir origen del texto al espacio de pantalla usando el transform del viewport
+    // Convert text origin to screen space using the viewport transform
     const x = va * te + vc * tf + ve;
     const y = _vb * te + vd * tf + vf;
 
     // Escala del texto combinando el transform del item con el del viewport
+    // Text scale combining the item transform with the viewport transform
     const scaleX = va * ta;
     const scaleY = vd * td;
 
@@ -92,6 +97,9 @@ export function renderTextLayer({ textContentSource, container, viewport }) {
 /**
  * Renderiza una página PDF al canvas y construye el text layer nativo.
  * Sin OCR automático: el texto seleccionable viene directamente de PDF.js.
+ * 
+ * Renders a PDF page to the canvas and builds the native text layer.
+ * Without automatic OCR: selectable text comes directly from PDF.js.
  */
 export async function renderPage({
   pageNumber,
@@ -107,6 +115,7 @@ export async function renderPage({
     activeTask?.cancel?.();
   } catch {
     // PDF.js puede terminar el render entre la comprobación y cancel().
+    // PDF.js may finish the render between the check and cancel().
   }
   activeTask = null;
 
@@ -180,7 +189,9 @@ export async function renderPage({
   return true;
 }
 
-/** OCR manual bajo demanda para una página ya renderizada. */
+/** OCR manual bajo demanda para una página ya renderizada. 
+ *  OCR on-demand for a page that has already been rendered.
+*/
 export async function runOCRForPage({
   pageNumber,
   pdfDoc,

@@ -3,6 +3,195 @@ import { clampPageNumber, flattenTocEntries } from "./navigationModel.js";
 const VISIBLE_CLASS = "toolbar__popup--visible";
 const ACTIVE_PAGE_CLASS = "toolbar__popup__page-item--active";
 const EMPTY_CLASS = "toolbar__popup__navigation-empty";
+const EPUB_PREVIEW_MAX_CHARS = 2400;
+const EPUB_PREVIEW_MAX_BLOCKS = 24;
+const EPUB_PREVIEW_MAX_ELEMENTS = 120;
+const EPUB_PREVIEW_SKIP_TAGS = new Set(["script", "iframe", "object", "embed"]);
+const EPUB_PREVIEW_LEAF_TAGS = new Set(["img", "svg", "video", "canvas"]);
+const EPUB_PREVIEW_VOID_TAGS = new Set(["br", "hr", "wbr"]);
+const EPUB_PREVIEW_INLINE_TAGS = new Set([
+  "a",
+  "abbr",
+  "b",
+  "bdi",
+  "bdo",
+  "cite",
+  "code",
+  "data",
+  "del",
+  "dfn",
+  "em",
+  "i",
+  "ins",
+  "kbd",
+  "mark",
+  "q",
+  "ruby",
+  "rp",
+  "rt",
+  "s",
+  "samp",
+  "small",
+  "span",
+  "strong",
+  "sub",
+  "sup",
+  "time",
+  "u",
+  "var",
+]);
+
+function prunePreviewNode(node, budget) {
+  if (node.nodeType === 3) {
+    const text = node.textContent || "";
+    if (!text) return false;
+    if (!text.trim()) return true;
+    const remaining = EPUB_PREVIEW_MAX_CHARS - budget.chars;
+    if (remaining <= 0) {
+      budget.done = true;
+      return false;
+    }
+    if (text.length > remaining) {
+      node.textContent = text.slice(0, remaining);
+      budget.chars = EPUB_PREVIEW_MAX_CHARS;
+      budget.done = true;
+    } else {
+      budget.chars += text.length;
+    }
+    return true;
+  }
+  if (node.nodeType !== 1) return false;
+
+  const tag = node.localName?.toLowerCase() ?? "";
+  if (tag === "style") return true;
+  if (EPUB_PREVIEW_SKIP_TAGS.has(tag)) return false;
+  if (budget.elements >= EPUB_PREVIEW_MAX_ELEMENTS) {
+    budget.done = true;
+    return false;
+  }
+  budget.elements += 1;
+
+  if (EPUB_PREVIEW_LEAF_TAGS.has(tag)) {
+    budget.blocks += 1;
+    if (budget.blocks > EPUB_PREVIEW_MAX_BLOCKS) {
+      budget.done = true;
+      return false;
+    }
+    return true;
+  }
+  if (EPUB_PREVIEW_VOID_TAGS.has(tag)) return true;
+
+  if (!EPUB_PREVIEW_INLINE_TAGS.has(tag)) {
+    budget.blocks += 1;
+    if (budget.blocks > EPUB_PREVIEW_MAX_BLOCKS) {
+      budget.done = true;
+      return false;
+    }
+  }
+
+  let keptChild = false;
+  for (const child of Array.from(node.childNodes)) {
+    if (budget.done) {
+      child.remove();
+      continue;
+    }
+    if (prunePreviewNode(child, budget)) keptChild = true;
+    else child.remove();
+  }
+  return keptChild;
+}
+
+export function createEpubPreviewMarkup(html) {
+  if (!html) return "";
+  try {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const body = doc.body;
+    if (!body) return html;
+    const budget = { chars: 0, blocks: 0, elements: 0, done: false };
+    for (const child of Array.from(body.childNodes)) {
+      if (budget.done || !prunePreviewNode(child, budget)) child.remove();
+    }
+    return `<!DOCTYPE html>${doc.documentElement.outerHTML}`;
+  } catch {
+    return html;
+  }
+}
+
+// Caché de secciones cargadas para las miniaturas. Se comparte entre aperturas
+// del submenú para reutilizar una carga pendiente y se libera al quedar en desuso.
+const epubPreviewEntries = new Map();
+
+function unloadEpubPreviewEntry(entry) {
+  if (!entry?.loaded) return;
+  entry.loaded = false;
+  try {
+    entry.section.unload?.();
+  } catch {
+    // ignorar errores al liberar la sección
+  }
+}
+
+function disposeEpubPreviewEntry(entry) {
+  if (!entry || entry.refs > 0 || entry.pending) return;
+  if (epubPreviewEntries.get(entry.section) === entry) {
+    epubPreviewEntries.delete(entry.section);
+  }
+}
+
+function releaseEpubPreviewEntry(entry) {
+  if (!entry) return;
+  entry.refs = Math.max(0, entry.refs - 1);
+  if (entry.refs > 0) return;
+  // Si la carga sigue pendiente se libera al terminar para no dejar recursos.
+  if (entry.pending) return;
+  entry.promise = null;
+  unloadEpubPreviewEntry(entry);
+  disposeEpubPreviewEntry(entry);
+}
+
+function getEpubPreviewEntry(section) {
+  let entry = epubPreviewEntries.get(section);
+  if (!entry) {
+    entry = { section, refs: 0, loaded: false, pending: false, promise: null };
+    epubPreviewEntries.set(section, entry);
+  }
+  return entry;
+}
+
+function getEpubPreviewPromise(entry) {
+  if (!entry.promise) {
+    entry.pending = true;
+    entry.promise = (async () => {
+      try {
+        const src = await entry.section.load?.();
+        entry.loaded = true;
+        if (!src) return { src: "", markup: "" };
+        if (entry.refs === 0) return { src, markup: "" };
+
+        let markup = "";
+        try {
+          if (typeof fetch === "function") {
+            const response = await fetch(src);
+            if (response?.ok) {
+              markup = createEpubPreviewMarkup(await response.text());
+            }
+          }
+        } catch {
+          markup = "";
+        }
+        return { src, markup };
+      } finally {
+        entry.pending = false;
+        if (entry.refs === 0) {
+          entry.promise = null;
+          unloadEpubPreviewEntry(entry);
+          disposeEpubPreviewEntry(entry);
+        }
+      }
+    })();
+  }
+  return entry.promise;
+}
 
 /**
  * Menú desplegable del botón de la izquierda con dos submenús:
@@ -27,6 +216,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
   let viewToken = 0;
   let activeObserver = null;
   let currentSubmenu = "root";
+  let activePageItem = null;
+  const pageItemsByNumber = new Map();
   const previewCleanups = new Set();
 
   function isOpen() {
@@ -43,7 +234,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
   }
 
   function releasePreviews() {
-    for (const cleanup of previewCleanups) {
+    for (const cleanup of Array.from(previewCleanups)) {
       try {
         cleanup();
       } catch {
@@ -232,6 +423,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     disconnectObserver();
     releasePreviews();
     pagesGrid.replaceChildren();
+    activePageItem = null;
+    pageItemsByNumber.clear();
 
     const total = getTotalPages();
     if (pagesCount) {
@@ -246,6 +439,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     const current = getCurrentPage();
     const pendingPdfThumbnails = new Map();
     const pendingEpubThumbnails = new Map();
+    const sectionLabels = new Map();
+    const fragment = document.createDocumentFragment();
 
     for (let page = 1; page <= total; page += 1) {
       const cell = document.createElement("div");
@@ -258,13 +453,21 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       item.className = "toolbar__popup__page-item";
       item.dataset.page = String(page);
       const pageLocation = isEpub ? getEpubPageLocation(page) : null;
-      const sectionLabel = isEpub ? getEpubSectionLabel(pageLocation.section) : "";
+      let sectionLabel = "";
+      if (isEpub) {
+        if (!sectionLabels.has(pageLocation.section)) {
+          sectionLabels.set(pageLocation.section, getEpubSectionLabel(pageLocation.section));
+        }
+        sectionLabel = sectionLabels.get(pageLocation.section) ?? "";
+      }
       const accessibleLabel = sectionLabel ? `Page ${page}: ${sectionLabel}` : `Page ${page}`;
       item.setAttribute("aria-label", accessibleLabel);
       item.title = accessibleLabel;
+      pageItemsByNumber.set(page, item);
       if (page === current) {
         item.classList.add(ACTIVE_PAGE_CLASS);
         item.setAttribute("aria-current", "page");
+        activePageItem = item;
       }
 
       const thumb = document.createElement("span");
@@ -290,8 +493,9 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
       item.append(thumb, number);
       cell.appendChild(item);
-      pagesGrid.appendChild(cell);
+      fragment.appendChild(cell);
     }
+    pagesGrid.appendChild(fragment);
 
     if (isEpub) loadEpubThumbnails(pendingEpubThumbnails, token);
     else loadPdfThumbnails(pendingPdfThumbnails, token);
@@ -369,20 +573,11 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     const section = getEpubSection(location.section);
     if (!section || typeof section.load !== "function") return;
 
+    const entry = getEpubPreviewEntry(section);
+    entry.refs += 1;
+
     let frame = null;
     let released = false;
-    let loaded = false;
-    let unloaded = false;
-
-    const unload = () => {
-      if (!loaded || unloaded) return;
-      unloaded = true;
-      try {
-        section.unload?.();
-      } catch {
-        // ignorar errores al liberar la sección
-      }
-    };
 
     const release = () => {
       if (released) return;
@@ -392,16 +587,15 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
         frame.remove();
         frame = null;
       }
-      unload();
+      releaseEpubPreviewEntry(entry);
     };
 
     previewCleanups.add(release);
 
     try {
-      const src = await section.load();
-      loaded = true;
+      const { src, markup } = await getEpubPreviewPromise(entry);
       if (released || token !== viewToken || !thumb.isConnected) {
-        unload();
+        release();
         return;
       }
       if (!src) {
@@ -416,15 +610,12 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       frame.setAttribute("sandbox", "allow-same-origin");
       frame.setAttribute("scrolling", "no");
       frame.title = "";
-      frame.addEventListener(
-        "load",
-        () => {
-          if (released) return;
-          thumb.classList.add("toolbar__popup__page-thumb--loaded");
-          placeholder?.remove();
-        },
-        { once: true },
-      );
+      const markLoaded = () => {
+        if (released) return;
+        thumb.classList.add("toolbar__popup__page-thumb--loaded");
+        placeholder?.remove();
+      };
+      frame.addEventListener("load", markLoaded, { once: true });
       frame.addEventListener(
         "error",
         () => {
@@ -433,7 +624,23 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
         { once: true },
       );
       thumb.appendChild(frame);
-      frame.src = src;
+
+      let written = false;
+      if (markup) {
+        try {
+          const doc = frame.contentDocument;
+          if (doc) {
+            doc.open("text/html", "replace");
+            doc.write(markup);
+            doc.close();
+            written = true;
+          }
+        } catch {
+          written = false;
+        }
+      }
+      if (written) markLoaded();
+      else frame.src = src;
     } catch {
       release();
     }
@@ -629,13 +836,13 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
   function updateActivePage(pageNumber) {
     if (!pagesGrid) return;
-    const current = Number(pageNumber);
-    pagesGrid.querySelectorAll(".toolbar__popup__page-item[data-page]").forEach((item) => {
-      const isActive = Number(item.dataset.page) === current;
-      item.classList.toggle(ACTIVE_PAGE_CLASS, isActive);
-      if (isActive) item.setAttribute("aria-current", "page");
-      else item.removeAttribute("aria-current");
-    });
+    const next = pageItemsByNumber.get(Math.round(Number(pageNumber))) ?? null;
+    if (next === activePageItem) return;
+    activePageItem?.classList.remove(ACTIVE_PAGE_CLASS);
+    activePageItem?.removeAttribute("aria-current");
+    activePageItem = next;
+    activePageItem?.classList.add(ACTIVE_PAGE_CLASS);
+    activePageItem?.setAttribute("aria-current", "page");
   }
 
   function onButtonClick(event) {

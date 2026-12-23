@@ -1,13 +1,10 @@
 import "foliate-js/view.js";
 import { setupEpubAnnotations } from "./epubAnnotations.js";
+import { createEpubPageMeasurer } from "./epubPageMeasurer.js";
 import {
-  getGlobalPage,
-  getSectionStartPage,
-  getTotalPageCount,
+  createSectionPageIndex,
   readPaginatorLocalPage,
   readPaginatorPageCount,
-  resolveGlobalPage,
-  resolveSectionCounts,
 } from "./epubPagination.js";
 
 const LAYOUT_CACHE_LIMIT = 16;
@@ -60,11 +57,52 @@ export async function createEpubRenderer({
   let measurementRunning = false;
   let measurementKey = null;
   let measurementTimer = null;
-  let notifyTimer = null;
   let settleTimer = null;
   let resizeTimer = null;
   let measurementQueue = Promise.resolve();
   let measurer = null;
+  let pageIndex = null;
+  let lastNotifySignature = "";
+
+  function invalidatePageIndex() {
+    pageIndex = null;
+  }
+
+  function getPageIndex() {
+    if (!pageIndex) pageIndex = createSectionPageIndex(counts, sections, totalSections);
+    return pageIndex;
+  }
+
+  function resolvePageTarget(page) {
+    const index = getPageIndex();
+    const total = Math.max(1, index.totalPages);
+    const requested = Math.round(Number(page) || 1);
+    const target = Math.min(Math.max(1, requested), total);
+    let low = 0;
+    let high = index.starts.length - 1;
+    let section = 0;
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      if (index.starts[mid] <= target) {
+        section = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+    const start = index.starts[section] ?? 1;
+    const sectionPages = index.resolved[section] ?? 1;
+    const localPage = Math.min(Math.max(1, target - start + 1), sectionPages);
+    return { section, localPage, sectionPages, page: target, totalPages: total };
+  }
+
+  function setSectionCount(index, value) {
+    const next = Number.isFinite(value) && value > 0 ? Math.round(value) : 1;
+    if (counts[index] === next) return next;
+    counts[index] = next;
+    invalidatePageIndex();
+    return next;
+  }
 
   function styleForFontSize(size) {
     return `
@@ -117,30 +155,31 @@ export async function createEpubRenderer({
       trimLayoutCache();
     }
     if (isFixedLayout) counts.fill(1);
+    invalidatePageIndex();
     stopMeasurement();
   }
 
   function syncLiveSectionCount() {
     if (isFixedLayout) {
-      counts[currentSection] = 1;
+      setSectionCount(currentSection, 1);
       return;
     }
     if (layoutPending) return;
     const renderer = view.renderer;
     if (!renderer?.getContents?.().length) return;
-    counts[currentSection] = readPaginatorPageCount(renderer);
+    setSectionCount(currentSection, readPaginatorPageCount(renderer));
   }
 
   function getCurrentSectionLocalPage() {
     if (isFixedLayout) return 1;
-    const sectionPages = resolveSectionCounts(counts, sections, totalSections)[currentSection];
     if (!layoutPending) {
       const liveCount = readPaginatorPageCount(view.renderer);
       if (liveCount > 0) {
-        counts[currentSection] = liveCount;
-        return readPaginatorLocalPage(view.renderer, liveCount);
+        const count = setSectionCount(currentSection, liveCount);
+        return readPaginatorLocalPage(view.renderer, count);
       }
     }
+    const sectionPages = getPageIndex().resolved[currentSection] ?? 1;
     return readPaginatorLocalPage(view.renderer, sectionPages);
   }
 
@@ -148,26 +187,26 @@ export async function createEpubRenderer({
     if (isFixedLayout) return currentSection + 1;
     if (!layoutPending) syncLiveSectionCount();
     const localPage = getCurrentSectionLocalPage();
-    return getGlobalPage({
-      section: currentSection,
-      localPage,
-      counts,
-      sections,
-      totalSections,
-    });
+    const index = getPageIndex();
+    return (index.starts[currentSection] ?? 1) + localPage - 1;
   }
 
   function getTotalPagesNow() {
     if (isFixedLayout) return totalSections;
     if (!layoutPending) syncLiveSectionCount();
-    return getTotalPageCount(counts, sections, totalSections);
+    return getPageIndex().totalPages;
   }
 
   function notifyCurrentLocation(detail = lastRelocateDetail) {
     if (destroyed) return;
-    const page = getCurrentPageNow();
-    const total = getTotalPagesNow();
-    const resolved = resolveSectionCounts(counts, sections, totalSections);
+    if (!layoutPending) syncLiveSectionCount();
+    const localPage = getCurrentSectionLocalPage();
+    const index = getPageIndex();
+    const page = isFixedLayout
+      ? currentSection + 1
+      : (index.starts[currentSection] ?? 1) + localPage - 1;
+    const total = isFixedLayout ? totalSections : index.totalPages;
+    const sectionTotal = isFixedLayout ? 1 : (index.resolved[currentSection] ?? 1);
     const rawFraction = detail?.fraction;
     const fraction =
       typeof rawFraction === "number" && Number.isFinite(rawFraction)
@@ -177,7 +216,18 @@ export async function createEpubRenderer({
           : 0;
     const tocLabel = detail?.tocItem?.label ?? view.lastLocation?.tocItem?.label ?? "";
     const cfi = detail?.cfi ?? view.lastLocation?.cfi ?? null;
-    const localPage = getCurrentSectionLocalPage();
+    const signature = [
+      page,
+      total,
+      fraction,
+      currentSection,
+      localPage,
+      sectionTotal,
+      tocLabel,
+      cfi ?? "",
+    ].join("|");
+    if (signature === lastNotifySignature) return;
+    lastNotifySignature = signature;
     onRelocate?.({
       page,
       total,
@@ -186,30 +236,11 @@ export async function createEpubRenderer({
       cfi,
       section: currentSection,
       sectionPage: localPage,
-      sectionTotal: resolved[currentSection] ?? 1,
+      sectionTotal,
     });
   }
 
-  function scheduleNotify(delay = 60) {
-    if (destroyed) return;
-    if (notifyTimer != null) {
-      if (delay > 0) return;
-      clearTimeout(notifyTimer);
-    }
-    notifyTimer = setTimeout(
-      () => {
-        notifyTimer = null;
-        notifyCurrentLocation();
-      },
-      Math.max(0, delay),
-    );
-  }
-
   function flushNotify() {
-    if (notifyTimer != null) {
-      clearTimeout(notifyTimer);
-      notifyTimer = null;
-    }
     notifyCurrentLocation();
   }
 
@@ -221,14 +252,18 @@ export async function createEpubRenderer({
     return false;
   }
 
-  function nextTask() {
-    return new Promise((resolve) => setTimeout(resolve, 0));
-  }
-
   function nextFrame() {
     return new Promise((resolve) => {
-      if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => resolve());
-      else setTimeout(resolve, 0);
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve();
+      };
+      const timer = setTimeout(finish, 50);
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(finish);
+      else finish();
     });
   }
 
@@ -250,90 +285,67 @@ export async function createEpubRenderer({
     const rect = view.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
 
-    const host = document.createElement("div");
-    host.className = "epub-paginator-measurer";
-    host.setAttribute("aria-hidden", "true");
-    Object.assign(host.style, {
-      position: "fixed",
-      left: "-20000px",
-      top: "0",
-      width: `${Math.round(rect.width)}px`,
-      height: `${Math.round(rect.height)}px`,
-      visibility: "hidden",
-      pointerEvents: "none",
-      overflow: "hidden",
-      zIndex: "-1",
+    measurer = createEpubPageMeasurer({
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      fontSize,
     });
-
-    const paginator = document.createElement("foliate-paginator");
-    paginator.style.width = "100%";
-    paginator.style.height = "100%";
-    host.append(paginator);
-    document.body.append(host);
-    paginator.open(book);
-    measurer = { host, paginator };
     return measurer;
   }
 
   function destroyMeasurer() {
     if (!measurer) return;
-    const { host, paginator } = measurer;
+    measurer.destroy();
     measurer = null;
-    try {
-      paginator.destroy();
-    } catch {
-      // El paginador oculto puede no haber llegado a cargar una vista.
-    }
-    host.remove();
   }
 
   async function runMeasurement(token, key) {
     if (destroyed || token !== measurementToken || key !== layoutKey) return;
     const current = ensureMeasurer();
     if (!current) return;
-    const { host, paginator } = current;
 
     const rect = view.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      host.style.width = `${Math.round(rect.width)}px`;
-      host.style.height = `${Math.round(rect.height)}px`;
-    }
-    paginator.setStyles(styleForFontSize(fontSize));
+    if (!rect.width || !rect.height) return;
+    current.setLayout({
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      fontSize,
+    });
 
     const targetCounts = layoutCache.get(key) || counts;
+    const tasks = [];
     for (let index = 0; index < totalSections; index += 1) {
-      if (destroyed || token !== measurementToken || key !== layoutKey) return;
       const existing = Number(targetCounts[index]);
-      if (Number.isFinite(existing) && existing > 0) continue;
+      if (!Number.isFinite(existing) || existing <= 0) tasks.push(index);
+    }
 
-      try {
-        await paginator.goTo({ index, anchor: 0 });
-      } catch {
+    let measuredAny = false;
+    try {
+      for (const index of tasks) {
         if (destroyed || token !== measurementToken || key !== layoutKey) return;
-        targetCounts[index] = 1;
-        continue;
-      }
-      if (destroyed || token !== measurementToken || key !== layoutKey) return;
-
-      const doc = paginator.getContents?.()?.[0]?.doc;
-      if (doc?.fonts?.ready) {
+        const alreadyKnown = Number(targetCounts[index]);
+        if (Number.isFinite(alreadyKnown) && alreadyKnown > 0) continue;
+        let pageCount = null;
         try {
-          await Promise.race([doc.fonts.ready, new Promise((resolve) => setTimeout(resolve, 250))]);
+          pageCount = await current.measure(sections[index]);
         } catch {
-          // continuar con el layout disponible
+          pageCount = null;
         }
+        if (destroyed || token !== measurementToken || key !== layoutKey) return;
+        const next = Number.isFinite(pageCount) && pageCount > 0 ? Math.round(pageCount) : 1;
+        if (targetCounts[index] !== next) {
+          targetCounts[index] = next;
+          if (targetCounts === counts) invalidatePageIndex();
+        }
+        measuredAny = true;
       }
-      if (destroyed || token !== measurementToken || key !== layoutKey) return;
-
-      await nextTask();
-      if (destroyed || token !== measurementToken || key !== layoutKey) return;
-
-      targetCounts[index] = readPaginatorPageCount(paginator);
-      if (targetCounts === counts) scheduleNotify();
+    } finally {
+      current.release?.();
     }
 
     if (destroyed || token !== measurementToken || key !== layoutKey) return;
-    flushNotify();
+    // Solo notificamos al terminar el conteo para evitar totales intermedios.
+    if (measuredAny && targetCounts === counts) flushNotify();
   }
 
   function startMeasurement() {
@@ -473,12 +485,7 @@ export async function createEpubRenderer({
       return true;
     }
     if (!layoutPending) syncLiveSectionCount();
-    const target = resolveGlobalPage({
-      page: pageNumber,
-      counts,
-      sections,
-      totalSections,
-    });
+    const target = resolvePageTarget(pageNumber);
     const section = target.section;
 
     if (section !== currentSection) {
@@ -594,18 +601,11 @@ export async function createEpubRenderer({
     getCurrentSection: () => currentSection,
     getTotalSections: () => totalSections,
     getSectionPageCount: (index) =>
-      resolveSectionCounts(counts, sections, totalSections)[
-        clamp(Math.round(Number(index) || 0), 0, totalSections - 1)
-      ],
+      getPageIndex().resolved[clamp(Math.round(Number(index) || 0), 0, totalSections - 1)] ?? 1,
     getSectionStartPage: (index) =>
-      getSectionStartPage(
-        clamp(Math.round(Number(index) || 0), 0, totalSections - 1),
-        counts,
-        sections,
-        totalSections,
-      ),
+      getPageIndex().starts[clamp(Math.round(Number(index) || 0), 0, totalSections - 1)] ?? 1,
     getPageLocation: (page) => {
-      const target = resolveGlobalPage({ page, counts, sections, totalSections });
+      const target = resolvePageTarget(page);
       return { ...target, sectionPage: target.localPage };
     },
     getNarrationLabel: () =>
@@ -626,11 +626,9 @@ export async function createEpubRenderer({
     destroy: () => {
       destroyed = true;
       if (measurementTimer != null) clearTimeout(measurementTimer);
-      if (notifyTimer != null) clearTimeout(notifyTimer);
       if (settleTimer != null) clearTimeout(settleTimer);
       if (resizeTimer != null) clearTimeout(resizeTimer);
       measurementTimer = null;
-      notifyTimer = null;
       settleTimer = null;
       resizeTimer = null;
       stopMeasurement();
