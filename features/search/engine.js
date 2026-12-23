@@ -1,13 +1,21 @@
 /**
  * search/engine.js - Orquestador de búsqueda.
+ * search/engine.js - Search orchestrator.
  *
  * Coordina entre capas separadas sin mezclar responsabilidades:
- *   - matcher.js    → lógica pura de búsqueda en DOM
- *   - appState      → estado de búsqueda (matches, currentIndex, overlays)
- *   - searchRenderer→ render de overlays en el DOM
- *   - annotations   → aplicar/remover anotaciones de búsqueda
+ *   - matcher.js    -> lógica pura de búsqueda en DOM
+ *   - appState      -> estado de búsqueda (matches, currentIndex, overlays)
+ *   - searchRenderer-> render de overlays en el DOM
+ *   - annotations   -> aplicar/remover anotaciones de búsqueda
+ * 
+ * Coordination between separate layers without mixing responsibilities:
+ * 
+ *   - matcher.js -> pure DOM search logic
+ *   - appState -> search state (matches, currentIndex, overlays)
+ *   - searchRenderer -> render overlays in the DOM
  *
  * No contiene lógica de búsqueda pura, ni render directo, ni manipulación de DOM.
+ * Does not contain pure search logic, nor direct rendering, nor DOM manipulation.
  */
 
 import { getSearchState } from "../../shared/state/appState.js";
@@ -19,6 +27,7 @@ export { setCurrentPageGetter, setOverlayContainer } from "../../shared/state/ap
 export { renderSearchAnnotations } from "../annotations/index.js";
 
 // Estado interno de toggle (tool + palabra activa)
+// Internal toggle state (active tool + word)
 const activeSearch = { tool: null, word: null };
 
 export function activeSearchIs(tool, word) {
@@ -76,7 +85,8 @@ export function searchPrev() {
 }
 
 export function highlightMatches({ color, word }) {
-  // Toggle: misma herramienta y misma palabra → desactivar
+  // Toggle: misma herramienta y misma palabra -> desactivar
+  // Toggle: same tool and same word -> deactivate
   if (activeSearch.tool === "highlight" && activeSearch.word === word) {
     removeSearchAnnotations({ tool: "highlight", word });
     activeSearch.tool = null;
@@ -86,6 +96,7 @@ export function highlightMatches({ color, word }) {
   }
 
   // Cambio de herramienta: eliminar anotaciones de herramienta previa para esta palabra
+  // Change of tool: remove previous tool annotations for this word
   if (activeSearch.tool && activeSearch.tool !== "highlight" && activeSearch.word === word) {
     removeSearchAnnotations({ tool: activeSearch.tool, word });
   }
@@ -99,7 +110,8 @@ export function highlightMatches({ color, word }) {
 }
 
 export function underlineMatches({ color, word }) {
-  // Toggle: misma herramienta y misma palabra → desactivar
+  // Toggle: misma herramienta y misma palabra -> desactivar
+  // Toggle: same tool and same word -> deactivate
   if (activeSearch.tool === "underline" && activeSearch.word === word) {
     removeSearchAnnotations({ tool: "underline", word });
     activeSearch.tool = null;
@@ -109,6 +121,7 @@ export function underlineMatches({ color, word }) {
   }
 
   // Cambio de herramienta: eliminar anotaciones de herramienta previa para esta palabra
+  // Change of tool: remove previous tool annotations for this word
   if (activeSearch.tool && activeSearch.tool !== "underline" && activeSearch.word === word) {
     removeSearchAnnotations({ tool: activeSearch.tool, word });
   }

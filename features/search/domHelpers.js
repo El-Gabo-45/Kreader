@@ -1,3 +1,7 @@
+/**
+ * domHelpers.js - Funciones de ayuda para manipulación de DOM.
+ * domHelpers.js - Helper functions for DOM manipulation.
+ */
 import { state } from "./state.js";
 
 export const TEXT_LAYER_SELECTOR = ".textLayer";

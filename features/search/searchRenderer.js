@@ -1,3 +1,14 @@
+/**
+ * search/searchRenderer.js - Renderizador de overlays de búsqueda.
+ *
+ * Renderiza overlays de búsqueda en el DOM.
+ * No toca estado global, no realiza lógica de búsqueda pura, no modifica el DOM.
+ * Solo recibe resultados de búsqueda y los renderiza.
+ *
+ * Renders search overlays in the DOM.
+ * Does not touch global state, does not perform pure search logic, does not modify the DOM.
+ * Only receives search results and renders them.
+ */
 import { state } from "./state.js";
 import { applyRect, applyCommonOverlayStyles } from "./domHelpers.js";
 
