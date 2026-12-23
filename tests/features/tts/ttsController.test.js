@@ -1299,4 +1299,98 @@ describe("ttsController", () => {
     expect(controller.getState().phase).toBe("idle");
     expect(dom.currentFragment.hidden).toBe(true);
   });
+
+  it("narra un EPUB avanzando por secciones y sincroniza la página global real", async () => {
+    const docs = [
+      document.implementation.createHTMLDocument("seccion-1"),
+      document.implementation.createHTMLDocument("seccion-2"),
+    ];
+    docs[0].body.innerHTML = "<p>Primera sección del libro.</p>";
+    docs[1].body.innerHTML = "<p>Segunda sección del libro.</p>";
+    let currentSection = 0;
+    const renderer = {
+      type: "epub",
+      totalPages: 4,
+      isLoaded: () => true,
+      getCurrentPage: () => (currentSection === 0 ? 1 : 3),
+      getCurrentSection: () => currentSection,
+      getTotalSections: () => 2,
+      getNarrationLabel: () => (currentSection === 0 ? "Sección 1 de 2" : "Sección 2 de 2"),
+      getView: () => ({
+        renderer: {
+          getContents: () => [{ index: currentSection, doc: docs[currentSection] }],
+        },
+      }),
+      getBook: () => ({ sections: [{}, {}] }),
+      renderPage: vi.fn(),
+      goToNextSection: vi.fn(async () => {
+        if (currentSection >= 1) return false;
+        currentSection = 1;
+        return true;
+      }),
+    };
+    const highlighter = { show: vi.fn(), clear: vi.fn() };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    const pageEvents = [];
+    const onPageSync = (event) => pageEvents.push(event.detail);
+    document.addEventListener("kreader:page-sync", onPageSync);
+    try {
+      ctx = setup({ renderer, systemSpeaker, highlighter, splitText: splitTtsText });
+      const { controller } = ctx;
+      controller.setEngine("system");
+
+      expect(await controller.play()).toBe(true);
+      await flush();
+      expect(controller.getState()).toMatchObject({
+        phase: "playing",
+        continuous: true,
+        chunkPage: 1,
+        chunkTotal: 4,
+        source: { label: "Sección 1 de 2", kind: "document" },
+      });
+      expect(speakPending[0].text).toBe("Primera sección del libro.");
+      expect(renderer.goToNextSection).not.toHaveBeenCalled();
+      expect(renderer.renderPage).not.toHaveBeenCalled();
+      expect(highlighter.show).toHaveBeenCalledTimes(1);
+      const firstRange = highlighter.show.mock.calls[0][0][0];
+      expect(firstRange.range.toString()).toBe("Primera sección del libro.");
+      expect(firstRange.doc).toBe(docs[0]);
+
+      speakPending[0].resolve("ended");
+      await flush();
+      expect(renderer.goToNextSection).toHaveBeenCalledTimes(1);
+      expect(pageEvents).toContainEqual({ page: 3, total: 4 });
+      expect(controller.getState()).toMatchObject({
+        phase: "playing",
+        continuous: true,
+        chunkPage: 3,
+        chunkTotal: 4,
+        source: { label: "Sección 2 de 2", kind: "document" },
+      });
+      expect(speakPending[1].text).toBe("Segunda sección del libro.");
+      const secondRange = highlighter.show.mock.calls[1][0][0];
+      expect(secondRange.range.toString()).toBe("Segunda sección del libro.");
+      expect(secondRange.doc).toBe(docs[1]);
+
+      speakPending[1].resolve("ended");
+      await flush();
+      expect(controller.getState()).toMatchObject({
+        phase: "idle",
+        continuous: false,
+        status: { type: "success", text: "Lectura finalizada." },
+      });
+      expect(renderer.goToNextSection).toHaveBeenCalledTimes(2);
+      expect(renderer.renderPage).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener("kreader:page-sync", onPageSync);
+    }
+  });
 });

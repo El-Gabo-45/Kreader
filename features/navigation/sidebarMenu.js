@@ -206,6 +206,26 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     return sections[index] ?? null;
   }
 
+  function getEpubPageLocation(pageNumber) {
+    try {
+      if (typeof pdf?.getPageLocation === "function") {
+        const location = pdf.getPageLocation(pageNumber);
+        if (location && Number.isFinite(Number(location.section))) {
+          return {
+            section: Math.max(0, Math.round(Number(location.section))),
+            localPage: Math.max(
+              1,
+              Math.round(Number(location.sectionPage ?? location.localPage) || 1),
+            ),
+          };
+        }
+      }
+    } catch {
+      // usar el mapeo histórico página -> sección
+    }
+    return { section: Math.max(0, pageNumber - 1), localPage: 1 };
+  }
+
   function renderPages() {
     if (!pagesGrid) return;
     const token = ++viewToken;
@@ -237,7 +257,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       item.type = "button";
       item.className = "toolbar__popup__page-item";
       item.dataset.page = String(page);
-      const sectionLabel = isEpub ? getEpubSectionLabel(page - 1) : "";
+      const pageLocation = isEpub ? getEpubPageLocation(page) : null;
+      const sectionLabel = isEpub ? getEpubSectionLabel(pageLocation.section) : "";
       const accessibleLabel = sectionLabel ? `Page ${page}: ${sectionLabel}` : `Page ${page}`;
       item.setAttribute("aria-label", accessibleLabel);
       item.title = accessibleLabel;
@@ -344,7 +365,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
   }
 
   async function loadEpubThumbnail(pageNumber, { thumb, placeholder }, token) {
-    const section = getEpubSection(pageNumber - 1);
+    const location = getEpubPageLocation(pageNumber);
+    const section = getEpubSection(location.section);
     if (!section || typeof section.load !== "function") return;
 
     let frame = null;

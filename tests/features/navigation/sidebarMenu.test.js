@@ -280,6 +280,59 @@ describe("sidebarMenu", () => {
     }
   });
 
+  it("mapea las páginas reales del EPUB a su sección para etiquetas y navegación", async () => {
+    const originalObserver = globalThis.IntersectionObserver;
+    globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(target) {
+        this.callback([{ isIntersecting: true, target }]);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    try {
+      const sections = [
+        { load: vi.fn(async () => null), unload: vi.fn() },
+        { load: vi.fn(async () => null), unload: vi.fn() },
+      ];
+      const view = {
+        book: { sections },
+        getProgressOf: (index) => ({ tocItem: { label: `Capítulo ${index + 1}` } }),
+      };
+      const pdf = {
+        type: "epub",
+        totalPages: 5,
+        getCurrentPage: () => 1,
+        getView: () => view,
+        getPageLocation: (page) =>
+          page <= 3 ? { section: 0, localPage: page } : { section: 1, localPage: page - 3 },
+      };
+      const pageController = { setPage: vi.fn() };
+      menu = initSidebarMenu({ pdf, pageController });
+
+      dom.button.click();
+      dom.pagesChoice.click();
+      await flush();
+      await flush();
+
+      const items = Array.from(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-item"));
+      expect(items).toHaveLength(5);
+      expect(items[0].getAttribute("aria-label")).toBe("Page 1: Capítulo 1");
+      expect(items[2].getAttribute("aria-label")).toBe("Page 3: Capítulo 1");
+      expect(items[3].getAttribute("aria-label")).toBe("Page 4: Capítulo 2");
+      expect(items[4].getAttribute("aria-label")).toBe("Page 5: Capítulo 2");
+      expect(sections[0].load).toHaveBeenCalled();
+      expect(sections[1].load).toHaveBeenCalled();
+
+      items[4].click();
+      expect(pageController.setPage).toHaveBeenCalledWith(5);
+    } finally {
+      globalThis.IntersectionObserver = originalObserver;
+    }
+  });
+
   it("muestra un estado vacío si no hay títulos de capítulos", async () => {
     const doc = { getOutline: vi.fn(async () => []) };
     menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 2, getPdfDoc: () => doc } });

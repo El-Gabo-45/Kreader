@@ -750,6 +750,27 @@ export function createTtsController({
     let nextPage = currentPage + 1;
     clearNarrationHighlight();
 
+    // EPUB: la narración avanza por secciones completas (y el renderer
+    // mantiene sincronizada la página global real que corresponde a cada una).
+    if (isEpubRenderer(renderer) && typeof renderer.goToNextSection === "function") {
+      for (;;) {
+        if (token !== state.sessionToken) return false;
+        const moved = await renderer.goToNextSection();
+        if (token !== state.sessionToken) return false;
+        if (!moved) return false;
+        const page = getNarrationPage(renderer);
+        const totalPages = getNarrationTotalPages(renderer);
+        syncNarrationPosition(renderer, page, totalPages);
+        const chunk = await createNarrationChunk(renderer);
+        if (token !== state.sessionToken) return false;
+        const fragments = splitChunkText(chunk?.text || "");
+        if (fragments.length > 0) {
+          applyChunkState(chunk, fragments);
+          return true;
+        }
+      }
+    }
+
     while (nextPage <= total) {
       if (token !== state.sessionToken) return false;
       await advanceRendererPage(renderer, nextPage);

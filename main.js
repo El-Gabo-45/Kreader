@@ -96,9 +96,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     runOCR: (...args) => rendererProxy._impl?.runOCR?.(...args),
     next: (...args) => rendererProxy._impl?.next?.(...args),
     prev: (...args) => rendererProxy._impl?.prev?.(...args),
+    goToNextSection: (...args) => rendererProxy._impl?.goToNextSection?.(...args),
+    getCurrentSection: () => rendererProxy._impl?.getCurrentSection?.() ?? 0,
+    getTotalSections: () => rendererProxy._impl?.getTotalSections?.() ?? 0,
+    getSectionPageCount: (...args) => rendererProxy._impl?.getSectionPageCount?.(...args) ?? 1,
+    getSectionStartPage: (...args) => rendererProxy._impl?.getSectionStartPage?.(...args) ?? 1,
+    getPageLocation: (...args) => rendererProxy._impl?.getPageLocation?.(...args) ?? null,
+    getNarrationLabel: () => rendererProxy._impl?.getNarrationLabel?.() ?? "",
     getBook: () => rendererProxy._impl?.getBook?.() ?? null,
     getView: () => rendererProxy._impl?.getView?.() ?? null,
     goTo: (...args) => rendererProxy._impl?.goTo?.(...args),
+    getCfi: () => rendererProxy._impl?.getCfi?.() ?? null,
   };
 
   async function loadDocument(file, { silent = false, persist = true } = {}) {

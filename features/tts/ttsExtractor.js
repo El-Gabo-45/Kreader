@@ -170,7 +170,10 @@ export async function extractEpubSectionText(renderer) {
   }
 
   if (parts.length === 0) {
-    const sectionIndex = Math.max(0, Number(renderer?.getCurrentPage?.() || 1) - 1);
+    const sectionIndex =
+      typeof renderer?.getCurrentSection === "function"
+        ? Math.max(0, Number(renderer.getCurrentSection()) || 0)
+        : Math.max(0, Number(renderer?.getCurrentPage?.() || 1) - 1);
     const section = renderer?.getBook?.()?.sections?.[sectionIndex];
     if (section?.createDocument) {
       const doc = await section.createDocument();
@@ -187,6 +190,16 @@ export async function extractEpubSectionText(renderer) {
   }
 
   return normalizeExtractedText(parts.join("\n\n"));
+}
+
+export function getEpubNarrationLabel(renderer) {
+  if (typeof renderer?.getNarrationLabel === "function") {
+    const label = renderer.getNarrationLabel();
+    if (typeof label === "string" && label.trim()) return label;
+  }
+  const page = Number(renderer?.getCurrentPage?.() || 1);
+  const total = Number(renderer?.totalPages) || 1;
+  return total > 1 ? `Sección ${page} de ${total}` : "Sección actual";
 }
 
 /**
@@ -208,12 +221,10 @@ export async function captureTtsSource(renderer, scope = globalThis) {
   }
 
   if (isEpubRenderer(renderer)) {
-    const page = Number(renderer.getCurrentPage?.() || 1);
-    const total = Number(renderer.totalPages) || 1;
     const text = await extractEpubSectionText(renderer);
     return {
       text,
-      label: total > 1 ? `Sección ${page} de ${total}` : "Sección actual",
+      label: getEpubNarrationLabel(renderer),
       kind: "document",
     };
   }

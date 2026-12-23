@@ -210,4 +210,27 @@ describe("ttsExtractor", () => {
       "Sección actual",
     );
   });
+
+  it("usa la sección actual y la etiqueta de narración del renderer EPUB", async () => {
+    const renderer = {
+      type: "epub",
+      totalPages: 9,
+      getCurrentPage: () => 5,
+      getCurrentSection: () => 1,
+      getNarrationLabel: () => "Sección 2 de 2",
+      getView: () => ({ renderer: { getContents: () => [] } }),
+      getBook: () => ({
+        sections: [
+          { createDocument: async () => "<html><body><p>Sección uno.</p></body></html>" },
+          { createDocument: async () => "<html><body><p>Sección dos.</p></body></html>" },
+        ],
+      }),
+    };
+    expect(await extractEpubSectionText(renderer)).toBe("Sección dos.");
+    expect(await captureTtsSource(renderer, { getSelection: () => null })).toEqual({
+      text: "Sección dos.",
+      label: "Sección 2 de 2",
+      kind: "document",
+    });
+  });
 });

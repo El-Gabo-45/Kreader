@@ -15,7 +15,12 @@ import {
   findSelectionStartIndex,
   sliceTextMap,
 } from "./ttsTextMap.js";
-import { extractEpubSectionText, extractPdfPageText, isEpubRenderer } from "./ttsExtractor.js";
+import {
+  extractEpubSectionText,
+  extractPdfPageText,
+  getEpubNarrationLabel,
+  isEpubRenderer,
+} from "./ttsExtractor.js";
 
 export function getNarrationTotalPages(renderer) {
   const direct = Number(renderer?.totalPages);
@@ -33,7 +38,7 @@ export function getNarrationPage(renderer) {
 
 function buildLabel(renderer, page, total) {
   if (isEpubRenderer(renderer)) {
-    return total > 1 ? `Sección ${page} de ${total}` : "Sección actual";
+    return getEpubNarrationLabel(renderer);
   }
   return `Página ${page} de ${total}`;
 }
