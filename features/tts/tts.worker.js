@@ -1,17 +1,23 @@
 /**
  * Worker de síntesis local: Piper (modelo de voz) + sherpa-onnx (inferencia
- * WASM) + piper-phonemize (fonemización). No usa espeak-ng dentro del runtime
- * nativo: los codepoints de fonemas se calculan en JS y se pasan al motor.
+ * WASM). Las voces latinas usan piper-phonemize (espeak-ng) y las japonesas
+ * usan un fonemizador OpenJTalk WASM bajo demanda. Los codepoints de fonemas
+ * se calculan en JS y se pasan al motor.
  */
+
+import { loadJapanesePhonemizer } from "./japanesePhonemizer.js";
 
 const state = {
   runtimeKey: null,
+  runtimeBase: null,
   piperModule: null,
   piper: null,
   sherpaModule: null,
   createOfflineTts: null,
   tts: null,
   voice: null,
+  japanese: null,
+  japaneseBaseUrl: null,
 };
 
 let runtimePromise = null;
@@ -65,6 +71,7 @@ async function ensureRuntime(runtimeBaseUrl) {
   const base = new URL(runtimeBaseUrl || "./tts-runtime/", self.location?.href).href;
   const piperBase = new URL("piper-phonemize/", base).href;
   state.runtimeKey = base;
+  state.runtimeBase = base;
 
   runtimePromise = (async () => {
     const [sherpaGlue, sherpaApi, piperGlue, piperApi] = await Promise.all([
@@ -117,6 +124,22 @@ async function ensureRuntime(runtimeBaseUrl) {
   return runtimePromise;
 }
 
+async function ensureJapanesePhonemizer(id) {
+  const jaBase = new URL("ja/", state.runtimeBase).href;
+  if (state.japanese && state.japaneseBaseUrl === jaBase) return state.japanese;
+  postProgress(id, "phonemizer", "Cargando fonemizador japonés (WASM + diccionario)…");
+  const phonemizer = await loadJapanesePhonemizer({
+    baseUrl: jaBase,
+    onProgress: ({ message } = {}) => {
+      if (message) postProgress(id, "phonemizer", message);
+    },
+  });
+  if (state.japanese) state.japanese.dispose?.();
+  state.japanese = phonemizer;
+  state.japaneseBaseUrl = jaBase;
+  return phonemizer;
+}
+
 function unlinkIfExists(module, path) {
   try {
     module.FS_unlink(path);
@@ -133,7 +156,7 @@ function buildVitsConfig(voice) {
         model: "/model.onnx",
         lexicon: "",
         tokens: "/tokens.txt",
-        dataDir: "",
+        dataDir: "/",
         noiseScale: Number.isFinite(Number(inference.noiseScale))
           ? Number(inference.noiseScale)
           : 0.667,
@@ -223,6 +246,7 @@ async function initVoice(message) {
 
   postProgress(id, "runtime", "Cargando motor Piper (WASM)…");
   await ensureRuntime(message.runtimeBaseUrl);
+  if (voice.phonemeVoice === "ja") await ensureJapanesePhonemizer(id);
 
   postProgress(id, "voice", `Preparando la voz «${voice.name || voice.id}»…`);
   const module = state.sherpaModule;
@@ -273,11 +297,17 @@ function synthesize(message) {
   }
 
   const phonemeVoice = state.voice.phonemeVoice || "en-us";
-  const sentences = state.piper?.piperPhonemize?.(cleanText, phonemeVoice) || [];
-  const phonemeCodepoints = Array.isArray(sentences)
-    ? sentences.filter((sentence) => Array.isArray(sentence) && sentence.length > 0)
-    : [];
-  if (phonemeCodepoints.length === 0) {
+  let phonemeCodepoints;
+  if (phonemeVoice === "ja") {
+    if (!state.japanese) throw new Error("El fonemizador japonés aún no está cargado.");
+    phonemeCodepoints = state.japanese.phonemize(cleanText);
+  } else {
+    const sentences = state.piper?.piperPhonemize?.(cleanText, phonemeVoice) || [];
+    phonemeCodepoints = Array.isArray(sentences)
+      ? sentences.filter((sentence) => Array.isArray(sentence) && sentence.length > 0)
+      : [];
+  }
+  if (!Array.isArray(phonemeCodepoints) || phonemeCodepoints.length === 0) {
     self.postMessage({
       id,
       type: "audio",
@@ -321,6 +351,11 @@ self.onmessage = async (event) => {
         }
         state.tts = null;
         state.voice = null;
+      }
+      if (state.japanese) {
+        state.japanese.dispose?.();
+        state.japanese = null;
+        state.japaneseBaseUrl = null;
       }
       self.postMessage({ id, type: "disposed" });
     } else {

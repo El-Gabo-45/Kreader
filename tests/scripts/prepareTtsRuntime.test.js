@@ -2,7 +2,12 @@ import { describe, it, expect } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { stripPreload } from "../../scripts/prepare-tts-runtime.mjs";
+import {
+  injectOnnxMetadata,
+  readOnnxMetadata,
+  stripPreload,
+  tokensFromPhonemeIdMap,
+} from "../../scripts/prepare-tts-runtime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -58,5 +63,67 @@ describe("prepare-tts-runtime", () => {
     const script = readFileSync(path.join(ROOT, "scripts/prepare-tts-runtime.mjs"), "utf8");
     expect(script).not.toContain("stripPreload(piper");
     expect(script).toContain("piper-phonemize-wasm-main.data");
+  });
+
+  it("genera tokens.txt solo con símbolos de un codepoint y sin relleno inválido", () => {
+    const text = tokensFromPhonemeIdMap({
+      num_symbols: 256,
+      phoneme_id_map: {
+        _: [0],
+        a: [1],
+        aɪ: [2],
+        b: [3],
+        "↑": [4],
+        "": [5],
+        " ": [6],
+      },
+    });
+    expect(text).toBe("_ 0\na 1\nb 3\n↑ 4\n  6\n");
+    expect(text).not.toContain("unk_");
+    expect(() => tokensFromPhonemeIdMap({})).toThrow(/phoneme_id_map/);
+  });
+
+  it("inyecta y actualiza metadata_props en un ModelProto ONNX", () => {
+    const encoder = new TextEncoder();
+    const producer = encoder.encode("pytorch");
+    const base = Uint8Array.from([0x08, 0x08, 0x12, producer.length, ...producer]);
+
+    const first = injectOnnxMetadata(base, {
+      model_type: "vits",
+      comment: "piper",
+      language: "ja",
+      ignored: undefined,
+    });
+    expect(Array.from(first.subarray(0, base.length))).toEqual(Array.from(base));
+    expect(readOnnxMetadata(first)).toEqual({
+      model_type: "vits",
+      comment: "piper",
+      language: "ja",
+    });
+
+    const second = injectOnnxMetadata(first, {
+      language: "Japanese",
+      sample_rate: "22050",
+      n_speakers: "2",
+    });
+    expect(Array.from(second.subarray(0, base.length))).toEqual(Array.from(base));
+    expect(readOnnxMetadata(second)).toEqual({
+      model_type: "vits",
+      comment: "piper",
+      language: "Japanese",
+      sample_rate: "22050",
+      n_speakers: "2",
+    });
+
+    expect(() => readOnnxMetadata(Uint8Array.from([0x72, 0x10]))).toThrow(/truncado/);
+  });
+
+  it("prepara los recursos del fonemizador japonés y los modelos Piper de HuggingFace", () => {
+    const script = readFileSync(path.join(ROOT, "scripts/prepare-tts-runtime.mjs"), "utf8");
+    expect(script).toContain("prepareJapanesePhonemizer");
+    expect(script).toContain("@yomiscript/ja-accent");
+    expect(script).toContain("receptron/yomiscript-ja-dict");
+    expect(script).toContain("injectOnnxMetadata");
+    expect(script).toContain('"ja"');
   });
 });

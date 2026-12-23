@@ -197,7 +197,14 @@ describe("epubAnnotations", () => {
     const action = popup.querySelector('[data-action="dictionary"]');
     expect(action.hidden).toBe(false);
     action.click();
-    expect(onDictionaryLookup).toHaveBeenCalledWith("texto seleccionado");
+    expect(onDictionaryLookup).toHaveBeenCalledWith("texto seleccionado", {
+      left: 10,
+      top: 20,
+      width: 130,
+      height: 12,
+      right: 140,
+      bottom: 32,
+    });
     expect(popup.classList.contains("kreader-selection-popup--visible")).toBe(false);
   });
 

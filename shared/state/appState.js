@@ -106,7 +106,9 @@ export function addCustomColor(value) {
   customColors.push(normalized);
   persistCustomColors();
   if (typeof document !== "undefined") {
-    document.dispatchEvent(new CustomEvent("kreader:custom-colors-changed", { detail: { colors: getCustomColors() } }));
+    document.dispatchEvent(
+      new CustomEvent("kreader:custom-colors-changed", { detail: { colors: getCustomColors() } }),
+    );
   }
   return normalized;
 }

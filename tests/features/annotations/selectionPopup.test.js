@@ -5,6 +5,7 @@ import {
   SELECTION_COLORS,
   copyTextToClipboard,
 } from "../../../features/annotations/selectionPopup.js";
+import { addCustomColor } from "../../../shared/state/viewerState.js";
 
 function stubPopupBounds(root, width = 260, height = 52) {
   root.getBoundingClientRect = () => ({
@@ -48,7 +49,15 @@ describe("selectionPopup", () => {
     const actions = Array.from(root.querySelectorAll(".kreader-selection-popup__action")).map(
       (button) => button.dataset.action,
     );
-    expect(actions).toEqual(["highlight", "underline", "copy", "dictionary", "speak", "search", "share"]);
+    expect(actions).toEqual([
+      "highlight",
+      "underline",
+      "copy",
+      "dictionary",
+      "speak",
+      "search",
+      "share",
+    ]);
     expect(root.querySelector('[data-action="highlight"]').textContent).toContain("Highlight");
     expect(root.querySelector('[data-action="underline"]').textContent).toContain("Underline");
     expect(root.querySelector('[data-action="copy"]').textContent).toContain("Copy");
@@ -248,7 +257,14 @@ describe("selectionPopup", () => {
       onDictionary,
     });
     popup.element.querySelector('[data-action="dictionary"]').click();
-    expect(onDictionary).toHaveBeenCalledWith("definir", { left: 100, top: 300, width: 120, height: 20, right: 220, bottom: 320 });
+    expect(onDictionary).toHaveBeenCalledWith("definir", {
+      left: 100,
+      top: 300,
+      width: 120,
+      height: 20,
+      right: 220,
+      bottom: 320,
+    });
     expect(popup.isOpen()).toBe(false);
 
     popup.show({
@@ -319,6 +335,23 @@ describe("selectionPopup", () => {
       .click();
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledWith(SELECTION_COLORS[0].color);
+  });
+
+  it("muestra en la paleta los colores personalizados creados en la barra", () => {
+    addCustomColor("#123456");
+    const swatches = Array.from(popup.element.querySelectorAll(".kreader-selection-popup__swatch"));
+    const custom = swatches.find((swatch) => swatch.dataset.color === "#123456");
+    expect(custom).toBeDefined();
+    expect(custom.dataset.name).toBe("Personalizado");
+    expect(custom.style.getPropertyValue("--swatch-color")).toBe("#123456");
+
+    const secondPopup = createSelectionPopup(document);
+    const secondSwatch = secondPopup.element.querySelector(
+      '.kreader-selection-popup__swatch[data-color="#123456"]',
+    );
+    expect(secondSwatch).not.toBeNull();
+    secondPopup.destroy();
+    localStorage.removeItem("kreader_custom_colors");
   });
 
   it("oculta el popup al destruirlo", () => {

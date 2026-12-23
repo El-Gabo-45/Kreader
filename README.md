@@ -124,16 +124,24 @@ breves para sintetizar y reproducir en cola con precarga del siguiente
 fragmento.
 
 - **Motor principal:** Piper como modelo de voz y sherpa-onnx WebAssembly para
-  la inferencia, ejecutados en un Web Worker fuera del hilo de interfaz. La
-  fonemización usa `piper-phonemize` (espeak-ng) también en WASM. Todo ocurre
-  en el navegador, sin servidor TTS ni envío del texto a terceros.
+  la inferencia, ejecutados en un Web Worker fuera del hilo de interfaz. Las
+  voces latinas se fonemizan con `piper-phonemize` (espeak-ng) en WASM; las
+  voces japonesas usan bajo demanda un fonemizador OpenJTalk WASM
+  (`@yomiscript/ja-accent`) con diccionario japonés (`receptron/yomiscript-ja-dict`).
+  Todo ocurre en el navegador, sin servidor TTS ni envío del texto a terceros.
 - **Carga bajo demanda:** el catálogo incluye voces en español de España
   (David, CarlFM rápida), español de México (Ald), inglés (LibriTTS-R), alemán
-  (Thorsten) y francés (Siwis). Al elegir una voz solo se descarga la del
-  idioma/voz seleccionada (`model.onnx` y `tokens.txt`) y se guarda en Cache
-  Storage (`kreader-tts-voices-v1`) para reutilizarla sin conexión. El runtime
-  WASM (`public/tts-runtime/`) se cachea mediante el Service Worker existente;
-  `/tts-models/` no se precachea.
+  (Thorsten), francés (Siwis) y japonés (Hi Fi Captain, Kokoro). Al elegir una
+  voz solo se descarga la del idioma/voz seleccionada (`model.onnx` y
+  `tokens.txt`) y se guarda en Cache Storage (`kreader-tts-voices-v1`) para
+  reutilizarla sin conexión. Los modelos japoneses se obtienen de
+  `rhasspy/piper-voices` y el script de preparación les añade la metadata ONNX
+  que sherpa-onnx necesita. El runtime WASM (`public/tts-runtime/`, incluido el
+  fonemizador japonés en `public/tts-runtime/ja/`) se prepara con
+  `npm run prepare:tts-assets` y se cachea mediante el Service Worker
+  existente; `/tts-models/` no se precachea. Ese comando no descarga voces
+  nuevas por defecto: solo regenera las que ya existan en `public/tts-models/`
+  (para añadir otras, usa `--all-voices` o `--voice=<id>`).
 - **Controles:** reproducir, pausar, continuar, detener, idioma, voz, motor
   (automático, Piper local o voz del sistema), velocidad (0,5×–2,0×) y
   descarga/eliminación explícita de la voz en caché. Las preferencias se
@@ -183,9 +191,11 @@ consulta `COMMERCIAL_LICENCE`.
 
 El workflow `.github/workflows/ci.yml` publica automáticamente cada push a `main`.
 Antes de compilar, descarga los modelos PP-OCRv5 y copia los módulos WASM de
-ONNX Runtime a `public/`, y prepara el runtime Piper/sherpa-onnx y las voces en
-`public/tts-runtime/` y `public/tts-models/`, para que el OCR y la lectura en
-voz alta funcionen sin backend. Estos archivos se generan durante el despliegue
+ONNX Runtime a `public/`, y prepara el runtime Piper/sherpa-onnx y el
+diccionario del fonemizador japonés en `public/tts-runtime/ja/`, para que el
+OCR y la lectura en voz alta funcionen sin backend. Las voces de
+`public/tts-models/` se descargan en el navegador bajo demanda (el workflow no
+las descarga por defecto). Estos archivos se generan durante el despliegue
 y no necesitan guardarse en Git.
 
 En GitHub, abre **Settings → Pages** y configura **Build and deployment →

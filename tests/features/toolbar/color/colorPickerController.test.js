@@ -8,6 +8,7 @@ vi.mock(
     applyInputColor: vi.fn(),
     mapInputsToContainers: vi.fn(() => new Map()),
     confirmCustomColor: vi.fn(),
+    restoreCustomColors: vi.fn(),
   }),
   { virtual: true },
 );

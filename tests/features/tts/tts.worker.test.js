@@ -1,6 +1,61 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
+import { gzipSync } from "fflate";
+import { JAPANESE_DICT_FILES } from "../../../features/tts/japanesePhonemizer.js";
 
 const RUNTIME_BASE = "https://example.test/tts-runtime/";
+
+function makeContentResponse(content) {
+  if (typeof content === "string") {
+    return { ok: true, status: 200, text: async () => content };
+  }
+  if (content instanceof Uint8Array) {
+    const copy = content.slice();
+    return {
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => copy.buffer,
+      text: async () => new TextDecoder().decode(copy),
+    };
+  }
+  return { ok: false, status: 404, text: async () => "no encontrado" };
+}
+
+function makeJapaneseFetchMap() {
+  const map = makeFetchMap();
+  map[`${RUNTIME_BASE}ja/frontend.js`] = `
+    export class Frontend {
+      constructor(bytes, lengths) {
+        globalThis.__jaFrontendArgs = {
+          bytes: Array.from(bytes),
+          lengths: Array.from(lengths),
+        };
+      }
+      analyze(text) {
+        globalThis.__jaAnalyzeText = text;
+        return JSON.stringify([[], [
+          "x^x-sil+a=x",
+          "x^sil-a+x=xx",
+          "x^a-sil+x=xx",
+        ]]);
+      }
+      free() {
+        globalThis.__jaFrontendFreed = true;
+      }
+    }
+    async function __wbg_init(bytes) {
+      globalThis.__jaWasmBytes = Array.from(bytes);
+    }
+    function initSync() {}
+    export { initSync, __wbg_init as default };
+  `;
+  map[`${RUNTIME_BASE}ja/frontend_bg.wasm`] = new Uint8Array([9, 8, 7]);
+  JAPANESE_DICT_FILES.forEach((name, index) => {
+    map[`${RUNTIME_BASE}ja/${name}.gz`] = new Uint8Array(
+      gzipSync(Uint8Array.from({ length: index + 1 }, () => index + 1)),
+    );
+  });
+  return map;
+}
 
 function makeFetchMap(overrides = {}) {
   return {
@@ -61,16 +116,7 @@ async function loadWorker({ fetchMap = makeFetchMap(), fetchImpl } = {}) {
   const postMessage = vi.fn((message, transfer) => {
     messages.push({ message, transfer });
   });
-  const fetchMock = vi.fn(
-    fetchImpl ||
-      (async (url) => {
-        const content = fetchMap[url];
-        if (typeof content === "string") {
-          return { ok: true, status: 200, text: async () => content };
-        }
-        return { ok: false, status: 404, text: async () => "no encontrado" };
-      }),
-  );
+  const fetchMock = vi.fn(fetchImpl || (async (url) => makeContentResponse(fetchMap[url])));
   vi.stubGlobal("postMessage", postMessage);
   vi.stubGlobal("fetch", fetchMock);
   await import("../../../features/tts/tts.worker.js");
@@ -123,6 +169,10 @@ describe("tts.worker", () => {
     delete globalThis.__lastTts;
     delete globalThis.__lastGenerate;
     delete globalThis.__lastPhonemize;
+    delete globalThis.__jaFrontendArgs;
+    delete globalThis.__jaAnalyzeText;
+    delete globalThis.__jaFrontendFreed;
+    delete globalThis.__jaWasmBytes;
   });
 
   afterEach(() => {
@@ -172,7 +222,7 @@ describe("tts.worker", () => {
       model: "/model.onnx",
       tokens: "/tokens.txt",
       lexicon: "",
-      dataDir: "",
+      dataDir: "/",
       noiseScale: 0.5,
       noiseScaleW: 0.6,
       lengthScale: 1.2,
@@ -372,6 +422,95 @@ describe("tts.worker", () => {
       type: "error",
       message: "Mensaje TTS desconocido: desconocido",
     });
+  });
+
+  it("carga el fonemizador japonés bajo demanda y sintetiza con sus codepoints", async () => {
+    const worker = await loadWorker({ fetchMap: makeJapaneseFetchMap() });
+    const ready = await worker.send(
+      initMessage({
+        id: 7,
+        voice: {
+          id: "ja-JP-kokoro-medium",
+          name: "Kokoro",
+          language: "ja-JP",
+          phonemeVoice: "ja",
+          inference: { noiseScale: 0.5, noiseScaleW: 0.333, lengthScale: 1 },
+        },
+        model: new Uint8Array([7, 7]).buffer,
+        tokens: new Uint8Array([1, 32, 48]).buffer,
+      }),
+    );
+
+    expect(ready.message).toMatchObject({
+      id: 7,
+      type: "ready",
+      voiceId: "ja-JP-kokoro-medium",
+    });
+    expect(worker.fetchMock).toHaveBeenCalledTimes(4 + 2 + JAPANESE_DICT_FILES.length);
+    expect(worker.messages.map((item) => item.message.type)).toEqual([
+      "progress",
+      "progress",
+      "progress",
+      "progress",
+      "progress",
+      "ready",
+    ]);
+    expect(worker.messages.slice(0, 5).map((item) => item.message.stage)).toEqual([
+      "runtime",
+      "phonemizer",
+      "phonemizer",
+      "phonemizer",
+      "voice",
+    ]);
+    expect(worker.messages[2].message.message).toContain("WASM");
+    expect(worker.messages[3].message.message).toContain("diccionario");
+    expect(globalThis.__jaWasmBytes).toEqual([9, 8, 7]);
+    expect(globalThis.__jaFrontendArgs.lengths).toEqual(
+      JAPANESE_DICT_FILES.map((_, index) => index + 1),
+    );
+    expect(globalThis.__jaFrontendArgs.bytes).toHaveLength(36);
+    expect(globalThis.__lastPhonemize).toBeUndefined();
+
+    const fetchedBefore = worker.fetchMock.mock.calls.length;
+    const secondReady = await worker.send(
+      initMessage({
+        id: 8,
+        voice: {
+          id: "ja-JP-hi_fi_captain-medium",
+          name: "Hi Fi Captain",
+          language: "ja-JP",
+          phonemeVoice: "ja",
+          inference: {},
+        },
+        model: new Uint8Array([6, 6]).buffer,
+        tokens: new Uint8Array([1, 32, 49]).buffer,
+      }),
+    );
+    expect(secondReady.message).toMatchObject({ id: 8, type: "ready" });
+    expect(worker.fetchMock).toHaveBeenCalledTimes(fetchedBefore);
+
+    const audio = await worker.send({
+      id: 9,
+      type: "synthesize",
+      text: "テスト",
+      speed: 1.2,
+      speakerId: 0,
+    });
+    expect(globalThis.__jaAnalyzeText).toBe("テスト");
+    expect(globalThis.__lastGenerate).toEqual({
+      text: "",
+      options: {
+        phonemeCodepoints: [[97, 46]],
+        sid: 0,
+        speed: 1.2,
+      },
+    });
+    expect(audio.message.type).toBe("audio");
+    expect(audio.message.samples.length).toBe(2);
+
+    const disposed = await worker.send({ id: 10, type: "dispose" });
+    expect(disposed.message).toEqual({ id: 10, type: "disposed" });
+    expect(globalThis.__jaFrontendFreed).toBe(true);
   });
 
   it("tolera errores de fetch y del módulo, y permite reintentar la carga", async () => {

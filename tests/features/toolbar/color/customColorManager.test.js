@@ -79,7 +79,7 @@ describe("customColorManager", () => {
       confirmCustomColor(input, "#ff0000", map);
       const btns = container.querySelectorAll(".toolbar__popup__color--custom");
       expect(btns).toHaveLength(1);
-      expect(btns[0].querySelector("circle").getAttribute("fill")).toBe("#ff0000");
+      expect(btns[0].querySelector("circle").getAttribute("fill")).toBe("#FF0000");
     });
   });
 });

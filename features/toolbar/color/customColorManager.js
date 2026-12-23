@@ -38,15 +38,19 @@ export function confirmCustomColor(activeInput, pendingColor, containerMap) {
   selectCustomColor(container, normalized);
 }
 
+function sameColor(a, b) {
+  return String(a || "").toLowerCase() === String(b || "").toLowerCase();
+}
+
 function customColorExists(container, color) {
-  return [...container.querySelectorAll(".toolbar__popup__color--custom")].some(
-    (btn) => btn.querySelector("circle")?.getAttribute("fill") === color,
+  return [...container.querySelectorAll(".toolbar__popup__color--custom")].some((btn) =>
+    sameColor(btn.querySelector("circle")?.getAttribute("fill"), color),
   );
 }
 
 function selectCustomColor(container, color) {
-  const button = [...container.querySelectorAll(".toolbar__popup__color--custom")].find(
-    (btn) => btn.querySelector("circle")?.getAttribute("fill") === color,
+  const button = [...container.querySelectorAll(".toolbar__popup__color--custom")].find((btn) =>
+    sameColor(btn.querySelector("circle")?.getAttribute("fill"), color),
   );
 
   if (!button) return;

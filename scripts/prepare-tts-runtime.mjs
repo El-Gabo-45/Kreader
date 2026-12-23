@@ -32,6 +32,67 @@ const TTS_MODELS_URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/
 const RUNTIME_PATCH_REVISION = "1";
 const RUNTIME_MARKER = ".runtime-version";
 const VOICE_MARKER = ".voice-asset";
+const HUGGINGFACE_VOICE_REVISION = "2";
+
+const JAPANESE_PHONEMIZER_VERSION = "1";
+const JAPANESE_PHONEMIZER_MARKER = ".ja-version";
+const JAPANESE_ACCENT_VERSION = "0.1.8";
+const JAPANESE_ACCENT_BASE_URL = `https://cdn.jsdelivr.net/npm/@yomiscript/ja-accent@${JAPANESE_ACCENT_VERSION}/wasm/pkg/`;
+const JAPANESE_DICT_BASE_URL =
+  "https://huggingface.co/receptron/yomiscript-ja-dict/resolve/main/jpreprocess-0.15.0/";
+
+const JAPANESE_FILES = [
+  {
+    name: "frontend.js",
+    url: `${JAPANESE_ACCENT_BASE_URL}frontend.js`,
+    minBytes: 5_000,
+  },
+  {
+    name: "frontend_bg.wasm",
+    url: `${JAPANESE_ACCENT_BASE_URL}frontend_bg.wasm`,
+    minBytes: 1_000_000,
+  },
+  {
+    name: "metadata.json.gz",
+    url: `${JAPANESE_DICT_BASE_URL}metadata.json.gz`,
+    minBytes: 100,
+  },
+  {
+    name: "char_def.bin.gz",
+    url: `${JAPANESE_DICT_BASE_URL}char_def.bin.gz`,
+    minBytes: 200,
+  },
+  {
+    name: "matrix.mtx.gz",
+    url: `${JAPANESE_DICT_BASE_URL}matrix.mtx.gz`,
+    minBytes: 500_000,
+  },
+  {
+    name: "dict.da.gz",
+    url: `${JAPANESE_DICT_BASE_URL}dict.da.gz`,
+    minBytes: 5_000_000,
+  },
+  {
+    name: "dict.vals.gz",
+    url: `${JAPANESE_DICT_BASE_URL}dict.vals.gz`,
+    minBytes: 1_000_000,
+  },
+  {
+    name: "dict.wordsidx.gz",
+    url: `${JAPANESE_DICT_BASE_URL}dict.wordsidx.gz`,
+    minBytes: 400_000,
+  },
+  {
+    name: "dict.words.gz",
+    url: `${JAPANESE_DICT_BASE_URL}dict.words.gz`,
+    minBytes: 2_000_000,
+  },
+  {
+    name: "unk.bin.gz",
+    url: `${JAPANESE_DICT_BASE_URL}unk.bin.gz`,
+    minBytes: 200,
+  },
+];
 
 const RUNTIME_FILES = [
   { name: "sherpa-onnx-wasm-main-tts.js", minBytes: 50_000 },
@@ -127,10 +188,10 @@ function assertInside(baseDir, relativePath) {
   return resolved;
 }
 
-async function clearGeneratedDir(dir) {
+async function clearGeneratedDir(dir, preserve = []) {
   await mkdir(dir, { recursive: true });
   for (const name of await readdir(dir)) {
-    if (name === ".gitkeep") continue;
+    if (name === ".gitkeep" || preserve.includes(name)) continue;
     await rm(path.join(dir, name), { recursive: true, force: true });
   }
 }
@@ -206,7 +267,7 @@ async function prepareRuntime() {
     const glueSource = await readFile(path.join(bundleDir, "sherpa-onnx-wasm-main-tts.js"), "utf8");
     const patchedGlue = stripPreload(glueSource);
 
-    await clearGeneratedDir(RUNTIME_DIR);
+    await clearGeneratedDir(RUNTIME_DIR, ["ja"]);
     await writeFile(path.join(RUNTIME_DIR, "sherpa-onnx-wasm-main-tts.js"), patchedGlue);
     const copies = [
       "sherpa-onnx-wasm-main-tts.wasm",
@@ -240,17 +301,228 @@ async function prepareRuntime() {
   }
 }
 
-function tokensFromPhonemeIdMap(configJson) {
+async function prepareJapanesePhonemizer() {
+  const dir = path.join(RUNTIME_DIR, "ja");
+  await mkdir(dir, { recursive: true });
+  const markerPath = path.join(dir, JAPANESE_PHONEMIZER_MARKER);
+
+  if (!FORCE) {
+    try {
+      const marker = (await readFile(markerPath, "utf8")).trim();
+      if (marker === JAPANESE_PHONEMIZER_VERSION) {
+        let ready = true;
+        for (const file of JAPANESE_FILES) {
+          if (!(await hasMinSize(path.join(dir, file.name), file.minBytes))) {
+            ready = false;
+            break;
+          }
+        }
+        if (ready) {
+          console.log("✓ Fonemizador japonés (OpenJTalk WASM + diccionario) ya preparado");
+          return;
+        }
+      }
+    } catch {
+      // Sin marcador o incompleto: se prepara.
+    }
+  }
+
+  for (const file of JAPANESE_FILES) {
+    const destination = path.join(dir, file.name);
+    if (!FORCE && (await hasMinSize(destination, file.minBytes))) continue;
+    console.log(`Descargando ${file.name}…`);
+    const size = await download(file.url, destination, { minBytes: file.minBytes });
+    console.log(`  ${file.name}: ${(size / 1024 / 1024).toFixed(1)} MB`);
+  }
+
+  for (const file of JAPANESE_FILES) {
+    if (!(await hasMinSize(path.join(dir, file.name), file.minBytes))) {
+      throw new Error(`El archivo del fonemizador japonés no es válido: ${file.name}`);
+    }
+  }
+  await writeFile(markerPath, `${JAPANESE_PHONEMIZER_VERSION}\n`);
+  console.log("✓ Fonemizador japonés (OpenJTalk WASM + diccionario) en public/tts-runtime/ja/");
+}
+
+export function tokensFromPhonemeIdMap(configJson) {
   const map = configJson?.phoneme_id_map;
   if (!map || typeof map !== "object") {
     throw new Error("El archivo de configuración no contiene phoneme_id_map.");
   }
-  const entries = Object.entries(map).map(([token, value]) => {
+  const entries = [];
+  for (const [token, value] of Object.entries(map)) {
+    // El frontal Piper de sherpa-onnx lee un símbolo (codepoint) por línea;
+    // las entradas multi-carácter de phoneme_id_map (p. ej. diptongos) no
+    // pertenecen a tokens.txt y hacen abortar la carga del modelo.
+    if (Array.from(token).length !== 1) continue;
     const id = Array.isArray(value) ? Number(value[0]) : Number(value);
-    return { token, id };
-  });
+    if (!Number.isInteger(id) || id < 0) continue;
+    entries.push({ token, id });
+  }
   entries.sort((a, b) => a.id - b.id);
-  return entries.map((e) => `${e.token} ${e.id}`).join("\n") + "\n";
+  return entries.map((entry) => `${entry.token} ${entry.id}`).join("\n") + "\n";
+}
+
+function encodeVarint(value) {
+  let remaining = Number(value);
+  if (!Number.isFinite(remaining) || remaining < 0) {
+    throw new Error(`Varint no válido: ${value}`);
+  }
+  const bytes = [];
+  do {
+    let byte = remaining % 128;
+    remaining = Math.floor(remaining / 128);
+    if (remaining > 0) byte |= 0x80;
+    bytes.push(byte);
+  } while (remaining > 0);
+  return Uint8Array.from(bytes);
+}
+
+function readVarint(bytes, start) {
+  let result = 0;
+  let multiplier = 1;
+  let offset = start;
+  while (offset < bytes.length) {
+    const byte = bytes[offset];
+    offset += 1;
+    result += (byte & 0x7f) * multiplier;
+    if ((byte & 0x80) === 0) return { value: result, next: offset };
+    multiplier *= 128;
+    if (multiplier > 2 ** 56) break;
+  }
+  throw new Error("Protobuf ONNX truncado: varint incompleto.");
+}
+
+function concatBytes(parts) {
+  let total = 0;
+  for (const part of parts) total += part.byteLength;
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.byteLength;
+  }
+  return result;
+}
+
+function encodeMetadataEntry(key, value) {
+  const encoder = new TextEncoder();
+  const keyBytes = encoder.encode(String(key));
+  const valueBytes = encoder.encode(String(value));
+  const body = concatBytes([
+    encodeVarint((1 << 3) | 2),
+    encodeVarint(keyBytes.byteLength),
+    keyBytes,
+    encodeVarint((2 << 3) | 2),
+    encodeVarint(valueBytes.byteLength),
+    valueBytes,
+  ]);
+  return concatBytes([encodeVarint((14 << 3) | 2), encodeVarint(body.byteLength), body]);
+}
+
+function decodeMetadataEntry(bytes) {
+  const decoder = new TextDecoder("utf-8");
+  let key = "";
+  let value = "";
+  let offset = 0;
+  while (offset < bytes.length) {
+    const tag = readVarint(bytes, offset);
+    offset = tag.next;
+    const field = Math.floor(tag.value / 8);
+    const wire = tag.value & 7;
+    if (wire === 2) {
+      const len = readVarint(bytes, offset);
+      const end = len.next + len.value;
+      if (end > bytes.length) throw new Error("Protobuf ONNX truncado en metadata_props.");
+      const text = decoder.decode(bytes.subarray(len.next, end));
+      if (field === 1) key = text;
+      else if (field === 2) value = text;
+      offset = end;
+    } else if (wire === 0) {
+      offset = readVarint(bytes, offset).next;
+    } else if (wire === 1) {
+      offset += 8;
+    } else if (wire === 5) {
+      offset += 4;
+    } else {
+      throw new Error(`Wire type no soportado en metadata_props: ${wire}`);
+    }
+  }
+  return { key, value };
+}
+
+function parseOnnxModelMetadata(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const preserved = [];
+  const metadata = {};
+  let offset = 0;
+  while (offset < bytes.length) {
+    const fieldStart = offset;
+    const tag = readVarint(bytes, offset);
+    offset = tag.next;
+    const field = Math.floor(tag.value / 8);
+    const wire = tag.value & 7;
+    if (wire === 0) {
+      offset = readVarint(bytes, offset).next;
+    } else if (wire === 1) {
+      offset += 8;
+    } else if (wire === 2) {
+      const len = readVarint(bytes, offset);
+      const dataStart = len.next;
+      const dataEnd = dataStart + len.value;
+      if (dataEnd > bytes.length) throw new Error("Protobuf ONNX truncado.");
+      if (field === 14) {
+        const entry = decodeMetadataEntry(bytes.subarray(dataStart, dataEnd));
+        if (entry.key) metadata[entry.key] = entry.value;
+      }
+      offset = dataEnd;
+    } else if (wire === 5) {
+      offset += 4;
+    } else {
+      throw new Error(`Wire type de protobuf no soportado: ${wire}`);
+    }
+    if (offset > bytes.length) throw new Error("Protobuf ONNX truncado.");
+    if (field !== 14) preserved.push(bytes.subarray(fieldStart, offset));
+  }
+  return { preserved, metadata };
+}
+
+export function readOnnxMetadata(input) {
+  return { ...parseOnnxModelMetadata(input).metadata };
+}
+
+/**
+ * Añade/actualiza `metadata_props` (campo 14 de ModelProto) sin tocar el grafo
+ * ONNX. Los modelos Piper de HuggingFace no traen la metadata que sherpa-onnx
+ * exige (`sample_rate`, `n_speakers`, `language`, `comment=piper`).
+ */
+export function injectOnnxMetadata(input, metadata) {
+  const { preserved, metadata: existing } = parseOnnxModelMetadata(input);
+  const merged = new Map(Object.entries(existing));
+  for (const [key, value] of Object.entries(metadata || {})) {
+    if (value === undefined || value === null) continue;
+    merged.set(String(key), String(value));
+  }
+  const chunks = [...preserved];
+  for (const [key, value] of merged) {
+    chunks.push(encodeMetadataEntry(key, value));
+  }
+  return concatBytes(chunks);
+}
+
+function metadataForPiperVoice(voice, configJson) {
+  const sampleRate = Number(configJson?.audio?.sample_rate || voice.sampleRate) || 22050;
+  const numSpeakers = Math.max(1, Number(configJson?.num_speakers || voice.speakers || 1) || 1);
+  return {
+    model_type: "vits",
+    comment: "piper",
+    language: configJson?.language?.name_english || voice.language || "",
+    voice: voice.phonemeVoice || voice.language || "",
+    has_espeak: "1",
+    n_speakers: String(numSpeakers),
+    sample_rate: String(sampleRate),
+    add_blank: "0",
+  };
 }
 
 async function prepareVoiceFromHuggingFace(voice) {
@@ -264,7 +536,7 @@ async function prepareVoiceFromHuggingFace(voice) {
   await mkdir(MODELS_DIR, { recursive: true });
   await mkdir(outputDir, { recursive: true });
   const markerPath = path.join(outputDir, VOICE_MARKER);
-  const hfMarker = `hf:${voice.id}`;
+  const hfMarker = `hf:${voice.id}:${HUGGINGFACE_VOICE_REVISION}`;
 
   if (!FORCE) {
     try {
@@ -282,20 +554,44 @@ async function prepareVoiceFromHuggingFace(voice) {
     }
   }
 
-  console.log(`Descargando modelo de ${voice.id} desde HuggingFace…`);
-  await download(voice.hfModelUrl, modelPath, { minBytes: MIN_MODEL_BYTES });
+  const modelReady = !FORCE && (await hasMinSize(modelPath, MIN_MODEL_BYTES));
+  if (!modelReady) {
+    console.log(`Descargando modelo de ${voice.id} desde HuggingFace…`);
+    await download(voice.hfModelUrl, modelPath, { minBytes: MIN_MODEL_BYTES });
+  } else {
+    console.log(`Reutilizando modelo local de ${voice.id} (metadata ONNX)…`);
+  }
 
   const configTmp = path.join(outputDir, ".config-tmp.json");
   console.log(`Descargando configuración de ${voice.id} desde HuggingFace…`);
   await download(voice.hfConfigUrl, configTmp, { minBytes: 100 });
   const configJson = JSON.parse(await readFile(configTmp, "utf8"));
+  await rm(configTmp, { force: true });
+
   const tokensText = tokensFromPhonemeIdMap(configJson);
   await writeFile(tokensPath, tokensText);
-  await rm(configTmp, { force: true });
+
+  const metadata = metadataForPiperVoice(voice, configJson);
+  const original = await readFile(modelPath);
+  const patched = injectOnnxMetadata(original, metadata);
+  const metaTmp = `${modelPath}.meta-tmp-${process.pid}`;
+  try {
+    await writeFile(metaTmp, patched);
+    await rename(metaTmp, modelPath);
+  } finally {
+    await rm(metaTmp, { force: true });
+  }
+
+  const verify = readOnnxMetadata(patched);
+  for (const [key, value] of Object.entries(metadata)) {
+    if (verify[key] !== value) {
+      throw new Error(`No se pudo escribir la metadata ONNX «${key}» en ${voice.id}.`);
+    }
+  }
 
   await writeFile(markerPath, `${hfMarker}\n`);
   const modelMB = ((await stat(modelPath)).size / 1024 / 1024).toFixed(1);
-  console.log(`✓ Voz ${voice.id}: model.onnx (${modelMB} MB) + tokens.txt`);
+  console.log(`✓ Voz ${voice.id}: model.onnx (${modelMB} MB, metadata ONNX) + tokens.txt`);
 }
 
 async function prepareVoice(voice) {
@@ -388,11 +684,15 @@ async function shouldPrepareVoice(voice, explicitIds) {
   // Por defecto no descarga voces nuevas: solo mantiene las ya preparadas.
   const modelPath = path.join(PUBLIC_DIR, voice.modelPath);
   const tokensPath = path.join(PUBLIC_DIR, voice.tokensPath);
-  return (await hasMinSize(modelPath, MIN_MODEL_BYTES)) && (await hasMinSize(tokensPath, MIN_TOKENS_BYTES));
+  return (
+    (await hasMinSize(modelPath, MIN_MODEL_BYTES)) &&
+    (await hasMinSize(tokensPath, MIN_TOKENS_BYTES))
+  );
 }
 
 async function main() {
   await prepareRuntime();
+  await prepareJapanesePhonemizer();
   const explicitIds = requestedVoiceIds();
   let prepared = 0;
   for (const voice of TTS_CATALOG) {

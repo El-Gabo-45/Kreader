@@ -697,7 +697,9 @@
   box-shadow: var(--shadow-md);
   font-family: var(--primary-font);
 }
-.dictionary-float[hidden] { display: none !important; }
+.dictionary-float[hidden] {
+  display: none !important;
+}
 .dictionary-float__header {
   display: flex;
   align-items: center;
@@ -721,6 +723,12 @@
   cursor: pointer;
   padding: 0.1rem 0.25rem;
 }
-.dictionary-float__body { font-size: 0.88rem; }
-.dictionary-float .dictionary-results__summary { margin: 0 0 0.4rem; }
-.dictionary-float .dictionary-results__list { gap: 0.5rem; }
+.dictionary-float__body {
+  font-size: 0.88rem;
+}
+.dictionary-float .dictionary-results__summary {
+  margin: 0 0 0.4rem;
+}
+.dictionary-float .dictionary-results__list {
+  gap: 0.5rem;
+}

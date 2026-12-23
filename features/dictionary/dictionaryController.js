@@ -421,7 +421,9 @@ export function createDictionaryController({
     const width = rect.width || 320;
     const height = rect.height || 120;
     const anchor = anchorRect && typeof anchorRect === "object" ? anchorRect : null;
-    let left = anchor ? (anchor.left + (anchor.right - anchor.left) / 2 - width / 2) : (vw - width) / 2;
+    let left = anchor
+      ? anchor.left + (anchor.right - anchor.left) / 2 - width / 2
+      : (vw - width) / 2;
     left = Math.max(margin, Math.min(left, vw - width - margin));
     let top = anchor ? anchor.bottom + gap : (vh - height) / 2;
     if (anchor && top + height > vh - margin && anchor.top - gap - height >= margin) {
@@ -450,7 +452,9 @@ export function createDictionaryController({
       const hasEntries = (result.results?.length || 0) > 0;
       const hasKanji = (result.kanji?.length || 0) > 0;
       if (!hasEntries && !hasKanji) {
-        body.append(emptyState(`Sin resultados para «${result.query}»`, "Prueba con otra palabra."));
+        body.append(
+          emptyState(`Sin resultados para «${result.query}»`, "Prueba con otra palabra."),
+        );
       } else {
         body.append(el("p", "dictionary-results__summary", formatMatchSummary(result)));
         if (hasEntries) {
@@ -496,7 +500,9 @@ export function createDictionaryController({
       const body = popup.querySelector(".dictionary-float__body");
       if (body) {
         body.replaceChildren();
-        body.append(emptyState("No se pudo consultar el diccionario", error?.message || "Error desconocido."));
+        body.append(
+          emptyState("No se pudo consultar el diccionario", error?.message || "Error desconocido."),
+        );
       }
       positionFloatingPopup(anchorRect);
       return null;

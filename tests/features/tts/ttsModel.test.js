@@ -181,7 +181,9 @@ describe("ttsModel", () => {
     for (const voice of TTS_CATALOG) {
       expect(voice.modelPath).toMatch(/^tts-models\/.+\/model\.onnx$/);
       expect(voice.tokensPath).toMatch(/^tts-models\/.+\/tokens\.txt$/);
-      expect(voice.releaseAsset).toMatch(/-int8\.tar\.bz2$/);
+      if (voice.source !== "huggingface") {
+        expect(voice.releaseAsset).toMatch(/-int8\.tar\.bz2$/);
+      }
       expect(voice.license?.name).toBeTruthy();
       expect(voice.license?.url).toMatch(/^https:\/\//);
       expect(formatVoiceSize(voice)).toMatch(/MB$/);
