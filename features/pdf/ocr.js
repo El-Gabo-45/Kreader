@@ -6,7 +6,7 @@
  * está disponible; WASM como alternativa). Los PDF nunca salen del navegador.
  * Inference runs in a Web Worker with ONNX Runtime Web (WebGPU if available
  * ; WASM as a fallback). PDFs never leave the browser.
- * 
+ *
  * Local PaddleOCR PP-OCRv5.
  */
 

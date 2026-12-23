@@ -2,7 +2,7 @@
  * Analiza la fiabilidad de la capa de texto de PDF.js sin asumir que el PDF
  * use alfabeto latino. Detecta caracteres de reemplazo, controles, PUA y
  * secuencias típicas de texto mal decodificado (mojibake).
- * 
+ *
  * Analyzes the reliability of the PDF.js text layer without assuming that the PDF
  * uses the Latin alphabet. Detects replacement characters, controls, PUA, and
  * typical sequences of misdecoded text (mojibake).

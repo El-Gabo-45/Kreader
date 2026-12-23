@@ -21,7 +21,7 @@
  * Expose on window.__KreaderDebug for use from the browser console.
  * Available commands:
  *   __KreaderDebug.quality(page)   - Text quality of a page
- *   __KreaderDebug.forceOCR(page)  - Force OCR on a page 
+ *   __KreaderDebug.forceOCR(page)  - Force OCR on a page
  *   __KreaderDebug.text(page)      - Extracted text of a page
  *   __KreaderDebug.status()        - Overall renderer status
  *   __KreaderDebug.registerRenderer(renderer) - Register the current PDF renderer

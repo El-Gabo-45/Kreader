@@ -9,7 +9,7 @@
  *   __KreaderDebug.status()        - Estado general del renderizador
  *   __KreaderDebug.registerRenderer(renderer) - Registrar el renderer PDF actual
  *   __KreaderDebug.setPageNumber(page) - Establecer la página actual para debug
- * 
+ *
  * Debug tools for the PDF reader.
  *
  * Expose on window.__KreaderDebug for use from the browser console.

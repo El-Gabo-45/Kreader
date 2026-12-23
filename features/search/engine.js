@@ -7,9 +7,9 @@
  *   - appState      -> estado de búsqueda (matches, currentIndex, overlays)
  *   - searchRenderer-> render de overlays en el DOM
  *   - annotations   -> aplicar/remover anotaciones de búsqueda
- * 
+ *
  * Coordination between separate layers without mixing responsibilities:
- * 
+ *
  *   - matcher.js -> pure DOM search logic
  *   - appState -> search state (matches, currentIndex, overlays)
  *   - searchRenderer -> render overlays in the DOM

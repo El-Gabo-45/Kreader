@@ -51,7 +51,7 @@ export function findMatches({ layers, word }) {
 /**
  * Obtiene los textLayers disponibles para buscar.
  * Prioriza #scroll-container si existe, sino usa el layer proporcionado.
- * 
+ *
  * Gets the available textLayers to search.
  * Prioritizes #scroll-container if it exists, otherwise uses the provided layer.
  */

@@ -5,7 +5,7 @@
  * Usa pdfjs-dist como módulo ES local (sin CDN). Los recursos del worker,
  * CMaps y fuentes se sirven desde public/pdfjs/ (100% local).
  * En entornos de prueba, usa window.pdfjsLib si está disponible (mockeado).
- * 
+ *
  * Uses pdfjs-dist as a local ES module (no CDN). Worker, CMaps, and fonts are served from public/pdfjs/ (100% local).
  * In test environments, uses window.pdfjsLib if available (mocked).
  */
