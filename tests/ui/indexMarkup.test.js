@@ -20,7 +20,7 @@ describe("index.html", () => {
     expect(html).toContain("toolbar__popup--navigation");
     expect(html).toContain("toolbar__button--pages");
     expect(html).toContain("toolbar__button--chapters");
-    expect(html).toContain("Chapter titles");
+    expect(html).toContain("Títulos de capítulos");
   });
 
   it("incluye el botón y la vista de biblioteca con todas sus secciones", () => {

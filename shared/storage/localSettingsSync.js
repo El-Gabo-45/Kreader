@@ -4,6 +4,8 @@
  * respaldo. No requiere servidor ni conexión externa.
  */
 
+import { t } from "../i18n/index.js";
+
 import {
   APP_SETTINGS_KEY,
   loadAppSettings,
@@ -81,7 +83,7 @@ export function createLocalSettingsSync({
     try {
       onRemoteSettings?.(settings, { source, at: timestamp });
     } catch (error) {
-      console.warn("No se pudieron aplicar los ajustes sincronizados:", error);
+      console.warn(t("sync.applyFailed"), error);
     }
     emitStatus({ ok: true, source, at: timestamp });
     return true;
@@ -145,7 +147,7 @@ export function createLocalSettingsSync({
     try {
       onRemoteSettings?.(settings, { source: "manual", at });
     } catch (error) {
-      console.warn("No se pudieron aplicar los ajustes al sincronizar:", error);
+      console.warn(t("sync.syncFailedLog"), error);
     }
     try {
       channel?.postMessage?.({

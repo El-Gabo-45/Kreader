@@ -31,6 +31,7 @@ import {
   serializeBackup,
 } from "../../shared/storage/backupManager.js";
 import { createLocalSettingsSync } from "../../shared/storage/localSettingsSync.js";
+import { applyLocale, getLocale, onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
 
 function getDefaultStorage() {
   try {
@@ -47,7 +48,7 @@ function formatScale(scale) {
 function formatSyncTime(timestamp) {
   if (!Number.isFinite(Number(timestamp)) || Number(timestamp) <= 0) return "";
   try {
-    return new Intl.DateTimeFormat("es", {
+    return new Intl.DateTimeFormat(getLocale(), {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
@@ -69,12 +70,13 @@ export function createSettingsController({
   readBackupFile: readBackupFileFn = readFileText,
   now = () => Date.now(),
 } = {}) {
-  if (!root) throw new Error("Los ajustes necesitan un contenedor");
+  if (!root) throw new Error(t("settings.containerError"));
 
   const byId = (id) => root.querySelector(`#${id}`) || document.getElementById(id);
   const elements = {
     close: byId("settings-close"),
     themeSelect: byId("settings-theme-select"),
+    localeSelect: byId("settings-locale-select"),
     accentSwatches: byId("settings-accent-swatches"),
     accentInput: byId("settings-accent-input"),
     accentReset: byId("settings-accent-reset"),
@@ -95,11 +97,13 @@ export function createSettingsController({
     open: false,
     settings: loadAppSettings(storage),
     lastSyncAt: 0,
+    backupStatus: null,
   };
 
   let destroyed = false;
   let swatchButtons = [];
   let ownSync = false;
+  let unsubscribeLocale = null;
 
   function refreshIcons() {
     try {
@@ -109,41 +113,57 @@ export function createSettingsController({
     }
   }
 
-  function setBackupStatus(type, text) {
+  function renderBackupStatus() {
     const node = elements.backupStatus;
     if (!node) return;
-    if (!text) {
+    const status = state.backupStatus;
+    if (!status) {
       node.hidden = true;
       node.textContent = "";
       node.dataset.type = "";
       return;
     }
     node.hidden = false;
+    node.textContent =
+      status.key === undefined
+        ? status.raw
+        : status.count === undefined
+          ? t(status.key, status.params)
+          : tCount(status.key, status.count, status.params);
+    node.dataset.type = status.type || "info";
+  }
+
+  function setBackupStatus(type, text, { key = undefined, count = undefined, params = {} } = {}) {
+    state.backupStatus = { type, raw: text ?? "", key, count, params };
+    renderBackupStatus();
+  }
+
+  function renderSyncStatus() {
+    const node = elements.syncStatus;
+    if (!node) return;
+    const text = state.syncStatusText || "";
     node.textContent = text;
-    node.dataset.type = type || "info";
+    node.dataset.type = state.syncStatusType || "info";
   }
 
   function setSyncStatus(text, type = "info") {
-    const node = elements.syncStatus;
-    if (!node) return;
-    node.textContent = text || "";
-    node.dataset.type = type;
+    state.syncStatusText = text || "";
+    state.syncStatusType = type;
+    renderSyncStatus();
   }
 
   function updateSyncStatusText(meta = {}) {
     if (state.settings.syncEnabled === false) {
-      setSyncStatus("Sincronización local desactivada.", "muted");
+      setSyncStatus(t("settings.syncDisabled"), "muted");
       return;
     }
     if (meta.source === "manual") {
-      setSyncStatus("Sincronización local completada.", "success");
+      setSyncStatus(t("settings.syncCompleted"), "success");
       return;
     }
     const time = formatSyncTime(meta.at);
     setSyncStatus(
-      time
-        ? `Sincronización local activa. Última actualización: ${time}.`
-        : "Sincronización local activa.",
+      time ? t("settings.syncActiveUpdated", { time }) : t("settings.syncActive"),
       "success",
     );
   }
@@ -157,8 +177,9 @@ export function createSettingsController({
       button.className = "settings-swatch";
       button.dataset.accent = preset.value;
       button.style.setProperty("--swatch-color", preset.value);
-      button.setAttribute("aria-label", `Color de acento ${preset.name}`);
-      button.title = preset.name;
+      const label = t(preset.labelKey || preset.name);
+      button.setAttribute("aria-label", t("settings.accentNamed", { name: label }));
+      button.title = label;
       button.addEventListener("click", () => {
         updateAppSettings({ accentColor: preset.value }, { storage, source: "local" });
       });
@@ -170,6 +191,7 @@ export function createSettingsController({
   function renderControls(settings = state.settings) {
     state.settings = normalizeAppSettings(settings);
     if (elements.themeSelect) elements.themeSelect.value = state.settings.theme;
+    if (elements.localeSelect) elements.localeSelect.value = state.settings.locale;
     if (elements.accentInput) {
       elements.accentInput.value = state.settings.accentColor || "#2f6feb";
     }
@@ -202,13 +224,13 @@ export function createSettingsController({
     try {
       adapter.applyAccent?.(state.settings.accentColor);
     } catch (error) {
-      console.warn("No se pudo aplicar el color de acento:", error);
+      console.warn(t("settings.applyAccentError"), error);
     }
     if (has("theme")) {
       try {
         adapter.applyTheme?.(state.settings.theme);
       } catch (error) {
-        console.warn("No se pudo aplicar el tema:", error);
+        console.warn(t("settings.applyThemeError"), error);
       }
     }
     if (initial) return;
@@ -219,7 +241,7 @@ export function createSettingsController({
         try {
           adapter.applyPdfScale?.(state.settings.pdfScale);
         } catch (error) {
-          console.warn("No se pudo aplicar el zoom del PDF:", error);
+          console.warn(t("settings.applyPdfScaleError"), error);
         }
       }
     }
@@ -229,7 +251,7 @@ export function createSettingsController({
         try {
           adapter.applyEpubFontSize?.(state.settings.epubFontSize);
         } catch (error) {
-          console.warn("No se pudo aplicar el tamaño de texto EPUB:", error);
+          console.warn(t("settings.applyEpubFontError"), error);
         }
       }
     }
@@ -335,6 +357,12 @@ export function createSettingsController({
     );
   }
 
+  function onLocaleChange() {
+    const next = elements.localeSelect?.value;
+    if (!next) return;
+    applyLocale(next, { persist: true, storage });
+  }
+
   function onAccentInput() {
     const color = normalizeAccentColor(elements.accentInput?.value);
     if (!color) return;
@@ -360,9 +388,11 @@ export function createSettingsController({
   function onSyncEnabledChange() {
     const enabled = Boolean(elements.syncEnabled?.checked);
     updateAppSettings({ syncEnabled: enabled }, { storage, source: "local" });
-    updateSyncStatusText({ source: "manual", at: now() });
-    if (enabled) setSyncStatus("Sincronización local activada.", "success");
-    else setSyncStatus("Sincronización local desactivada.", "muted");
+    if (enabled) {
+      setSyncStatus(t("settings.syncEnabled"), "success");
+    } else {
+      setSyncStatus(t("settings.syncDisabled"), "muted");
+    }
   }
 
   function onSyncNow() {
@@ -370,13 +400,13 @@ export function createSettingsController({
       const result = sync?.syncNow?.();
       if (result?.catch) {
         result.catch((error) => {
-          setSyncStatus(error?.message || "No se pudo sincronizar.", "error");
+          setSyncStatus(error?.message || t("settings.syncFailed"), "error");
         });
       } else {
         updateSyncStatusText({ source: "manual", at: now() });
       }
     } catch (error) {
-      setSyncStatus(error?.message || "No se pudo sincronizar.", "error");
+      setSyncStatus(error?.message || t("settings.syncFailed"), "error");
     }
   }
 
@@ -386,12 +416,9 @@ export function createSettingsController({
       const fileName = makeBackupFileName(now());
       downloadBackupFn(serializeBackup(snapshot), fileName);
       const count = Object.keys(snapshot?.entries || {}).length;
-      setBackupStatus(
-        "success",
-        `Copia exportada (${count} ${count === 1 ? "elemento" : "elementos"}).`,
-      );
+      setBackupStatus("success", "", { key: "settings.backupExported", count });
     } catch (error) {
-      setBackupStatus("error", error?.message || "No se pudo exportar la copia.");
+      setBackupStatus("error", error?.message || t("settings.backupExportFailed"));
     }
   }
 
@@ -402,15 +429,15 @@ export function createSettingsController({
       const text = await readBackupFileFn(file);
       const result = importBackupFn(text, { storage, merge: true });
       const settings = loadAppSettings(storage);
-      setBackupStatus(
-        "success",
-        `Copia restaurada: ${result.restored} ${result.restored === 1 ? "elemento" : "elementos"}${
-          result.skipped ? ` (${result.skipped} omitidos)` : ""
-        }.`,
-      );
+      const key = result.skipped ? "settings.backupRestoredSkipped" : "settings.backupRestored";
+      setBackupStatus("success", "", {
+        key,
+        count: result.restored,
+        params: { skipped: result.skipped || 0 },
+      });
       dispatchSettingsChanged(settings, { source: "import", patch: { ...settings } });
     } catch (error) {
-      setBackupStatus("error", error?.message || "No se pudo importar la copia.");
+      setBackupStatus("error", error?.message || t("settings.backupImportFailed"));
     } finally {
       if (elements.backupFileInput) elements.backupFileInput.value = "";
     }
@@ -431,6 +458,7 @@ export function createSettingsController({
   elements.close?.addEventListener("click", onCloseClick);
   toggleButton?.addEventListener("click", onToggleClick);
   elements.themeSelect?.addEventListener("change", onThemeChange);
+  elements.localeSelect?.addEventListener("change", onLocaleChange);
   elements.accentInput?.addEventListener("input", onAccentInput);
   elements.accentInput?.addEventListener("change", onAccentInput);
   elements.accentReset?.addEventListener("click", onAccentReset);
@@ -461,6 +489,13 @@ export function createSettingsController({
   renderControls(state.settings);
   applyAppearance(state.settings, { initial: true });
   updateSyncStatusText({});
+  renderBackupStatus();
+  unsubscribeLocale = onLocaleChanged(() => {
+    createSwatches();
+    renderControls(state.settings);
+    renderSyncStatus();
+    renderBackupStatus();
+  });
 
   return {
     open,
@@ -475,6 +510,9 @@ export function createSettingsController({
       elements.close?.removeEventListener("click", onCloseClick);
       toggleButton?.removeEventListener("click", onToggleClick);
       elements.themeSelect?.removeEventListener("change", onThemeChange);
+      elements.localeSelect?.removeEventListener("change", onLocaleChange);
+      unsubscribeLocale?.();
+      unsubscribeLocale = null;
       elements.accentInput?.removeEventListener("input", onAccentInput);
       elements.accentInput?.removeEventListener("change", onAccentInput);
       elements.accentReset?.removeEventListener("click", onAccentReset);

@@ -1,3 +1,4 @@
+import { t } from "../../shared/i18n/index.js";
 import { isScrollMode } from "../../shared/state/scrollModeState.js";
 import { clampPageNumber, isEditableTarget, isInteractiveTarget } from "./navigationModel.js";
 
@@ -125,10 +126,10 @@ export function initKeyboardNavigation({ pdf, pageController } = {}) {
     try {
       const result = perform(action);
       if (result && typeof result.catch === "function") {
-        result.catch((error) => console.warn("No se pudo navegar con el teclado:", error));
+        result.catch((error) => console.warn(t("keyboard.navigateFailed"), error));
       }
     } catch (error) {
-      console.warn("No se pudo navegar con el teclado:", error);
+      console.warn(t("keyboard.navigateFailed"), error);
     }
   }
 

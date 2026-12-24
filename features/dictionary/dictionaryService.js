@@ -4,6 +4,7 @@
  * cargadas desde el almacén para acelerar las consultas.
  */
 
+import { t } from "../../shared/i18n/index.js";
 import { createDictionaryStore } from "./dictionaryStore.js";
 import {
   createDictionaryId,
@@ -46,10 +47,10 @@ function groupInputFiles(files) {
 
 function normalizeParsedDictionary(parsed) {
   if (!parsed || !Array.isArray(parsed.entries) || parsed.entries.length === 0) {
-    throw new DictionaryError("El diccionario no contiene entradas válidas.", "invalid");
+    throw new DictionaryError(t("dictionary.noValidEntries"), "invalid");
   }
   return {
-    title: parsed.title || "Diccionario",
+    title: parsed.title || t("dictionary.defaultTitle"),
     format: parsed.format || "json",
     revision: String(parsed.revision || "1"),
     sourceLanguage: String(parsed.sourceLanguage || ""),
@@ -167,7 +168,7 @@ export function createDictionaryService({
   now = () => Date.now(),
   createId = createDictionaryId,
 } = {}) {
-  if (!store) throw new Error("El servicio de diccionarios necesita un almacén");
+  if (!store) throw new Error(t("dictionary.storeRequired"));
   const dataCache = new Map();
 
   async function listDictionaries() {
@@ -190,7 +191,7 @@ export function createDictionaryService({
   async function importFiles(files, { onProgress = null } = {}) {
     const list = Array.from(files || []).filter(Boolean);
     if (list.length === 0) {
-      throw new DictionaryError("Selecciona al menos un archivo de diccionario.", "empty");
+      throw new DictionaryError(t("dictionary.selectFiles"), "empty");
     }
     onProgress?.({ phase: "parse", index: 0, total: list.length });
     const parsedList = [];
@@ -208,16 +209,15 @@ export function createDictionaryService({
     } catch (error) {
       if (error instanceof DictionaryError) throw error;
       throw new DictionaryError(
-        `No se pudo leer el diccionario: ${error?.message || "formato no reconocido"}.`,
+        t("dictionary.readFailedDetail", {
+          detail: error?.message || t("dictionary.unrecognizedFormat"),
+        }),
         "invalid",
       );
     }
 
     if (parsedList.length === 0) {
-      throw new DictionaryError(
-        "No se encontraron diccionarios válidos en los archivos seleccionados.",
-        "invalid",
-      );
+      throw new DictionaryError(t("dictionary.noValidDictionaries"), "invalid");
     }
 
     const titles = await existingTitles();
@@ -226,7 +226,7 @@ export function createDictionaryService({
       const key = parsed.title.toLocaleLowerCase("es");
       if (titles.has(key) || seenTitles.has(key)) {
         throw new DictionaryError(
-          `Ya existe un diccionario titulado «${parsed.title}». Elimínalo antes de importarlo de nuevo.`,
+          t("dictionary.duplicateTitle", { title: parsed.title }),
           "duplicate",
         );
       }
@@ -241,7 +241,7 @@ export function createDictionaryService({
       const kanji = buildStoredKanji(id, parsed.kanji);
       if (entries.length === 0) {
         throw new DictionaryError(
-          `El diccionario «${parsed.title}» no contiene entradas utilizables.`,
+          t("dictionary.noUsableEntries", { title: parsed.title }),
           "invalid",
         );
       }
@@ -291,7 +291,7 @@ export function createDictionaryService({
   async function setDictionaryEnabled(id, enabled) {
     const meta = await store.getDictionary(id);
     if (!meta) {
-      throw new DictionaryError("El diccionario ya no está instalado.", "missing");
+      throw new DictionaryError(t("dictionary.notInstalled"), "missing");
     }
     const updated = { ...meta, enabled: Boolean(enabled) };
     await store.putDictionary(updated);

@@ -4,6 +4,7 @@
  */
 
 import { normalizeTtsText } from "./ttsText.js";
+import { t } from "../../shared/i18n/index.js";
 
 const BLOCK_TAGS = new Set([
   "address",
@@ -199,7 +200,7 @@ export function getEpubNarrationLabel(renderer) {
   }
   const page = Number(renderer?.getCurrentPage?.() || 1);
   const total = Number(renderer?.totalPages) || 1;
-  return total > 1 ? `Sección ${page} de ${total}` : "Sección actual";
+  return total > 1 ? t("tts.sectionPage", { page, total }) : t("tts.sectionCurrent");
 }
 
 /**
@@ -215,7 +216,7 @@ export async function captureTtsSource(renderer, scope = globalThis) {
   if (selection.trim()) {
     return {
       text: normalizeTtsText(selection),
-      label: "Texto seleccionado",
+      label: t("tts.selectedText"),
       kind: "selection",
     };
   }
@@ -236,7 +237,7 @@ export async function captureTtsSource(renderer, scope = globalThis) {
   const text = await extractPdfPageText(renderer, page);
   return {
     text,
-    label: `Página ${page} de ${total}`,
+    label: t("tts.pageOfTotal", { page, total }),
     kind: "document",
   };
 }

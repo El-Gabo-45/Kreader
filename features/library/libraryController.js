@@ -16,6 +16,7 @@ import {
   progressFileFromBook,
 } from "./libraryModel.js";
 import { captureDroppedItems, getFileListRootName, hasDraggedFiles } from "./librarySources.js";
+import { getLocale, onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
 
 const FILTERS = ["all", "reading", "favorites", "collections"];
 const SORT_OPTIONS = ["recent", "title", "author", "progress", "added"];
@@ -27,14 +28,14 @@ function el(tag, className = "", text = null) {
   return node;
 }
 
-function plural(count, singular, pluralForm) {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
+function plural(count, key) {
+  return tCount(key, count);
 }
 
 function formatScanDate(timestamp) {
   if (!timestamp) return "";
   try {
-    return new Intl.DateTimeFormat("es", { day: "numeric", month: "short" }).format(
+    return new Intl.DateTimeFormat(getLocale(), { day: "numeric", month: "short" }).format(
       new Date(timestamp),
     );
   } catch {
@@ -57,7 +58,7 @@ export function createLibraryController({
   confirmAction = (message) => window.confirm(message),
 } = {}) {
   if (!service || !root) {
-    throw new Error("La biblioteca necesita servicio y contenedor");
+    throw new Error(t("library.needService"));
   }
 
   const byId = (id) => root.querySelector(`#${id}`);
@@ -192,13 +193,13 @@ export function createLibraryController({
     const cover = el("span", "library-cover");
     cover.dataset.bookId = book.id;
 
-    const palette = getCoverPalette(book.title || book.fileName || "Libro");
+    const palette = getCoverPalette(book.title || book.fileName || t("library.bookDefault"));
     const fallback = el("span", "library-cover__fallback");
     fallback.style.setProperty("--cover-hue", palette.hue);
     fallback.style.setProperty("--cover-hue-2", palette.secondHue);
     fallback.append(
       el("span", "library-cover__initials", palette.initials),
-      el("span", "library-cover__title", book.title || "Sin título"),
+      el("span", "library-cover__title", book.title || t("library.untitled")),
     );
     if (book.author) {
       fallback.append(el("span", "library-cover__author", book.author));
@@ -278,14 +279,14 @@ export function createLibraryController({
     if (!elements.summary) return;
     const total = state.books.length;
     if (!total && !state.sources.length) {
-      elements.summary.textContent = "Añade carpetas o libros para crear tu estantería digital.";
+      elements.summary.textContent = t("library.summaryEmpty");
       return;
     }
     const counts = countLibraryFilters(state.books);
     elements.summary.textContent = [
-      plural(total, "libro", "libros"),
-      `${counts.reading} leyendo`,
-      plural(counts.favorites, "favorito", "favoritos"),
+      tCount("library.bookCount", total),
+      t("library.summaryReading", { count: counts.reading }),
+      tCount("library.favoriteCount", counts.favorites),
     ].join(" · ");
   }
 
@@ -319,12 +320,12 @@ export function createLibraryController({
     if (!book) return;
 
     const info = book.progressInfo;
-    section.append(el("span", "library-continue__eyebrow", "Continuar leyendo"));
+    section.append(el("span", "library-continue__eyebrow", t("library.continueReading")));
     const body = el("div", "library-continue__body");
 
     const coverButton = el("button", "library-continue__cover-button");
     coverButton.type = "button";
-    coverButton.setAttribute("aria-label", `Seguir leyendo «${book.title}»`);
+    coverButton.setAttribute("aria-label", t("library.keepReading", { title: book.title }));
     coverButton.append(createCover(book));
     coverButton.addEventListener("click", () => {
       void openBook(book.id);
@@ -356,7 +357,7 @@ export function createLibraryController({
     const resumeButton = el(
       "button",
       "library-button library-button--primary library-button--small library-continue__resume",
-      info.status === "reading" ? "Seguir leyendo" : "Abrir libro",
+      info.status === "reading" ? t("library.keepReadingShort") : t("library.openBook"),
     );
     resumeButton.type = "button";
     resumeButton.addEventListener("click", () => {
@@ -375,7 +376,7 @@ export function createLibraryController({
     const coverWrap = el("div", "library-card__cover-wrap");
     const coverButton = el("button", "library-card__cover-button");
     coverButton.type = "button";
-    coverButton.setAttribute("aria-label", `Abrir «${book.title}»`);
+    coverButton.setAttribute("aria-label", t("library.openBookNamed", { title: book.title }));
     coverButton.append(createCover(book));
 
     const format = el("span", "library-card__format", getFormatLabel(book.format));
@@ -400,10 +401,12 @@ export function createLibraryController({
     );
     favButton.type = "button";
     favButton.dataset.icon = "heart";
-    favButton.title = book.favorite ? "Quitar de favoritos" : "Añadir a favoritos";
+    favButton.title = book.favorite ? t("library.removeFavorite") : t("library.addFavorite");
     favButton.setAttribute(
       "aria-label",
-      book.favorite ? `Quitar «${book.title}» de favoritos` : `Añadir «${book.title}» a favoritos`,
+      book.favorite
+        ? t("library.removeFavoriteNamed", { title: book.title })
+        : t("library.addFavoriteNamed", { title: book.title }),
     );
     favButton.setAttribute("aria-pressed", book.favorite ? "true" : "false");
     favButton.addEventListener("click", (event) => {
@@ -414,8 +417,8 @@ export function createLibraryController({
     const menuButton = el("button", "library-card__menu-button");
     menuButton.type = "button";
     menuButton.dataset.icon = "more";
-    menuButton.title = "Más acciones";
-    menuButton.setAttribute("aria-label", `Más acciones para «${book.title}»`);
+    menuButton.title = t("library.moreActions");
+    menuButton.setAttribute("aria-label", t("library.moreActionsNamed", { title: book.title }));
     menuButton.setAttribute("aria-haspopup", "menu");
     menuButton.setAttribute("aria-expanded", menuBookId === book.id ? "true" : "false");
     menuButton.addEventListener("click", (event) => {
@@ -439,7 +442,7 @@ export function createLibraryController({
     if (Number.isFinite(book.totalPages) && book.totalPages > 0) {
       meta.append(
         el("span", "library-card__meta-sep", "·"),
-        el("span", "", `${book.totalPages} págs.`),
+        el("span", "", t("library.pagesCount", { count: book.totalPages })),
       );
     }
     if (info?.percent > 0) {
@@ -480,13 +483,13 @@ export function createLibraryController({
       elements.empty.hidden = !libraryEmpty && !noResults;
       if (elements.emptyTitle) {
         elements.emptyTitle.textContent = libraryEmpty
-          ? "Tu biblioteca está vacía"
-          : "Sin resultados";
+          ? t("library.emptyTitle")
+          : t("library.emptyFilteredTitle");
       }
       if (elements.emptyText) {
         elements.emptyText.textContent = libraryEmpty
-          ? "Añade una carpeta o selecciona libros PDF, EPUB, MOBI, FB2 o CBZ para empezar."
-          : "Prueba con otra búsqueda o cambia los filtros para encontrar tus libros.";
+          ? t("library.emptyText")
+          : t("library.emptyFilteredText");
       }
       for (const action of elements.emptyActions) {
         const kind = action.dataset.emptyAction;
@@ -512,7 +515,7 @@ export function createLibraryController({
     if (!list) return;
     list.replaceChildren();
     if (!state.sources.length) {
-      list.append(el("p", "library-panel__empty", "Todavía no has añadido carpetas ni archivos."));
+      list.append(el("p", "library-panel__empty", t("library.noSources")));
       return;
     }
     for (const source of state.sources) {
@@ -525,32 +528,42 @@ export function createLibraryController({
       icon.setAttribute("aria-hidden", "true");
 
       const body = el("div", "library-source__body");
-      const name = el("p", "library-source__name", source.name || "Fuente");
+      const name = el("p", "library-source__name", source.name || t("library.sourceDefault"));
       name.title = source.name || "";
       const meta = el("p", "library-source__meta");
-      meta.append(el("span", "", plural(getSourceBookCount(source.id), "libro", "libros")));
+      meta.append(el("span", "", plural(getSourceBookCount(source.id), "library.bookCount")));
       const updated = formatScanDate(source.lastScanAt);
-      meta.append(el("span", "", updated ? `Actualizada el ${updated}` : "Sin actualizar"));
+      meta.append(
+        el(
+          "span",
+          "",
+          updated ? t("library.updatedAt", { date: updated }) : t("library.notUpdated"),
+        ),
+      );
       if (sourceNeedsPermission(source)) {
-        meta.append(el("span", "library-source__status", "Permiso necesario"));
+        meta.append(el("span", "library-source__status", t("library.permissionNeeded")));
       }
       body.append(name, meta);
 
       const actions = el("div", "library-source__actions");
       if (source.kind === "directory" && sourceNeedsPermission(source)) {
-        const reconnect = el("button", "library-button library-button--small", "Reconectar");
+        const reconnect = el(
+          "button",
+          "library-button library-button--small",
+          t("library.reconnect"),
+        );
         reconnect.type = "button";
         reconnect.addEventListener("click", () => {
           void reconnectSource(source);
         });
         actions.append(reconnect);
       }
-      const update = el("button", "library-button library-button--small", "Actualizar");
+      const update = el("button", "library-button library-button--small", t("library.update"));
       update.type = "button";
       update.addEventListener("click", () => {
         void scanSingleSource(source, { interactivePermission: true, notify: true });
       });
-      const remove = el("button", "library-button library-button--small", "Quitar");
+      const remove = el("button", "library-button library-button--small", t("library.remove"));
       remove.type = "button";
       remove.addEventListener("click", () => {
         void removeSource(source);
@@ -567,9 +580,7 @@ export function createLibraryController({
     if (!list) return;
     list.replaceChildren();
     if (!state.collections.length) {
-      list.append(
-        el("p", "library-collections-empty", "Aún no tienes colecciones. Crea la primera arriba."),
-      );
+      list.append(el("p", "library-collections-empty", t("library.collectionsEmpty")));
       return;
     }
     for (const collection of state.collections) {
@@ -583,10 +594,10 @@ export function createLibraryController({
       const select = el("button", "library-collection__select");
       select.type = "button";
       select.setAttribute("aria-pressed", active ? "true" : "false");
-      select.title = `Ver libros de «${collection.name}»`;
+      select.title = t("library.collectionBooksAria", { name: collection.name });
       select.append(
         el("span", "library-collection__name", collection.name),
-        el("span", "library-collection__count", plural(count, "libro", "libros")),
+        el("span", "library-collection__count", plural(count, "library.bookCount")),
       );
       select.addEventListener("click", () => {
         selectCollection(collection.id);
@@ -595,8 +606,11 @@ export function createLibraryController({
       const remove = el("button", "library-collection__delete");
       remove.type = "button";
       remove.dataset.icon = "close";
-      remove.setAttribute("aria-label", `Eliminar la colección «${collection.name}»`);
-      remove.title = "Eliminar colección";
+      remove.setAttribute(
+        "aria-label",
+        t("library.deleteCollectionAria", { name: collection.name }),
+      );
+      remove.title = t("library.deleteCollection");
       remove.addEventListener("click", () => {
         void deleteCollection(collection);
       });
@@ -643,7 +657,9 @@ export function createLibraryController({
     const open = el(
       "button",
       "library-menu__item",
-      book.progressInfo?.status === "reading" ? "Seguir leyendo" : "Abrir libro",
+      book.progressInfo?.status === "reading"
+        ? t("library.keepReadingShort")
+        : t("library.openBook"),
     );
     open.type = "button";
     open.setAttribute("role", "menuitem");
@@ -656,7 +672,7 @@ export function createLibraryController({
     const favorite = el(
       "button",
       "library-menu__item",
-      book.favorite ? "Quitar de favoritos" : "Añadir a favoritos",
+      book.favorite ? t("library.removeFavorite") : t("library.addFavorite"),
     );
     favorite.type = "button";
     favorite.setAttribute("role", "menuitem");
@@ -666,7 +682,7 @@ export function createLibraryController({
     menu.append(favorite);
 
     const collectionsSection = el("div", "library-menu__section");
-    collectionsSection.append(el("span", "library-menu__label", "Colecciones"));
+    collectionsSection.append(el("span", "library-menu__label", t("library.collectionsTitle")));
     if (state.collections.length) {
       for (const collection of state.collections) {
         const checked = (book.collectionIds || []).includes(collection.id);
@@ -683,7 +699,7 @@ export function createLibraryController({
         collectionsSection.append(item);
       }
     } else {
-      collectionsSection.append(el("p", "library-menu__empty", "Aún no hay colecciones."));
+      collectionsSection.append(el("p", "library-menu__empty", t("library.noCollections")));
     }
 
     const newForm = el("form", "library-menu__new-collection");
@@ -691,10 +707,10 @@ export function createLibraryController({
     const input = el("input");
     input.type = "text";
     input.maxLength = 60;
-    input.placeholder = "Nueva colección";
-    input.setAttribute("aria-label", "Nombre de la nueva colección");
+    input.placeholder = t("library.newCollection");
+    input.setAttribute("aria-label", t("library.newCollectionAria"));
     input.autocomplete = "off";
-    const create = el("button", "", "Crear");
+    const create = el("button", "", t("library.createCollection"));
     create.type = "submit";
     newForm.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -707,7 +723,7 @@ export function createLibraryController({
     const remove = el(
       "button",
       "library-menu__item library-menu__item--danger",
-      "Quitar de la biblioteca",
+      t("library.removeFromLibrary"),
     );
     remove.type = "button";
     remove.setAttribute("role", "menuitem");
@@ -788,7 +804,7 @@ export function createLibraryController({
     return state;
   }
 
-  function handleError(error, fallbackMessage = "No se pudo completar la operación.") {
+  function handleError(error, fallbackMessage = t("library.operationFailed")) {
     console.error(fallbackMessage, error);
     setStatus("", false);
     const message = error?.message ? `${fallbackMessage} ${error.message}` : fallbackMessage;
@@ -797,9 +813,9 @@ export function createLibraryController({
 
   function summarizeChanges(totals) {
     const parts = [];
-    if (totals.added) parts.push(plural(totals.added, "libro nuevo", "libros nuevos"));
-    if (totals.updated) parts.push(plural(totals.updated, "actualizado", "actualizados"));
-    if (totals.removed) parts.push(plural(totals.removed, "eliminado", "eliminados"));
+    if (totals.added) parts.push(tCount("library.newBook", totals.added));
+    if (totals.updated) parts.push(tCount("library.summaryUpdated", totals.updated));
+    if (totals.removed) parts.push(tCount("library.summaryRemoved", totals.removed));
     return parts.join(" · ");
   }
 
@@ -807,10 +823,14 @@ export function createLibraryController({
     if (!progress) return;
     if (progress.phase === "discover") {
       const count = Number(progress.count) || 0;
+      const sourceName = progress.sourceName || t("library.folderDefault");
       setStatus(
-        `Buscando libros en «${progress.sourceName || "carpeta"}»…${
-          count ? ` ${plural(count, "encontrado", "encontrados")}` : ""
-        }`,
+        count
+          ? t("library.searchingFound", {
+              name: sourceName,
+              found: tCount("library.found", count),
+            })
+          : t("library.searchingNamed", { name: sourceName }),
         true,
       );
     } else if (progress.phase === "inspect") {
@@ -818,7 +838,10 @@ export function createLibraryController({
       const total = Number(progress.total) || 0;
       const step = total ? `${current}/${total}` : `${current}`;
       setStatus(
-        `Preparando ${step}${progress.relativePath ? `: «${progress.relativePath}»` : "…"}`,
+        t("library.preparingCount", {
+          step,
+          relative: progress.relativePath ? `: «${progress.relativePath}»` : "…",
+        }),
         true,
       );
     }
@@ -826,11 +849,10 @@ export function createLibraryController({
 
   function showScanSummary(totals, { prefix = "", ignored = 0, anySource = true } = {}) {
     if (totals.needsPermission) {
-      setBanner(
-        "warning",
-        "Kreader necesita permiso para leer alguna carpeta. Reconéctala desde Fuentes.",
-        { label: "Ver fuentes", handler: openSourcesPanel },
-      );
+      setBanner("warning", t("library.reconnectSome"), {
+        label: t("library.viewSources"),
+        handler: openSourcesPanel,
+      });
       return;
     }
     const changed = summarizeChanges(totals);
@@ -841,37 +863,35 @@ export function createLibraryController({
     if (!anySource || !totals.skipped) {
       setBanner(
         "warning",
-        ignored > 0
-          ? "No se encontraron libros compatibles. Se ignoraron archivos que no son PDF, EPUB, MOBI, AZW, FB2, FBZ o CBZ."
-          : "No se encontraron libros compatibles con los formatos admitidos.",
+        ignored > 0 ? t("library.compatibleNotFound") : t("library.compatibleNotFoundShort"),
       );
       return;
     }
     if (ignored > 0) {
       setBanner(
         "info",
-        `Sin cambios en los libros compatibles. Se ignoraron ${plural(ignored, "archivo", "archivos")}.`,
+        t("library.noSupportedChanges", { ignored: tCount("library.ignoredFiles", ignored) }),
       );
     } else {
-      setBanner("info", "Los libros ya estaban en la biblioteca y no han cambiado.");
+      setBanner("info", t("library.alreadyInLibrary"));
     }
   }
 
   async function importFileList(
     fileList,
-    { rootName = "", sourceName = "Archivos locales", createSource = true } = {},
+    { rootName = "", sourceName = "", createSource = true } = {},
   ) {
     if (view.scanning) {
-      setBanner("info", "Espera a que termine la operación actual para añadir más libros.");
+      setBanner("info", t("library.waitCurrentOperationFiles"));
       return null;
     }
     view.scanning = true;
     updateBusy();
-    setStatus("Preparando los libros seleccionados…", true);
+    setStatus(t("library.preparingSelected"), true);
     try {
       const result = await service.importFiles(fileList, {
         rootName,
-        sourceName,
+        sourceName: sourceName || t("library.localFiles"),
         createSource,
         onProgress: handleProgress,
       });
@@ -894,7 +914,7 @@ export function createLibraryController({
       );
       return result;
     } catch (error) {
-      handleError(error, "No se pudieron añadir los libros.");
+      handleError(error, t("library.addBooksFailed"));
       return null;
     } finally {
       view.scanning = false;
@@ -905,12 +925,15 @@ export function createLibraryController({
 
   async function addDirectoryHandle(handle) {
     if (view.scanning) {
-      setBanner("info", "Espera a que termine la operación actual para añadir otra carpeta.");
+      setBanner("info", t("library.waitCurrentOperationFolder"));
       return null;
     }
     view.scanning = true;
     updateBusy();
-    setStatus(`Analizando «${handle.name || "carpeta"}»…`, true);
+    setStatus(
+      t("library.analyzingNamed", { name: handle.name || t("library.folderDefault") }),
+      true,
+    );
     try {
       const result = await service.addDirectoryHandle(handle, {
         interactivePermission: true,
@@ -929,7 +952,7 @@ export function createLibraryController({
       );
       return result;
     } catch (error) {
-      handleError(error, "No se pudo añadir la carpeta.");
+      handleError(error, t("library.addFolderFailed"));
       return null;
     } finally {
       view.scanning = false;
@@ -952,10 +975,7 @@ export function createLibraryController({
       handle = await picker();
     } catch (error) {
       if (isAbortError(error)) return;
-      setBanner(
-        "error",
-        "No se pudo abrir el selector de carpetas. Prueba a seleccionar los libros como archivos.",
-      );
+      setBanner("error", t("library.folderPickerFailed"));
       return;
     }
     if (!handle) return;
@@ -975,8 +995,8 @@ export function createLibraryController({
     if (!files.length) return;
     await importFileList(files, {
       createSource: true,
-      rootName: "Archivos locales",
-      sourceName: "Archivos locales",
+      rootName: t("library.localFiles"),
+      sourceName: t("library.localFiles"),
     });
     event.target.value = "";
   }
@@ -993,7 +1013,7 @@ export function createLibraryController({
 
   async function processDroppedItems(captured) {
     if (view.scanning) {
-      setBanner("info", "Espera a que termine la operación actual para soltar más libros.");
+      setBanner("info", t("library.waitCurrentOperationDrop"));
       return;
     }
     view.scanning = true;
@@ -1007,7 +1027,10 @@ export function createLibraryController({
       const fileHandles = handles.filter((handle) => handle.kind === "file");
 
       for (const directory of directories) {
-        setStatus(`Analizando «${directory.name || "carpeta"}»…`, true);
+        setStatus(
+          t("library.analyzingNamed", { name: directory.name || t("library.folderDefault") }),
+          true,
+        );
         try {
           const result = await service.addDirectoryHandle(directory, {
             interactivePermission: true,
@@ -1016,7 +1039,7 @@ export function createLibraryController({
           mergeTotals(totals, result);
           anySource = true;
         } catch (error) {
-          console.warn("No se pudo añadir una carpeta soltada:", error);
+          console.warn(t("library.dropFolderFailed"), error);
         }
       }
 
@@ -1025,7 +1048,7 @@ export function createLibraryController({
         try {
           droppedFiles.push(await handle.getFile());
         } catch (error) {
-          console.warn("No se pudo leer un archivo soltado:", error);
+          console.warn(t("library.dropFileReadFailed"), error);
           ignored += 1;
         }
       }
@@ -1035,11 +1058,11 @@ export function createLibraryController({
 
       if (droppedFiles.length) {
         const webkitRoot = getFileListRootName(droppedFiles);
-        setStatus("Preparando los libros soltados…", true);
+        setStatus(t("library.preparingDropped"), true);
         const result = await service.importFiles(droppedFiles, {
           createSource: true,
-          rootName: webkitRoot || "Archivos locales",
-          sourceName: "Archivos locales",
+          rootName: webkitRoot || t("library.localFiles"),
+          sourceName: t("library.localFiles"),
           onProgress: handleProgress,
         });
         mergeTotals(totals, result);
@@ -1050,7 +1073,7 @@ export function createLibraryController({
       await reloadState();
       showScanSummary(totals, { ignored, anySource });
     } catch (error) {
-      handleError(error, "No se pudieron añadir los elementos soltados.");
+      handleError(error, t("library.dropItemsFailed"));
     } finally {
       view.scanning = false;
       updateBusy();
@@ -1062,7 +1085,7 @@ export function createLibraryController({
     if (view.scanning) return null;
     view.scanning = true;
     updateBusy();
-    setStatus(`Actualizando «${source.name}»…`, true);
+    setStatus(t("library.updatingNamed", { name: source.name }), true);
     try {
       const result = await service.scanSource(source, {
         interactivePermission,
@@ -1070,11 +1093,10 @@ export function createLibraryController({
       });
       await reloadState();
       if (result.needsPermission) {
-        setBanner(
-          "warning",
-          `Kreader necesita permiso para leer «${source.name}». Reconéctala desde Fuentes.`,
-          { label: "Reconectar", handler: () => void reconnectSource(result.source || source) },
-        );
+        setBanner("warning", t("library.sourcePermission", { name: source.name }), {
+          label: t("library.reconnect"),
+          handler: () => void reconnectSource(result.source || source),
+        });
       } else if (notify) {
         showScanSummary(
           {
@@ -1088,7 +1110,7 @@ export function createLibraryController({
       }
       return result;
     } catch (error) {
-      handleError(error, `No se pudo actualizar «${source.name}».`);
+      handleError(error, t("library.updateFailedNamed", { name: source.name }));
       return null;
     } finally {
       view.scanning = false;
@@ -1105,7 +1127,7 @@ export function createLibraryController({
     if (view.scanning) return null;
     if (!state.sources.length) {
       if (manual) {
-        setBanner("info", "Añade una carpeta o algunos libros para actualizar la biblioteca.");
+        setBanner("info", t("library.addSourceToUpdate"));
       }
       return null;
     }
@@ -1116,17 +1138,18 @@ export function createLibraryController({
     const failed = [];
     try {
       for (const source of state.sources) {
-        setStatus(`Actualizando «${source.name}»…`, true);
+        setStatus(t("library.updatingNamed", { name: source.name }), true);
         try {
           const result = await service.scanSource(source, {
             interactivePermission: false,
             onProgress: handleProgress,
           });
           mergeTotals(totals, result);
-          if (result.needsPermission) permissionSources.push(source.name || "carpeta");
+          if (result.needsPermission)
+            permissionSources.push(source.name || t("library.folderDefault"));
         } catch (error) {
-          console.warn(`No se pudo actualizar la fuente «${source.name}»:`, error);
-          failed.push(source.name || "carpeta");
+          console.warn(t("library.updateFailedSourceNamed", { name: source.name }), error);
+          failed.push(source.name || t("library.folderDefault"));
         }
       }
       await reloadState();
@@ -1140,20 +1163,22 @@ export function createLibraryController({
     if (permissionSources.length) {
       setBanner(
         "warning",
-        `Kreader necesita permiso para leer ${permissionSources
-          .map((name) => `«${name}»`)
-          .join(", ")}. Reconéctalas desde Fuentes.`,
-        { label: "Ver fuentes", handler: openSourcesPanel },
+        t("library.permissionReconnectMany", {
+          names: permissionSources.map((name) => t("library.quotedName", { name })).join(", "),
+        }),
+        { label: t("library.viewSources"), handler: openSourcesPanel },
       );
     } else if (failed.length) {
       setBanner(
         "error",
-        `No se pudieron actualizar ${failed.map((name) => `«${name}»`).join(", ")}.`,
+        t("library.updateSomeFailed", {
+          names: failed.map((name) => t("library.quotedName", { name })).join(", "),
+        }),
       );
     } else if (changed) {
-      setBanner("success", `Biblioteca actualizada: ${changed}.`);
+      setBanner("success", t("library.updatedWithChanges", { changes: changed }));
     } else if (manual) {
-      setBanner("info", "Biblioteca actualizada. No hay cambios.");
+      setBanner("info", t("library.updatedNoChanges"));
     } else if (bannerState?.type === "success") {
       dismissBanner();
     }
@@ -1164,13 +1189,13 @@ export function createLibraryController({
     if (view.openingBookId) return false;
     const book = state.books.find((item) => item.id === bookId);
     if (!book) {
-      setBanner("error", "El libro ya no está en la biblioteca.");
+      setBanner("error", t("library.bookNotInLibrary"));
       return false;
     }
     closeMenu();
     view.openingBookId = bookId;
     root.dataset.openingBook = bookId;
-    setStatus(`Abriendo «${book.title}»…`, true);
+    setStatus(t("library.openingNamed", { title: book.title }), true);
     try {
       const file = await service.getBookFile(bookId, { interactivePermission: true });
       let opened = true;
@@ -1185,19 +1210,25 @@ export function createLibraryController({
       close();
       return true;
     } catch (error) {
-      console.error("No se pudo abrir el libro:", error);
+      console.error(t("library.openFailed"), error);
       setStatus("", false);
       if (error?.code === "permission") {
-        setBanner("warning", error.message, { label: "Ver fuentes", handler: openSourcesPanel });
+        setBanner("warning", error.message, {
+          label: t("library.viewSources"),
+          handler: openSourcesPanel,
+        });
       } else if (error?.code === "missing" || error?.code === "source-missing") {
         setBanner("warning", error.message, {
-          label: "Actualizar",
+          label: t("library.update"),
           handler: () => void refresh({ manual: true }),
         });
       } else {
         setBanner(
           "error",
-          `No se pudo abrir «${book.title}»: ${error?.message || "error desconocido"}`,
+          t("library.openFailedNamed", {
+            title: book.title,
+            detail: error?.message || t("library.unknownError"),
+          }),
         );
       }
       return false;
@@ -1212,7 +1243,7 @@ export function createLibraryController({
       await service.toggleFavorite(bookId);
       await reloadState();
     } catch (error) {
-      handleError(error, "No se pudo actualizar favoritos.");
+      handleError(error, t("library.favoriteUpdateFailed"));
     }
   }
 
@@ -1227,7 +1258,7 @@ export function createLibraryController({
       await service.setBookCollections(bookId, next);
       await reloadState();
     } catch (error) {
-      handleError(error, "No se pudo actualizar la colección.");
+      handleError(error, t("library.collectionUpdateFailed"));
     }
   }
 
@@ -1240,12 +1271,12 @@ export function createLibraryController({
         await service.setBookCollections(bookId, [...current, collection.id]);
       }
       await reloadState();
-      setStatus(`Colección «${collection.name}» creada.`, false);
+      setStatus(t("library.collectionCreated", { name: collection.name }), false);
     } catch (error) {
       if (error?.code === "invalid" || error?.code === "duplicate") {
         setBanner("error", error.message);
       } else {
-        handleError(error, "No se pudo crear la colección.");
+        handleError(error, t("library.collectionCreateFailed"));
       }
     }
   }
@@ -1257,12 +1288,12 @@ export function createLibraryController({
       const collection = await service.createCollection(elements.collectionName.value);
       elements.collectionName.value = "";
       await reloadState();
-      setStatus(`Colección «${collection.name}» creada.`, false);
+      setStatus(t("library.collectionCreated", { name: collection.name }), false);
     } catch (error) {
       if (error?.code === "invalid" || error?.code === "duplicate") {
         setBanner("error", error.message);
       } else {
-        handleError(error, "No se pudo crear la colección.");
+        handleError(error, t("library.collectionCreateFailed"));
       }
     }
   }
@@ -1272,8 +1303,12 @@ export function createLibraryController({
       (book.collectionIds || []).includes(collection.id),
     ).length;
     const accepted = confirmAction(
-      `¿Eliminar la colección «${collection.name}»?${
-        count ? ` Sus ${plural(count, "libro", "libros")} seguirán en la biblioteca.` : ""
+      `${t("library.confirmDeleteCollection", { name: collection.name })}${
+        count
+          ? t("library.collectionDeleteBooksNotice", {
+              books: tCount("library.bookCount", count),
+            })
+          : ""
       }`,
     );
     if (!accepted) return;
@@ -1281,39 +1316,43 @@ export function createLibraryController({
       await service.deleteCollection(collection.id);
       if (view.collectionId === collection.id) view.collectionId = null;
       await reloadState();
-      setStatus(`Colección «${collection.name}» eliminada.`, false);
+      setStatus(t("library.collectionDeleted", { name: collection.name }), false);
     } catch (error) {
-      handleError(error, "No se pudo eliminar la colección.");
+      handleError(error, t("library.collectionDeleteFailed"));
     }
   }
 
   async function removeBook(bookId, title) {
-    const accepted = confirmAction(`¿Quitar «${title}» de la biblioteca?`);
+    const accepted = confirmAction(t("library.confirmRemoveBook", { title }));
     if (!accepted) return;
     closeMenu();
     try {
       await service.removeBook(bookId);
       await reloadState();
-      setStatus(`«${title}» se quitó de la biblioteca.`, false);
+      setStatus(t("library.bookRemoved", { title }), false);
     } catch (error) {
-      handleError(error, "No se pudo quitar el libro.");
+      handleError(error, t("library.bookRemoveFailed"));
     }
   }
 
   async function removeSource(source) {
     const count = getSourceBookCount(source.id);
     const accepted = confirmAction(
-      `¿Quitar la fuente «${source.name}» de la biblioteca?${
-        count ? ` Se quitarán también sus ${plural(count, "libro", "libros")}.` : ""
+      `${t("library.confirmRemoveSource", { name: source.name })}${
+        count
+          ? t("library.sourceRemoveBooksNotice", {
+              books: tCount("library.bookCount", count),
+            })
+          : ""
       }`,
     );
     if (!accepted) return;
     try {
       await service.removeSource(source.id);
       await reloadState();
-      setStatus(`Fuente «${source.name}» eliminada.`, false);
+      setStatus(t("library.sourceRemoved", { name: source.name }), false);
     } catch (error) {
-      handleError(error, "No se pudo quitar la fuente.");
+      handleError(error, t("library.sourceRemoveFailed"));
     }
   }
 
@@ -1323,7 +1362,7 @@ export function createLibraryController({
       if (updated && view.open) await reloadState();
       return updated;
     } catch (error) {
-      console.warn("No se pudo registrar el libro abierto en la biblioteca:", error);
+      console.warn(t("library.registerOpenFailed"), error);
       return null;
     }
   }
@@ -1397,11 +1436,11 @@ export function createLibraryController({
     root.hidden = false;
     toggleButton?.setAttribute("aria-expanded", "true");
     closeMenu();
-    setStatus("Cargando biblioteca…", true);
+    setStatus(t("library.loading"), true);
     try {
       await reloadState();
     } catch (error) {
-      handleError(error, "No se pudo cargar la biblioteca.");
+      handleError(error, t("library.loadFailed"));
     }
     setStatus("", false);
     renderAll();
@@ -1410,10 +1449,10 @@ export function createLibraryController({
     if (!bannerState && pending.length) {
       setBanner(
         "warning",
-        `Kreader necesita permiso para leer ${pending
-          .map((source) => `«${source.name}»`)
-          .join(", ")}. Reconéctalas desde Fuentes.`,
-        { label: "Ver fuentes", handler: openSourcesPanel },
+        t("library.permissionReconnectMany", {
+          names: pending.map((source) => t("library.quotedName", { name: source.name })).join(", "),
+        }),
+        { label: t("library.viewSources"), handler: openSourcesPanel },
       );
     }
 
@@ -1557,6 +1596,10 @@ export function createLibraryController({
   document.addEventListener("keydown", onDocumentKeyDown);
   document.addEventListener("click", onDocumentClick);
 
+  const unsubscribeLocale = onLocaleChanged(() => {
+    renderAll();
+  });
+
   renderAll();
 
   return {
@@ -1586,6 +1629,7 @@ export function createLibraryController({
     getView: () => ({ ...view, menuBookId }),
     refreshIcons,
     destroy() {
+      unsubscribeLocale?.();
       document.removeEventListener("keydown", onDocumentKeyDown);
       document.removeEventListener("click", onDocumentClick);
       for (const entry of coverCache.values()) {

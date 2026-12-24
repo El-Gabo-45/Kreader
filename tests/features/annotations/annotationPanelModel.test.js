@@ -40,7 +40,7 @@ describe("annotationPanelModel", () => {
       { type: "pdf" },
     );
 
-    expect(groups.map((group) => group.label)).toEqual(["Page 1", "Page 3"]);
+    expect(groups.map((group) => group.label)).toEqual(["Página 1", "Página 3"]);
     expect(groups[1].entries).toHaveLength(1);
     expect(groups[1].entries[0].selectionId).toBe("sel-b");
     expect(groups[0].entries[0].tool).toBe("underline");
@@ -97,8 +97,8 @@ describe("annotationPanelModel", () => {
 
   it("describe el texto y tipo de una anotación", () => {
     expect(getAnnotationDisplayText({ excerpt: "hola", page: 1 })).toBe("hola");
-    expect(getAnnotationDisplayText({ page: 4 })).toBe("Page 4");
-    expect(getAnnotationTypeLabel({ tool: "underline" })).toBe("Underline");
-    expect(getAnnotationTypeLabel({ tool: "highlight" })).toBe("Highlight");
+    expect(getAnnotationDisplayText({ page: 4 })).toBe("Página 4");
+    expect(getAnnotationTypeLabel({ tool: "underline" })).toBe("Subrayado");
+    expect(getAnnotationTypeLabel({ tool: "highlight" })).toBe("Resaltado");
   });
 });

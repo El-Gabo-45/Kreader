@@ -3,6 +3,8 @@
  * página y colapso de las piezas de una misma selección PDF.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 function getCollapseKey(annotation) {
   if (annotation.selectionId) return `selection:${annotation.selectionId}`;
   if (annotation.id) return `id:${annotation.id}`;
@@ -59,13 +61,15 @@ function getGroupInfo(annotation, type) {
     if (Number.isFinite(indexNumber) && indexNumber >= 0) {
       return {
         key: `section:${Math.round(indexNumber)}`,
-        label: annotation.chapter || `Section ${Math.round(indexNumber) + 1}`,
+        label:
+          annotation.chapter ||
+          t("annotations.sectionGroup", { section: Math.round(indexNumber) + 1 }),
         sortValue: Math.round(indexNumber),
       };
     }
     return {
       key: `chapter:${annotation.chapter || "book"}`,
-      label: annotation.chapter || "Book",
+      label: annotation.chapter || t("annotations.book"),
       sortValue: Number.MAX_SAFE_INTEGER,
     };
   }
@@ -74,7 +78,7 @@ function getGroupInfo(annotation, type) {
   const page = Number.isFinite(pageNumber) && pageNumber >= 1 ? Math.round(pageNumber) : 1;
   return {
     key: `page:${page}`,
-    label: `Page ${page}`,
+    label: t("annotations.pageGroup", { page }),
     sortValue: page,
   };
 }
@@ -101,7 +105,7 @@ export function groupAnnotationsByChapter(annotations, { type = "pdf" } = {}) {
         entries: [],
       };
       groups.set(info.key, group);
-    } else if (docType === "epub" && group.label.startsWith("Section ") && entry.chapter) {
+    } else if (docType === "epub" && entry.chapter) {
       group.label = entry.chapter;
     }
     group.entries.push(entry);
@@ -120,10 +124,13 @@ export function getAnnotationDisplayText(annotation) {
   const excerpt = typeof annotation?.excerpt === "string" ? annotation.excerpt.trim() : "";
   if (excerpt) return excerpt;
   const page = Number(annotation?.page);
-  if (Number.isFinite(page) && page >= 1) return `Page ${Math.round(page)}`;
-  return annotation?.chapter || "Annotation";
+  if (Number.isFinite(page) && page >= 1)
+    return t("annotations.pageGroup", { page: Math.round(page) });
+  return annotation?.chapter || t("annotations.annotation");
 }
 
 export function getAnnotationTypeLabel(annotation) {
-  return annotation?.tool === "underline" ? "Underline" : "Highlight";
+  return annotation?.tool === "underline"
+    ? t("annotations.type.underline")
+    : t("annotations.type.highlight");
 }

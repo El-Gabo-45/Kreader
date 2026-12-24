@@ -4,6 +4,7 @@
  */
 
 import { unzipSync } from "fflate";
+import { t } from "../../shared/i18n/index.js";
 import {
   parseDelimitedDictionary,
   parseJsonDictionary,
@@ -30,11 +31,11 @@ export async function readFileBytes(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(new Uint8Array(reader.result));
-      reader.onerror = () => reject(new DictionaryError("No se pudo leer el archivo.", "invalid"));
+      reader.onerror = () => reject(new DictionaryError(t("dictionary.readFileFailed"), "invalid"));
       reader.readAsArrayBuffer(file);
     });
   }
-  throw new DictionaryError("No se pudo leer el archivo.", "invalid");
+  throw new DictionaryError(t("dictionary.readFileFailed"), "invalid");
 }
 
 function decodeText(bytes) {
@@ -63,10 +64,7 @@ function extractZip(bytes) {
   try {
     files = unzipSync(bytes);
   } catch {
-    throw new DictionaryError(
-      "No se pudo descomprimir el archivo ZIP. Comprueba que no esté dañado.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.zipUnzipFailed"), "invalid");
   }
   const normalized = {};
   for (const [name, data] of Object.entries(files || {})) {
@@ -75,7 +73,7 @@ function extractZip(bytes) {
     normalized[path] = data;
   }
   if (Object.keys(normalized).length === 0) {
-    throw new DictionaryError("El archivo ZIP está vacío.", "invalid");
+    throw new DictionaryError(t("dictionary.zipEmpty"), "invalid");
   }
   return normalized;
 }
@@ -135,24 +133,18 @@ export function parseDictionaryZip(bytes, { fileName = "", sourceName = "" } = {
     }
   }
   if (lastError) throw lastError;
-  throw new DictionaryError(
-    "El ZIP no contiene un diccionario reconocible. Se admite el formato Yomitan, StarDict (.ifo/.idx/.dict) o un JSON/CSV/TSV/TXT.",
-    "unsupported",
-  );
+  throw new DictionaryError(t("dictionary.zipNoDictionary"), "unsupported");
 }
 
 export async function parseDictionaryFile(file, { sourceName = "" } = {}) {
   const fileName = String(file?.name || "diccionario");
   const extension = getFileExtension(fileName);
   if (["ifo", "idx", "dict", "dict.dz"].includes(extension)) {
-    throw new DictionaryError(
-      "Para StarDict selecciona juntos los archivos .ifo, .idx y .dict (o .dict.dz), o impórtalos dentro de un ZIP.",
-      "needs-companion",
-    );
+    throw new DictionaryError(t("dictionary.stardictNeedsCompanions"), "needs-companion");
   }
   const bytes = await readFileBytes(file);
   if (!bytes || bytes.length === 0) {
-    throw new DictionaryError(`El archivo «${fileName}» está vacío.`, "invalid");
+    throw new DictionaryError(t("dictionary.emptyFile", { fileName }), "invalid");
   }
   if (extension === "zip" || isZipBytes(bytes)) {
     return parseDictionaryZip(bytes, { fileName, sourceName });
@@ -163,10 +155,7 @@ export async function parseDictionaryFile(file, { sourceName = "" } = {}) {
   if (!extension) {
     return parseCommonDictionaryText(decodeText(bytes), { fileName, sourceName });
   }
-  throw new DictionaryError(
-    `Formato de diccionario no admitido (.${extension}). Usa ZIP de Yomitan, JSON, CSV, TSV, TXT o StarDict.`,
-    "unsupported",
-  );
+  throw new DictionaryError(t("dictionary.unsupportedFormat", { extension }), "unsupported");
 }
 
 export async function parseStarDictGroup(files, { sourceName = "" } = {}) {

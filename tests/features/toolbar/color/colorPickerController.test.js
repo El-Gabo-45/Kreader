@@ -16,8 +16,6 @@ vi.mock(
 describe("colorPickerController", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
-    // Stubs de Coloris global
-    window.Coloris = vi.fn(() => ({}));
     vi.restoreAllMocks();
   });
 

@@ -4,6 +4,8 @@
  * Cualquier fallo se degrada a metadatos por nombre de archivo.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 import { getPdfjsLib, getPdfResourceUrls } from "../pdf/document.js";
 import {
   extractBookMetadata,
@@ -13,7 +15,7 @@ import {
 } from "./libraryModel.js";
 
 function defaultCreateCanvas() {
-  if (typeof document === "undefined") throw new Error("No hay documento disponible");
+  if (typeof document === "undefined") throw new Error(t("library.noDocument"));
   return document.createElement("canvas");
 }
 
@@ -60,7 +62,7 @@ export async function inspectPdfFile(
       rawTitle = normalizeMetadataValue(info?.Title);
       rawAuthor = normalizeMetadataValue(info?.Author);
     } catch (error) {
-      console.warn(`No se pudieron leer los metadatos PDF de «${file.name}»:`, error);
+      console.warn(t("library.pdfMetadataFailed", { file: file.name }), error);
     }
 
     const totalPages =
@@ -74,14 +76,14 @@ export async function inspectPdfFile(
         const baseViewport = page.getViewport({ scale: 1 });
         const baseWidth = Number(baseViewport?.width) || 0;
         const baseHeight = Number(baseViewport?.height) || 0;
-        if (baseWidth <= 0 || baseHeight <= 0) throw new Error("Página sin dimensiones");
+        if (baseWidth <= 0 || baseHeight <= 0) throw new Error(t("library.pageNoDimensions"));
         const scale = Math.max(Math.min(360 / baseWidth, 540 / baseHeight), 0.05);
         const viewport = page.getViewport({ scale });
         const canvas = createCanvas();
         canvas.width = Math.max(1, Math.ceil(viewport.width));
         canvas.height = Math.max(1, Math.ceil(viewport.height));
         const canvasContext = canvas.getContext("2d");
-        if (!canvasContext) throw new Error("Canvas 2D no disponible");
+        if (!canvasContext) throw new Error(t("library.canvasUnavailable"));
         const renderTask = page.render({ canvasContext, viewport });
         await (renderTask?.promise ?? renderTask);
         coverBlob = await canvasToBlob(canvas, "image/jpeg", 0.82);
@@ -93,7 +95,7 @@ export async function inspectPdfFile(
       }
     } catch (error) {
       coverFailed = true;
-      console.warn(`No se pudo generar la portada de «${file.name}»:`, error);
+      console.warn(t("library.coverGenerateFailed", { file: file.name }), error);
     }
 
     const metadata = extractBookMetadata(
@@ -135,7 +137,7 @@ export async function inspectEpubFile(file, { makeBookImpl = null } = {}) {
         }
       } catch (error) {
         coverFailed = true;
-        console.warn(`No se pudo extraer la portada de «${file.name}»:`, error);
+        console.warn(t("library.coverExtractFailed", { file: file.name }), error);
       }
     }
 
@@ -181,7 +183,7 @@ export async function inspectBookFile(
       coverFailed: Boolean(inspected?.coverFailed),
     };
   } catch (error) {
-    console.warn(`No se pudieron inspeccionar los metadatos de «${fileName}»:`, error);
+    console.warn(t("library.inspectFailed", { file: fileName }), error);
     return { ...base, error };
   }
 }

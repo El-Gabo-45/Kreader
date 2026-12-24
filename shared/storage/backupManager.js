@@ -4,6 +4,8 @@
  * catálogos OPDS, etc.) en un único archivo JSON.
  */
 
+import { t } from "../i18n/index.js";
+
 import { APP_SETTINGS_KEY, loadAppSettings, normalizeAppSettings } from "./appSettings.js";
 
 export const BACKUP_FORMAT = "kreader-backup";
@@ -81,18 +83,18 @@ export function parseBackup(input) {
     try {
       data = JSON.parse(input);
     } catch {
-      throw new BackupError("invalid", "El archivo no contiene un JSON válido.");
+      throw new BackupError("invalid", t("backup.invalidJson"));
     }
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new BackupError("invalid", "El archivo de copia no tiene el formato esperado.");
+    throw new BackupError("invalid", t("backup.invalidFormat"));
   }
   if (data.format !== BACKUP_FORMAT) {
-    throw new BackupError("invalid", "El archivo no es una copia de seguridad de Kreader.");
+    throw new BackupError("invalid", t("backup.notKreader"));
   }
   const version = Number(data.version);
   if (!Number.isInteger(version) || version < 1 || version > BACKUP_VERSION) {
-    throw new BackupError("unsupported", "La versión de la copia no es compatible.");
+    throw new BackupError("unsupported", t("backup.unsupportedVersion"));
   }
   if (
     !data.entries ||
@@ -100,13 +102,13 @@ export function parseBackup(input) {
     Array.isArray(data.entries) ||
     data.entries === null
   ) {
-    throw new BackupError("invalid", "La copia no contiene datos restaurables.");
+    throw new BackupError("invalid", t("backup.noData"));
   }
 
   const entries = {};
   for (const [key, value] of Object.entries(data.entries)) {
     if (!isKreaderKey(key) || typeof value !== "string") {
-      throw new BackupError("invalid", "La copia contiene entradas no válidas.");
+      throw new BackupError("invalid", t("backup.invalidEntries"));
     }
     entries[key] = value;
   }
@@ -123,7 +125,7 @@ export function parseBackup(input) {
 export function importBackup(input, { storage = getDefaultStorage(), merge = true } = {}) {
   const snapshot = parseBackup(input);
   if (!storage) {
-    throw new BackupError("storage", "No hay almacenamiento local disponible en este navegador.");
+    throw new BackupError("storage", t("backup.noStorage"));
   }
 
   if (!merge) {
@@ -188,7 +190,7 @@ export function downloadTextFile(
   } = {},
 ) {
   if (!documentRef || !BlobCtor || typeof urlApi?.createObjectURL !== "function") {
-    throw new BackupError("unsupported", "Este navegador no permite descargar archivos.");
+    throw new BackupError("unsupported", t("backup.downloadUnsupported"));
   }
   const blob = new BlobCtor([text], { type: mimeType });
   const objectUrl = urlApi.createObjectURL(blob);
@@ -223,13 +225,13 @@ export function readFileText(file) {
   if (typeof file.text === "function") return file.text();
   return new Promise((resolve, reject) => {
     if (typeof FileReader === "undefined") {
-      reject(new BackupError("invalid", "No se puede leer el archivo seleccionado."));
+      reject(new BackupError("invalid", t("backup.readFileFailed")));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
     reader.onerror = () =>
-      reject(reader.error || new BackupError("invalid", "Error al leer el archivo."));
+      reject(reader.error || new BackupError("invalid", t("backup.readFileError")));
     reader.readAsText(file);
   });
 }

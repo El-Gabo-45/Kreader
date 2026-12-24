@@ -3,6 +3,7 @@ import {
   normalizeTheme,
   updateAppSettings,
 } from "../../shared/storage/appSettings.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 let activeTheme = null;
 
@@ -11,13 +12,19 @@ function applyDomTheme(isDark, elements) {
   document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
   document.body?.classList.toggle("dark-mode", isDark);
 
-  if (moon) moon.style.display = isDark ? "none" : "block";
-  if (sun) sun.style.display = isDark ? "block" : "none";
+  if (moon) {
+    moon.hidden = isDark;
+    moon.style.display = "";
+  }
+  if (sun) {
+    sun.hidden = !isDark;
+    sun.style.display = "";
+  }
 
   if (btn) {
     btn.setAttribute("aria-pressed", String(isDark));
-    btn.setAttribute("aria-label", isDark ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
-    btn.title = isDark ? "Tema claro" : "Tema oscuro";
+    btn.setAttribute("aria-label", t(isDark ? "theme.lightAria" : "theme.darkAria"));
+    btn.title = t(isDark ? "theme.lightTitle" : "theme.darkTitle");
   }
 }
 
@@ -55,6 +62,15 @@ export function initTheme({ storage } = {}) {
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
   let currentTheme = normalizeTheme(loadAppSettings(storage).theme);
   let systemListenerAttached = false;
+  let unsubscribeLocale = null;
+
+  function currentIsDark() {
+    return document.documentElement.getAttribute("data-theme") === "dark";
+  }
+
+  function refreshLocale() {
+    applyDomTheme(currentIsDark(), { btn, moon, sun });
+  }
 
   function applyTheme(isDark) {
     applyDomTheme(isDark, { btn, moon, sun });
@@ -98,12 +114,15 @@ export function initTheme({ storage } = {}) {
 
   applyPreference(currentTheme);
   btn?.addEventListener("click", onClick);
+  unsubscribeLocale = onLocaleChanged(refreshLocale);
 
   const api = {
     applyPreference,
     destroy() {
       btn?.removeEventListener("click", onClick);
       detachSystemListener();
+      unsubscribeLocale?.();
+      unsubscribeLocale = null;
       if (activeTheme?.api === api) activeTheme = null;
     },
   };

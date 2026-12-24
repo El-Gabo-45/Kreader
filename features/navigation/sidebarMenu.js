@@ -1,4 +1,5 @@
 import { clampPageNumber, flattenTocEntries } from "./navigationModel.js";
+import { onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
 
 const VISIBLE_CLASS = "toolbar__popup--visible";
 const ACTIVE_PAGE_CLASS = "toolbar__popup__page-item--active";
@@ -326,18 +327,18 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       if (typeof pageController?.setPage === "function") {
         const result = pageController.setPage(target);
         if (result && typeof result.catch === "function") {
-          result.catch((error) => console.warn("No se pudo abrir la página:", error));
+          result.catch((error) => console.warn(t("nav.openPageError"), error));
         }
         return;
       }
       if (typeof pdf?.renderPage === "function") {
         const result = pdf.renderPage(target);
         if (result && typeof result.catch === "function") {
-          result.catch((error) => console.warn("No se pudo abrir la página:", error));
+          result.catch((error) => console.warn(t("nav.openPageError"), error));
         }
       }
     } catch (error) {
-      console.warn("No se pudo abrir la página:", error);
+      console.warn(t("nav.openPageError"), error);
     }
   }
 
@@ -347,7 +348,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       if (typeof pdf?.goTo === "function") {
         const result = pdf.goTo(href);
         if (result && typeof result.catch === "function") {
-          result.catch((error) => console.warn("No se pudo abrir el capítulo:", error));
+          result.catch((error) => console.warn(t("nav.openChapterError"), error));
         }
         return;
       }
@@ -355,16 +356,16 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       if (typeof view?.goTo === "function") {
         const result = view.goTo(href);
         if (result && typeof result.catch === "function") {
-          result.catch((error) => console.warn("No se pudo abrir el capítulo:", error));
+          result.catch((error) => console.warn(t("nav.openChapterError"), error));
         }
       }
     } catch (error) {
-      console.warn("No se pudo abrir el capítulo:", error);
+      console.warn(t("nav.openChapterError"), error);
     }
   }
 
-  function formatCount(count, singular, plural) {
-    return `${count} ${count === 1 ? singular : plural}`;
+  function formatCount(count, key) {
+    return tCount(key, count);
   }
 
   function renderMessage(container, message, extraClass = "") {
@@ -428,10 +429,10 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
     const total = getTotalPages();
     if (pagesCount) {
-      pagesCount.textContent = total ? formatCount(total, "page", "pages") : "";
+      pagesCount.textContent = total ? formatCount(total, "nav.pageCount") : "";
     }
     if (!total) {
-      renderMessage(pagesGrid, "No document loaded.");
+      renderMessage(pagesGrid, t("nav.noDocument"));
       return;
     }
 
@@ -460,7 +461,9 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
         }
         sectionLabel = sectionLabels.get(pageLocation.section) ?? "";
       }
-      const accessibleLabel = sectionLabel ? `Page ${page}: ${sectionLabel}` : `Page ${page}`;
+      const accessibleLabel = sectionLabel
+        ? t("nav.pageWithSection", { page, section: sectionLabel })
+        : t("nav.pageLabel", { page });
       item.setAttribute("aria-label", accessibleLabel);
       item.title = accessibleLabel;
       pageItemsByNumber.set(page, item);
@@ -489,7 +492,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
       const number = document.createElement("span");
       number.className = "toolbar__popup__page-number";
-      number.textContent = `Page ${page}`;
+      number.textContent = t("nav.pageLabel", { page });
 
       item.append(thumb, number);
       cell.appendChild(item);
@@ -689,7 +692,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
       item.addEventListener("click", () => action());
     } else {
       item.disabled = true;
-      item.title = "No page destination";
+      item.title = t("nav.noDestination");
     }
 
     cell.appendChild(item);
@@ -736,12 +739,12 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
     if (!entries.length) {
       if (chaptersCount) chaptersCount.textContent = "";
-      renderMessage(chaptersList, "No chapter titles found.");
+      renderMessage(chaptersList, t("nav.noChapters"));
       return;
     }
 
     if (chaptersCount) {
-      chaptersCount.textContent = formatCount(entries.length, "chapter", "chapters");
+      chaptersCount.textContent = formatCount(entries.length, "nav.chapterCount");
     }
     chaptersList.replaceChildren();
     for (const entry of entries) {
@@ -755,13 +758,13 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     const doc = getPdfDoc();
     if (!doc || typeof doc.getOutline !== "function") {
       if (chaptersCount) chaptersCount.textContent = "";
-      renderMessage(chaptersList, "No chapter titles found.");
+      renderMessage(chaptersList, t("nav.noChapters"));
       return;
     }
 
     renderMessage(
       chaptersList,
-      "Loading chapter titles…",
+      t("nav.loadingChapters"),
       "toolbar__popup__navigation-empty--loading",
     );
     let outline = [];
@@ -775,7 +778,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     const entries = flattenTocEntries(outline);
     if (!entries.length) {
       if (chaptersCount) chaptersCount.textContent = "";
-      renderMessage(chaptersList, "No chapter titles found.");
+      renderMessage(chaptersList, t("nav.noChapters"));
       return;
     }
 
@@ -786,12 +789,18 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
 
     chaptersList.replaceChildren();
     if (chaptersCount) {
-      chaptersCount.textContent = formatCount(entries.length, "chapter", "chapters");
+      chaptersCount.textContent = formatCount(entries.length, "nav.chapterCount");
     }
     entries.forEach((entry, index) => {
       const page = pages[index];
       const action = page ? () => navigateToPage(page) : null;
-      appendChapterItem(chaptersList, entry.label, entry.depth, action, page ? `Page ${page}` : "");
+      appendChapterItem(
+        chaptersList,
+        entry.label,
+        entry.depth,
+        action,
+        page ? t("nav.pageLabel", { page }) : "",
+      );
     });
   }
 
@@ -922,6 +931,11 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     });
   });
 
+  const unsubscribeLocale = onLocaleChanged(() => {
+    if (currentSubmenu === "pages") renderPages();
+    else if (currentSubmenu === "chapters") void renderChapters();
+  });
+
   showRoot();
   syncExpanded();
 
@@ -933,6 +947,7 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     renderPages,
     renderChapters,
     destroy: () => {
+      unsubscribeLocale?.();
       button.removeEventListener("click", onButtonClick);
       document.removeEventListener("mousedown", onDocumentMouseDown);
       document.removeEventListener("keydown", onDocumentKeyDown);

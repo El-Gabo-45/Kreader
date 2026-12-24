@@ -104,6 +104,7 @@ describe("appSettings", () => {
       pdfScale: 4,
       epubFontSize: 50,
       syncEnabled: false,
+      locale: "es",
     });
     expect(loadAppSettings(storage)).toEqual(saved);
 

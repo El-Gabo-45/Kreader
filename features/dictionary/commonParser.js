@@ -3,6 +3,7 @@
  * Yomitan), CSV/TSV con o sin cabecera y texto plano `término: definición`.
  */
 
+import { t } from "../../shared/i18n/index.js";
 import {
   extractCommonDefinitions,
   htmlToText,
@@ -298,7 +299,9 @@ export function parseJsonDictionary(text, { fileName = "", sourceName = "" } = {
     data = JSON.parse(String(text ?? "").replace(/^\uFEFF/, ""));
   } catch {
     throw new DictionaryError(
-      `El archivo JSON «${fileName || "diccionario"}» no es válido.`,
+      t("dictionary.invalidJson", {
+        fileName: fileName || t("dictionary.defaultFileName"),
+      }),
       "invalid",
     );
   }
@@ -306,13 +309,10 @@ export function parseJsonDictionary(text, { fileName = "", sourceName = "" } = {
   if (Array.isArray(data) && looksLikeYomitanBank(data)) {
     const entries = parseYomitanBankRows(data);
     if (entries.length === 0) {
-      throw new DictionaryError(
-        "El banco de términos JSON no contiene entradas válidas.",
-        "invalid",
-      );
+      throw new DictionaryError(t("dictionary.emptyJsonBank"), "invalid");
     }
     return {
-      title: sanitizeDictionaryTitle(getFileBaseName(fileName), "Diccionario JSON"),
+      title: sanitizeDictionaryTitle(getFileBaseName(fileName), t("dictionary.jsonTitle")),
       format: "json",
       revision: "1",
       sourceLanguage: "",
@@ -373,14 +373,11 @@ export function parseJsonDictionary(text, { fileName = "", sourceName = "" } = {
   }
 
   if (entries.length === 0) {
-    throw new DictionaryError(
-      "No se encontraron entradas válidas en el diccionario JSON. Usa una lista de objetos, un mapa palabra→definición o un banco de términos de Yomitan.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.noJsonEntries"), "invalid");
   }
 
   return {
-    title: sanitizeDictionaryTitle(title, getFileBaseName(fileName) || "Diccionario JSON"),
+    title: sanitizeDictionaryTitle(title, getFileBaseName(fileName) || t("dictionary.jsonTitle")),
     format: "json",
     revision: String(revision || "1"),
     sourceLanguage,
@@ -562,7 +559,7 @@ export function parseDelimitedDictionary(text, { fileName = "", sourceName = "" 
   const delimiter = detectDelimiter(text, fileName);
   const rows = parseDelimitedRows(text, delimiter);
   if (rows.length === 0) {
-    throw new DictionaryError("El archivo CSV/TSV está vacío.", "invalid");
+    throw new DictionaryError(t("dictionary.emptyCsv"), "invalid");
   }
   const header = detectHeader(rows[0]);
   const dataRows = header ? rows.slice(1) : rows;
@@ -608,16 +605,13 @@ export function parseDelimitedDictionary(text, { fileName = "", sourceName = "" 
   }
 
   if (entries.length === 0) {
-    throw new DictionaryError(
-      "No se encontraron entradas válidas en el archivo CSV/TSV.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.noCsvEntries"), "invalid");
   }
 
   return {
     title: sanitizeDictionaryTitle(
       getFileBaseName(fileName),
-      format === "tsv" ? "Diccionario TSV" : "Diccionario CSV",
+      format === "tsv" ? t("dictionary.tsvTitle") : t("dictionary.csvTitle"),
     ),
     format,
     revision: "1",
@@ -695,14 +689,11 @@ export function parseTextDictionary(text, { fileName = "", sourceName = "" } = {
   flush();
 
   if (entries.length === 0) {
-    throw new DictionaryError(
-      "No se encontraron entradas en el archivo de texto. Usa líneas «término: definición».",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.noTextEntries"), "invalid");
   }
 
   return {
-    title: sanitizeDictionaryTitle(title || getFileBaseName(fileName), "Diccionario de texto"),
+    title: sanitizeDictionaryTitle(title || getFileBaseName(fileName), t("dictionary.textTitle")),
     format: "text",
     revision: "1",
     sourceLanguage: "",

@@ -4,6 +4,8 @@
  * red/CORS con mensajes claros en español.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 import { getFormatForFileName, getMimeTypeForFormat } from "../library/libraryModel.js";
 import {
   OpdsError,
@@ -14,7 +16,7 @@ import {
 
 function defaultFetch(...args) {
   if (typeof fetch !== "function") {
-    throw new OpdsError("unsupported", "Este navegador no permite descargar catálogos OPDS.");
+    throw new OpdsError("unsupported", t("opds.downloadUnsupported"));
   }
   return fetch(...args);
 }
@@ -24,13 +26,13 @@ function readBlobAsText(blob) {
   if (typeof blob.text === "function") return blob.text();
   return new Promise((resolve, reject) => {
     if (typeof FileReader === "undefined") {
-      reject(new OpdsError("invalid", "No se puede leer el archivo seleccionado."));
+      reject(new OpdsError("invalid", t("opds.readFileFailed")));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
     reader.onerror = () =>
-      reject(reader.error || new OpdsError("invalid", "Error al leer el archivo."));
+      reject(reader.error || new OpdsError("invalid", t("opds.readFileError")));
     reader.readAsText(blob);
   });
 }
@@ -39,10 +41,7 @@ function safetyUrlForRequest(url) {
   try {
     return normalizeCatalogUrl(url);
   } catch {
-    throw new OpdsError(
-      "invalid",
-      "El enlace del catálogo no es una URL http/https válida. Si abriste un archivo local, usa enlaces absolutos.",
-    );
+    throw new OpdsError("invalid", t("opds.linkNotHttp"));
   }
 }
 
@@ -118,7 +117,7 @@ export function createOpdsService({
   async function request(url, { accept = "*/*" } = {}) {
     const safeUrl = safetyUrlForRequest(url);
     if (typeof fetchImpl !== "function") {
-      throw new OpdsError("unsupported", "No hay un cliente HTTP disponible.");
+      throw new OpdsError("unsupported", t("opds.noHttpClient"));
     }
     let response;
     try {
@@ -127,21 +126,14 @@ export function createOpdsService({
         redirect: "follow",
       });
     } catch (error) {
-      throw new OpdsError(
-        "network",
-        "No se pudo conectar con el catálogo. Revisa la URL, tu conexión o que el servidor permita CORS.",
-        { cause: error },
-      );
+      throw new OpdsError("network", t("opds.connectFailed"), { cause: error });
     }
     if (!response) {
-      throw new OpdsError("network", "El servidor no devolvió respuesta.");
+      throw new OpdsError("network", t("opds.noResponse"));
     }
     if (response.ok === false) {
       const status = response.status ?? "desconocido";
-      throw new OpdsError(
-        "http",
-        `El catálogo respondió con error ${status}. Comprueba la URL o inténtalo más tarde.`,
-      );
+      throw new OpdsError("http", t("opds.httpError", { status }));
     }
     return { response, url: response.url || safeUrl };
   }
@@ -155,7 +147,7 @@ export function createOpdsService({
     try {
       text = await response.text();
     } catch (error) {
-      throw new OpdsError("invalid", "No se pudo leer el contenido del catálogo.", {
+      throw new OpdsError("invalid", t("opds.readContentFailed"), {
         cause: error,
       });
     }
@@ -164,13 +156,13 @@ export function createOpdsService({
   }
 
   async function loadLocalFeed(file, { baseUrl = "" } = {}) {
-    if (!file) throw new OpdsError("invalid", "Selecciona un archivo de catálogo OPDS.");
+    if (!file) throw new OpdsError("invalid", t("opds.selectCatalogFile"));
     let text;
     try {
       text = await readBlobAsText(file);
     } catch (error) {
       if (error instanceof OpdsError) throw error;
-      throw new OpdsError("invalid", "No se pudo leer el archivo OPDS.", { cause: error });
+      throw new OpdsError("invalid", t("opds.readOpdsFileFailed"), { cause: error });
     }
     return parseOpdsFeed(text, { contentType: file.type || "", baseUrl });
   }
@@ -178,7 +170,7 @@ export function createOpdsService({
   async function downloadEntry(entry, acquisition = null) {
     const link = acquisition || entry?.acquisitions?.[0] || null;
     if (!link?.href) {
-      throw new OpdsError("invalid", "El libro no tiene un enlace de descarga válido.");
+      throw new OpdsError("invalid", t("opds.noDownloadLink"));
     }
     const accept = [link.type, "application/pdf", "application/epub+zip", "*/*"]
       .filter(Boolean)
@@ -188,17 +180,17 @@ export function createOpdsService({
     try {
       blob = typeof response.blob === "function" ? await response.blob() : null;
     } catch (error) {
-      throw new OpdsError("network", "No se pudo descargar el archivo del libro.", {
+      throw new OpdsError("network", t("opds.downloadFileFailed"), {
         cause: error,
       });
     }
     if (!blob) {
-      throw new OpdsError("network", "El servidor no devolvió el archivo del libro.");
+      throw new OpdsError("network", t("opds.noBookFile"));
     }
     const format =
       link.format || getFormatFromMediaType(link.type) || getFormatForFileName(url) || "";
     if (!format) {
-      throw new OpdsError("unsupported", "El formato del libro descargado no es compatible.");
+      throw new OpdsError("unsupported", t("opds.unsupportedFormat"));
     }
     const fileName = extractDownloadFileName({
       contentDisposition: headerValue(response, "content-disposition"),
@@ -209,19 +201,19 @@ export function createOpdsService({
     const type =
       link.type || getMimeTypeForFormat(format) || blob.type || "application/octet-stream";
     if (typeof File !== "function") {
-      throw new OpdsError("unsupported", "Este navegador no permite crear archivos para importar.");
+      throw new OpdsError("unsupported", t("opds.createFileUnsupported"));
     }
     return new File([blob], fileName, { type, lastModified: now() });
   }
 
   async function importEntry(entry, acquisition = null, { catalogName = "" } = {}) {
     if (typeof importFiles !== "function") {
-      throw new OpdsError("unsupported", "La biblioteca no está disponible para importar libros.");
+      throw new OpdsError("unsupported", t("opds.libraryUnavailable"));
     }
     const file = await downloadEntry(entry, acquisition);
     const result = await importFiles([file], {
       createSource: true,
-      rootName: catalogName || "Catálogos OPDS",
+      rootName: catalogName || t("opds.noCatalogsTitle"),
     });
     return {
       file,

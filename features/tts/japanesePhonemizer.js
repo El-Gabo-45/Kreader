@@ -10,6 +10,7 @@
  */
 
 import { gunzipSync } from "fflate";
+import { t } from "../../shared/i18n/index.js";
 
 export const JAPANESE_PHONEMIZER_VERSION = "1";
 
@@ -196,37 +197,32 @@ function isHtmlBytes(bytes) {
   return HTML_PREFIX_RE.test(prefix);
 }
 
-function htmlAssetError(url) {
-  return new Error(
-    `El servidor devolvió HTML en lugar de un recurso del fonemizador japonés: ${url}. ` +
-      "Comprueba que los archivos existan en tts-runtime/ja/ (npm run prepare:tts-assets).",
-  );
+function htmlAssetError(url, locale) {
+  return new Error(t("tts.jaHtmlAssetError", { url }, locale));
 }
 
-async function fetchText(url, fetchImpl) {
+async function fetchText(url, fetchImpl, locale) {
   const response = await fetchImpl(url, { credentials: "same-origin" });
   if (!response.ok) {
-    throw new Error(`No se pudo cargar el fonemizador japonés (${response.status}): ${url}`);
+    throw new Error(t("tts.jaLoadFailed", { status: response.status, url }, locale));
   }
   const text = await response.text();
   if (isHtmlResponse(response) || HTML_PREFIX_RE.test(text)) {
-    throw htmlAssetError(url);
+    throw htmlAssetError(url, locale);
   }
   return text;
 }
 
-async function fetchBytes(url, fetchImpl) {
+async function fetchBytes(url, fetchImpl, locale) {
   const response = await fetchImpl(url, { credentials: "same-origin" });
   if (!response.ok) {
-    const error = new Error(
-      `No se pudo cargar el fonemizador japonés (${response.status}): ${url}`,
-    );
+    const error = new Error(t("tts.jaLoadFailed", { status: response.status, url }, locale));
     error.status = response.status;
     throw error;
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (isHtmlResponse(response) || isHtmlBytes(bytes)) {
-    throw htmlAssetError(url);
+    throw htmlAssetError(url, locale);
   }
   return bytes;
 }
@@ -253,21 +249,22 @@ export async function loadJapanesePhonemizer({
   baseUrl = new URL("ja/", globalThis.location?.href || "http://localhost/").href,
   fetchImpl = globalThis.fetch?.bind(globalThis),
   onProgress = null,
+  locale = undefined,
 } = {}) {
   if (typeof fetchImpl !== "function") {
-    throw new Error("No hay fetch disponible para cargar el fonemizador japonés.");
+    throw new Error(t("tts.jaFetchUnavailable", {}, locale));
   }
   const root = new URL(baseUrl).href;
   const assetUrl = (name) => new URL(name, root).href;
 
-  onProgress?.({ stage: "download", message: "Cargando fonemizador japonés (WASM)…" });
+  onProgress?.({ stage: "download", message: t("tts.jaPhonemizerDownloading", {}, locale) });
   const [glueSource, wasmBytes, ...compressedParts] = await Promise.all([
-    fetchText(assetUrl("frontend.js"), fetchImpl),
-    fetchBytes(assetUrl("frontend_bg.wasm"), fetchImpl),
-    ...JAPANESE_DICT_FILES.map((name) => fetchBytes(assetUrl(`${name}.gz`), fetchImpl)),
+    fetchText(assetUrl("frontend.js"), fetchImpl, locale),
+    fetchBytes(assetUrl("frontend_bg.wasm"), fetchImpl, locale),
+    ...JAPANESE_DICT_FILES.map((name) => fetchBytes(assetUrl(`${name}.gz`), fetchImpl, locale)),
   ]);
 
-  onProgress?.({ stage: "dictionary", message: "Preparando diccionario japonés…" });
+  onProgress?.({ stage: "dictionary", message: t("tts.jaDictionaryPreparing", {}, locale) });
   // Algunos servidores (p. ej. el servidor de desarrollo de Vite) añaden
   // `Content-Encoding: gzip` a los `.gz`, por lo que el navegador ya entrega
   // los bytes descomprimidos. En ese caso hay que usarlos tal cual.

@@ -4,6 +4,7 @@
  */
 
 import { inspectBookFile } from "./bookInspector.js";
+import { getLocale, t } from "../../shared/i18n/index.js";
 import {
   cleanDisplayText,
   extractBookMetadata,
@@ -78,7 +79,7 @@ export function createLibraryService({
   now = () => Date.now(),
   createId = defaultCreateId,
 } = {}) {
-  if (!store) throw new Error("La biblioteca necesita un almacén");
+  if (!store) throw new Error(t("library.needService"));
 
   async function inspectSafely(file) {
     const format = getFormatForFileName(file.name);
@@ -163,7 +164,7 @@ export function createLibraryService({
   }
 
   async function scanSource(source, { interactivePermission = false, onProgress } = {}) {
-    if (!source?.id) throw new LibraryError("invalid", "Fuente no válida.");
+    if (!source?.id) throw new LibraryError("invalid", t("library.invalidSource"));
 
     if (source.kind !== "directory") {
       const updated = { ...source, permission: "granted", lastScanAt: now() };
@@ -328,7 +329,7 @@ export function createLibraryService({
       collections.sort(
         (a, b) =>
           (a.createdAt || 0) - (b.createdAt || 0) ||
-          String(a.name || "").localeCompare(String(b.name || ""), "es"),
+          String(a.name || "").localeCompare(String(b.name || ""), getLocale()),
       );
       sources.sort((a, b) => (a.addedAt || 0) - (b.addedAt || 0));
       return { books, collections, sources };
@@ -342,16 +343,16 @@ export function createLibraryService({
     async createCollection(name) {
       const cleanName = sanitizeCollectionName(name);
       if (!cleanName) {
-        throw new LibraryError("invalid", "Escribe un nombre para la colección.");
+        throw new LibraryError("invalid", t("library.collectionNameRequired"));
       }
       const existing = await store.getAllCollections();
       const duplicate = existing.some(
         (collection) =>
-          String(collection.name || "").toLocaleLowerCase("es") ===
-          cleanName.toLocaleLowerCase("es"),
+          String(collection.name || "").toLocaleLowerCase(getLocale()) ===
+          cleanName.toLocaleLowerCase(getLocale()),
       );
       if (duplicate) {
-        throw new LibraryError("duplicate", "Ya existe una colección con ese nombre.");
+        throw new LibraryError("duplicate", t("library.collectionNameExists"));
       }
       const collection = { id: await createId("col"), name: cleanName, createdAt: now() };
       await store.putCollection(collection);
@@ -379,7 +380,7 @@ export function createLibraryService({
 
     async toggleFavorite(bookId, forceValue) {
       const book = await store.getBook(bookId);
-      if (!book) throw new LibraryError("missing", "El libro ya no está en la biblioteca.");
+      if (!book) throw new LibraryError("missing", t("library.bookNotInLibraryShort"));
       const next = {
         ...book,
         favorite: typeof forceValue === "boolean" ? forceValue : !book.favorite,
@@ -391,7 +392,7 @@ export function createLibraryService({
 
     async setBookCollections(bookId, collectionIds) {
       const book = await store.getBook(bookId);
-      if (!book) throw new LibraryError("missing", "El libro ya no está en la biblioteca.");
+      if (!book) throw new LibraryError("missing", t("library.bookNotInLibraryShort"));
       const collections = await store.getAllCollections();
       const validIds = new Set(collections.map((collection) => collection.id));
       const nextIds = Array.from(new Set(Array.isArray(collectionIds) ? collectionIds : [])).filter(
@@ -434,14 +435,11 @@ export function createLibraryService({
     async getBookFile(bookId, { interactivePermission = true } = {}) {
       const book = await store.getBook(bookId);
       if (!book) {
-        throw new LibraryError("missing", "El libro ya no está en la biblioteca.");
+        throw new LibraryError("missing", t("library.bookNotInLibraryShort"));
       }
       const source = await store.getSource(book.sourceId);
       if (!source) {
-        throw new LibraryError(
-          "source-missing",
-          "La carpeta o fuente de este libro ya no está disponible.",
-        );
+        throw new LibraryError("source-missing", t("library.sourceUnavailable"));
       }
 
       if (source.kind === "directory") {
@@ -451,7 +449,7 @@ export function createLibraryService({
         if (!permitted) {
           throw new LibraryError(
             "permission",
-            `Kreader necesita permiso para leer la carpeta «${source.name}». Reconéctala desde Fuentes.`,
+            t("library.sourcePermission", { name: source.name }),
           );
         }
         try {
@@ -459,7 +457,7 @@ export function createLibraryService({
         } catch (error) {
           throw new LibraryError(
             "missing",
-            `No se encontró «${book.fileName}» en la carpeta «${source.name}». Actualiza la biblioteca y vuelve a intentarlo.`,
+            t("library.sourceFileMissing", { file: book.fileName, name: source.name }),
             { cause: error },
           );
         }
@@ -470,24 +468,24 @@ export function createLibraryService({
         if (!stored?.blob) {
           throw new LibraryError(
             "missing",
-            `No se encontró una copia guardada de «${book.fileName}». Vuelve a añadir el archivo.`,
+            t("library.sourceCopyMissing", { file: book.fileName }),
           );
         }
         return makeFileFromStored(stored, book);
       }
 
-      throw new LibraryError("source-missing", "La fuente de este libro no es compatible.");
+      throw new LibraryError("source-missing", t("library.sourceUnsupported"));
     },
 
     async addDirectoryHandle(handle, { interactivePermission = true, onProgress } = {}) {
       if (!handle || handle.kind !== "directory") {
-        throw new LibraryError("invalid", "Selecciona una carpeta válida.");
+        throw new LibraryError("invalid", t("library.selectValidFolder"));
       }
       const permitted = await ensurePermission(handle, { interactive: interactivePermission });
       if (!permitted) {
         throw new LibraryError(
           "permission",
-          `No se concedió permiso para leer «${handle.name || "la carpeta"}».`,
+          t("library.permissionDenied", { name: handle.name || t("library.folderDefaultLower") }),
         );
       }
       const sources = await store.getAllSources();
@@ -510,7 +508,7 @@ export function createLibraryService({
         source = {
           id: await createId("src"),
           kind: "directory",
-          name: handle.name || "Carpeta",
+          name: handle.name || t("library.folderDefaultCap"),
           handle,
           addedAt: now(),
           lastScanAt: null,
@@ -523,13 +521,7 @@ export function createLibraryService({
 
     async importFiles(
       fileList,
-      {
-        sourceId = null,
-        sourceName = "Archivos locales",
-        createSource = false,
-        rootName = "",
-        onProgress,
-      } = {},
+      { sourceId = null, sourceName = "", createSource = false, rootName = "", onProgress } = {},
     ) {
       const allFiles = Array.from(fileList || []).filter(Boolean);
       const files = allFiles.filter((file) => isSupportedBookName(file.name));
@@ -550,7 +542,7 @@ export function createLibraryService({
         source = {
           id: sourceId || (await createId("src")),
           kind: "files",
-          name: effectiveRoot || sourceName || "Archivos locales",
+          name: effectiveRoot || sourceName || t("library.localFiles"),
           addedAt: now(),
           lastScanAt: null,
           permission: "granted",

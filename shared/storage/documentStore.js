@@ -1,3 +1,4 @@
+import { t } from "../i18n/index.js";
 const DB_NAME = "kreader-documents";
 const DB_VERSION = 1;
 const STORE_NAME = "documents";
@@ -11,7 +12,7 @@ function hasIndexedDb() {
 
 function openDatabase() {
   if (!hasIndexedDb()) {
-    return Promise.reject(new Error("IndexedDB no disponible"));
+    return Promise.reject(new Error(t("documents.indexedDbUnavailable")));
   }
   if (!databasePromise) {
     databasePromise = new Promise((resolve, reject) => {
@@ -25,11 +26,11 @@ function openDatabase() {
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => {
         databasePromise = null;
-        reject(request.error || new Error("No se pudo abrir IndexedDB"));
+        reject(request.error || new Error(t("documents.openFailed")));
       };
       request.onblocked = () => {
         databasePromise = null;
-        reject(new Error("IndexedDB bloqueado"));
+        reject(new Error(t("documents.blocked")));
       };
     });
   }
@@ -43,8 +44,8 @@ async function runRequest(mode, operation) {
     const store = tx.objectStore(STORE_NAME);
     const request = operation(store);
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Error de IndexedDB"));
-    tx.onabort = () => reject(tx.error || new Error("Transacción de IndexedDB abortada"));
+    request.onerror = () => reject(request.error || new Error(t("documents.indexedDbError")));
+    tx.onabort = () => reject(tx.error || new Error(t("documents.transactionAborted")));
   });
 }
 
@@ -84,7 +85,7 @@ export async function saveLastDocument({ file, docType = "pdf" }) {
     );
     return true;
   } catch (error) {
-    console.warn("No se pudo guardar el último documento abierto:", error);
+    console.warn(t("documents.saveFailed"), error);
     return false;
   }
 }
@@ -100,7 +101,7 @@ export async function loadLastDocument() {
       name: record.name || "document",
     };
   } catch (error) {
-    console.warn("No se pudo recuperar el último documento abierto:", error);
+    console.warn(t("documents.loadFailed"), error);
     return null;
   }
 }
@@ -111,7 +112,7 @@ export async function clearLastDocument() {
     await runRequest("readwrite", (store) => store.delete(LAST_DOCUMENT_KEY));
     return true;
   } catch (error) {
-    console.warn("No se pudo borrar el último documento guardado:", error);
+    console.warn(t("documents.clearFailed"), error);
     return false;
   }
 }

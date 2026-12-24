@@ -1,10 +1,12 @@
+import { t } from "../i18n/index.js";
+
 const cache = new Map();
 
 async function getIconSvg(name) {
   if (!cache.has(name)) {
     const res = await fetch(`./assets/icons/${name}.svg`);
     if (res && res.ok === false) {
-      throw new Error(`No se pudo cargar el icono ${name}`);
+      throw new Error(t("icons.loadFailed", { name }));
     }
     const svg = await res.text();
     cache.set(name, svg);

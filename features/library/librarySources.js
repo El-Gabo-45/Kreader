@@ -4,6 +4,7 @@
  */
 
 import { isSupportedBookName, normalizeRelativePath } from "./libraryModel.js";
+import { getLocale, t } from "../../shared/i18n/index.js";
 
 const SKIPPED_DIRECTORIES = new Set([
   "node_modules",
@@ -39,7 +40,7 @@ async function* iterateDirectory(directory) {
     }
     return;
   }
-  throw new Error("La carpeta no permite enumerar sus archivos.");
+  throw new Error(t("library.folderEnumerationError"));
 }
 
 /**
@@ -72,14 +73,17 @@ export async function collectDirectoryBookFiles(
         onFound?.(entries.length);
       } catch (error) {
         if (onError) onError({ error, relativePath });
-        else console.warn(`No se pudo leer «${relativePath}»:`, error);
+        else console.warn(t("library.folderReadFailed", { path: relativePath }), error);
       }
     }
   }
 
   await walk(dirHandle, "", 0);
   entries.sort((a, b) =>
-    a.relativePath.localeCompare(b.relativePath, "es", { numeric: true, sensitivity: "base" }),
+    a.relativePath.localeCompare(b.relativePath, getLocale(), {
+      numeric: true,
+      sensitivity: "base",
+    }),
   );
   return entries;
 }
@@ -140,17 +144,17 @@ export async function isSameDirectoryHandle(first, second) {
 
 export async function resolveHandlePath(rootHandle, relativePath) {
   const segments = normalizeRelativePath(relativePath).split("/").filter(Boolean);
-  if (!segments.length) throw new Error("Ruta de archivo vacía");
+  if (!segments.length) throw new Error(t("library.emptyFilePath"));
   const fileName = segments.pop();
   let directory = rootHandle;
   for (const segment of segments) {
     if (typeof directory?.getDirectoryHandle !== "function") {
-      throw new Error("La carpeta no permite navegar por subcarpetas");
+      throw new Error(t("library.folderNavigateError"));
     }
     directory = await directory.getDirectoryHandle(segment);
   }
   if (typeof directory?.getFileHandle !== "function") {
-    throw new Error("La carpeta no permite abrir archivos");
+    throw new Error(t("library.folderOpenFileError"));
   }
   const fileHandle = await directory.getFileHandle(fileName);
   return fileHandle.getFile();

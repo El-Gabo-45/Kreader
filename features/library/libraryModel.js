@@ -3,6 +3,8 @@
  * Portadas de respaldo. Sin DOM ni almacenamiento para facilitar pruebas.
  */
 
+import { getLocale, t } from "../../shared/i18n/index.js";
+
 export const SUPPORTED_FORMATS = ["pdf", "epub", "mobi", "azw", "azw3", "fb2", "fbz", "cbz"];
 
 const SUPPORTED_FORMAT_SET = new Set(SUPPORTED_FORMATS);
@@ -30,10 +32,10 @@ const FORMAT_MIME_TYPES = {
 };
 
 const LANGUAGE_PRIORITY = ["es", "spa", "und", "en", "eng"];
-const STATUS_LABELS = {
-  unread: "Sin leer",
-  reading: "Leyendo",
-  finished: "Terminado",
+const STATUS_LABEL_KEYS = {
+  unread: "library.bookStatus.unread",
+  reading: "library.bookStatus.reading",
+  finished: "library.bookStatus.finished",
 };
 
 export function cleanDisplayText(value) {
@@ -84,7 +86,7 @@ function collectAuthors(value) {
     }
     if (!name) continue;
     const duplicate = authors.some(
-      (author) => author.toLocaleLowerCase("es") === name.toLocaleLowerCase("es"),
+      (author) => author.toLocaleLowerCase(getLocale()) === name.toLocaleLowerCase(getLocale()),
     );
     if (!duplicate) authors.push(name);
   }
@@ -132,7 +134,7 @@ export function fallbackTitleFromFileName(fileName) {
     .replaceAll("_", " ")
     .replace(/\s+/g, " ")
     .trim();
-  return base || "Sin título";
+  return base || t("library.untitled");
 }
 
 export function extractBookMetadata(metadata, { fileName = "" } = {}) {
@@ -145,7 +147,7 @@ export function extractBookMetadata(metadata, { fileName = "" } = {}) {
     source.author ?? source.creator ?? source.contributor ?? source.translator,
   );
   return {
-    title: title || "Sin título",
+    title: title || t("library.untitled"),
     author: authors.join(", "),
   };
 }
@@ -195,20 +197,20 @@ export function getBookProgressInfo(book, progress) {
 }
 
 export function getStatusLabel(status) {
-  return STATUS_LABELS[status] || STATUS_LABELS.unread;
+  return t(STATUS_LABEL_KEYS[status] || STATUS_LABEL_KEYS.unread);
 }
 
 export function normalizeSearchText(value) {
   return String(value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("es")
+    .toLocaleLowerCase(getLocale())
     .replace(/\s+/g, " ")
     .trim();
 }
 
 export function compareLibraryText(a, b) {
-  return String(a || "").localeCompare(String(b || ""), "es", {
+  return String(a || "").localeCompare(String(b || ""), getLocale(), {
     numeric: true,
     sensitivity: "base",
   });
@@ -304,7 +306,7 @@ export function getBookInitials(title) {
   if (!words.length) return "?";
   return words
     .slice(0, 2)
-    .map((word) => Array.from(word)[0].toLocaleUpperCase("es"))
+    .map((word) => Array.from(word)[0].toLocaleUpperCase(getLocale()))
     .join("");
 }
 

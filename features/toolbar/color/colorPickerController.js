@@ -13,51 +13,40 @@ export function createColorPickerController({ inputs }) {
 
   let activeInput = null;
   let pendingColor = null;
+  let lastColor = DEFAULT_COLOR;
 
   initInputs(inputs);
   restoreCustomColors(containerMap);
-  initColoris();
   initGlobalEvents();
 
-  function initInputs(inputs) {
-    inputs.forEach((input) => {
+  function initInputs(inputList) {
+    inputList.forEach((input) => {
       input.addEventListener("click", () => {
         activeInput = input;
       });
-      applyInputColor(input, DEFAULT_COLOR);
-    });
-  }
-
-  function initColoris() {
-    Coloris({
-      el: ".toolbar__popup__customcolor-input",
-      theme: "pill",
-      themeMode: "light",
-      alpha: false,
-      wrap: false,
-      format: "hex",
-      formatToggle: false,
-      clearButton: false,
-      closeButton: true,
-      closeLabel: "OK",
-      defaultColor: DEFAULT_COLOR,
-      onChange: handleColorChange,
+      input.addEventListener("input", () => {
+        activeInput = input;
+        handleColorChange(input.value, input);
+      });
+      input.addEventListener("change", () => {
+        activeInput = input;
+        handleColorChange(input.value, input);
+        confirm();
+      });
+      applyInputColor(input, lastColor);
     });
   }
 
   function initGlobalEvents() {
-    document.addEventListener("click", handleDocumentClick);
     document.addEventListener("keydown", handleKeydown);
   }
 
   function handleColorChange(color, input) {
+    if (!input || !color) return;
     pendingColor = color;
+    lastColor = color;
     applyInputColor(input, color);
     setColor(color);
-  }
-
-  function handleDocumentClick(e) {
-    if (e.target.matches("#clr-close")) confirm();
   }
 
   function handleKeydown(e) {
@@ -65,7 +54,8 @@ export function createColorPickerController({ inputs }) {
   }
 
   function confirm() {
-    confirmCustomColor(activeInput, pendingColor, containerMap);
+    if (!activeInput) return;
+    confirmCustomColor(activeInput, pendingColor || lastColor, containerMap);
     pendingColor = null;
   }
 }

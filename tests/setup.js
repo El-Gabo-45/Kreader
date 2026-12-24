@@ -1,5 +1,5 @@
 /* Entorno jsdom + stubs de APIs del navegador que faltan en jsdom
-   (pdf.js worker, Coloris, IntersectionObserver, matchMedia, scrollIntoView, etc.) */
+   (pdf.js worker, IntersectionObserver, matchMedia, scrollIntoView, etc.) */
 
 // --- matchMedia ---
 window.matchMedia =
@@ -53,13 +53,6 @@ Element.prototype.getClientRects =
   };
 
 // --- Stubs de pdf.js eliminados: document.js lee de window.pdfjsLib ahora ---
-
-// --- Coloris global (si existe se respeta, si no, no-op) ---
-if (typeof window.Coloris === "undefined") {
-  window.Coloris = function () {
-    return {};
-  };
-}
 
 // --- localStorage en memoria ---
 const localStorageStore = {};

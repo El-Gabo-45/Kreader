@@ -3,6 +3,8 @@
  * formatos descargables y análisis de feeds Atom/XML y OPDS 2 JSON.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 import {
   getFormatForFileName,
   getFormatLabel,
@@ -97,7 +99,7 @@ export function resolveUrl(href, baseUrl = "") {
 
 export function normalizeCatalogUrl(input) {
   const raw = String(input ?? "").trim();
-  if (!raw) throw new OpdsError("invalid", "Escribe la URL del catálogo OPDS.");
+  if (!raw) throw new OpdsError("invalid", t("opds.urlRequired"));
   let candidate = raw;
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) {
     const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(?::|\/|$)/i.test(candidate);
@@ -107,19 +109,19 @@ export function normalizeCatalogUrl(input) {
   try {
     url = new URL(candidate);
   } catch {
-    throw new OpdsError("invalid", "La URL del catálogo OPDS no es válida.");
+    throw new OpdsError("invalid", t("opds.invalidHttpUrl"));
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new OpdsError("invalid", "El catálogo OPDS debe usar una URL http o https.");
+    throw new OpdsError("invalid", t("opds.httpOnly"));
   }
   return url.href;
 }
 
 export function deriveCatalogName(url) {
   try {
-    return new URL(url).hostname.replace(/^www\./i, "") || "Catálogo OPDS";
+    return new URL(url).hostname.replace(/^www\./i, "") || t("opds.catalogName");
   } catch {
-    return "Catálogo OPDS";
+    return t("opds.catalogName");
   }
 }
 
@@ -198,7 +200,7 @@ function normalizeEntry({
   const cleanTitle =
     String(title || "")
       .replace(/\s+/g, " ")
-      .trim() || "Sin título";
+      .trim() || t("opds.untitled");
   return {
     id: String(id || cleanTitle),
     title: cleanTitle,
@@ -263,17 +265,17 @@ function parseXmlAuthor(entry) {
 
 function parseAtomFeed(xmlText, baseUrl) {
   if (typeof DOMParser === "undefined") {
-    throw new OpdsError("unsupported", "El navegador no puede leer catálogos XML OPDS.");
+    throw new OpdsError("unsupported", t("opds.xmlUnsupported"));
   }
   const parser = new DOMParser();
   const doc = parser.parseFromString(xmlText, "application/xml");
   const parserError = doc.getElementsByTagName("parsererror")?.[0];
   if (parserError) {
-    throw new OpdsError("invalid", "El catálogo OPDS no contiene XML válido.");
+    throw new OpdsError("invalid", t("opds.invalidXml"));
   }
   const feedNode = doc.documentElement;
   if (!feedNode || localNameOf(feedNode) !== "feed") {
-    throw new OpdsError("invalid", "El archivo no es un feed OPDS válido.");
+    throw new OpdsError("invalid", t("opds.invalidFeed"));
   }
 
   const feedLinks = parseXmlLinks(feedNode, baseUrl);
@@ -290,7 +292,7 @@ function parseAtomFeed(xmlText, baseUrl) {
   });
 
   return {
-    title: firstChildText(feedNode, "title") || "Catálogo OPDS",
+    title: firstChildText(feedNode, "title") || t("opds.catalogName"),
     id: firstChildText(feedNode, "id"),
     updated: firstChildText(feedNode, "updated"),
     links: feedLinks,
@@ -404,21 +406,21 @@ function parseJsonFeed(jsonText, baseUrl) {
   try {
     data = JSON.parse(jsonText);
   } catch {
-    throw new OpdsError("invalid", "El catálogo OPDS no contiene JSON válido.");
+    throw new OpdsError("invalid", t("opds.invalidJson"));
   }
   if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new OpdsError("invalid", "El archivo no es un catálogo OPDS válido.");
+    throw new OpdsError("invalid", t("opds.invalidCatalog"));
   }
   const looksLikeOpds =
     data.publications || data.navigation || data.groups || data.metadata || data.links;
   if (!looksLikeOpds) {
-    throw new OpdsError("invalid", "El archivo no es un catálogo OPDS válido.");
+    throw new OpdsError("invalid", t("opds.invalidCatalog"));
   }
 
   const entries = [];
   collectJsonGroup(data, baseUrl, entries);
   return {
-    title: localizedText(data.metadata?.title) || "Catálogo OPDS",
+    title: localizedText(data.metadata?.title) || t("opds.catalogName"),
     id: localizedText(data.metadata?.identifier) || String(data.id || ""),
     updated: localizedText(data.metadata?.modified ?? data.metadata?.updated),
     links: normalizeJsonLinks(data.links, baseUrl),
@@ -429,7 +431,7 @@ function parseJsonFeed(jsonText, baseUrl) {
 
 export function parseOpdsFeed(input, { contentType = "", baseUrl = "" } = {}) {
   const text = String(input ?? "").trim();
-  if (!text) throw new OpdsError("invalid", "El catálogo OPDS está vacío.");
+  if (!text) throw new OpdsError("invalid", t("opds.emptyFeed"));
   const type = String(contentType || "").toLowerCase();
   const looksJson = text.startsWith("{") || text.startsWith("[");
   const isJson = type.includes("json") || type.includes("opds+json") || (!type && looksJson);

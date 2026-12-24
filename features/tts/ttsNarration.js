@@ -7,6 +7,7 @@
  */
 
 import { getScrollMode, isScrollMode } from "../../shared/state/scrollModeState.js";
+import { t } from "../../shared/i18n/index.js";
 import { getPreviewText, normalizeTtsText } from "./ttsText.js";
 import {
   buildDomTextMap,
@@ -40,7 +41,7 @@ function buildLabel(renderer, page, total) {
   if (isEpubRenderer(renderer)) {
     return getEpubNarrationLabel(renderer);
   }
-  return `Página ${page} de ${total}`;
+  return t("tts.pageOfTotal", { page, total });
 }
 
 function findPdfTextLayer(page, scope = globalThis) {

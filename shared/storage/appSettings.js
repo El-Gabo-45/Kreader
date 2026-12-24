@@ -1,9 +1,11 @@
 /**
  * Preferencias persistentes de la aplicación (localStorage).
- * Guarda tema, color de acento, escala de PDF, tamaño de letra EPUB y
+ * Guarda tema, color de acento, escala de PDF, tamaño de letra EPUB, idioma y
  * preferencia de sincronización local. Sin DOM obligatorio para poder probar
  * la lógica de forma aislada.
  */
+
+import { DEFAULT_LOCALE, normalizeLocale } from "../i18n/locales.js";
 
 export const APP_SETTINGS_KEY = "kreader:app-settings-v1";
 export const SETTINGS_CHANGED_EVENT = "kreader:settings-changed";
@@ -23,13 +25,13 @@ export const DEFAULT_THEME = "system";
 export const DEFAULT_ACCENT_COLOR = "";
 
 export const ACCENT_PRESETS = [
-  { name: "Azul", value: "#2f6feb" },
-  { name: "Violeta", value: "#7c4dff" },
-  { name: "Rosa", value: "#d94a7c" },
-  { name: "Ámbar", value: "#c97a0a" },
-  { name: "Verde", value: "#1e8f62" },
-  { name: "Turquesa", value: "#0f8b8d" },
-  { name: "Rojo", value: "#c94a3f" },
+  { name: "Azul", labelKey: "settings.accentPreset.blue", value: "#2f6feb" },
+  { name: "Violeta", labelKey: "settings.accentPreset.purple", value: "#7c4dff" },
+  { name: "Rosa", labelKey: "settings.accentPreset.pink", value: "#d94a7c" },
+  { name: "Ámbar", labelKey: "settings.accentPreset.amber", value: "#c97a0a" },
+  { name: "Verde", labelKey: "settings.accentPreset.green", value: "#1e8f62" },
+  { name: "Turquesa", labelKey: "settings.accentPreset.teal", value: "#0f8b8d" },
+  { name: "Rojo", labelKey: "settings.accentPreset.red", value: "#c94a3f" },
 ];
 
 export const DEFAULT_APP_SETTINGS = Object.freeze({
@@ -38,6 +40,7 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   pdfScale: DEFAULT_PDF_SCALE,
   epubFontSize: DEFAULT_EPUB_FONT_SIZE,
   syncEnabled: true,
+  locale: DEFAULT_LOCALE,
 });
 
 function getDefaultStorage() {
@@ -99,6 +102,7 @@ export function normalizeAppSettings(raw) {
     pdfScale: clampPdfScale(source.pdfScale),
     epubFontSize: clampEpubFontSize(source.epubFontSize),
     syncEnabled: source.syncEnabled === undefined ? true : Boolean(source.syncEnabled),
+    locale: normalizeLocale(source.locale),
   };
 }
 

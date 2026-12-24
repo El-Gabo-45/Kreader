@@ -4,6 +4,7 @@
  * tag_bank_*.json). No depende de la extensión Yomitan.
  */
 
+import { t } from "../../shared/i18n/index.js";
 import { normalizeDefinitionList } from "./definitionNormalizer.js";
 import { sanitizeDictionaryTitle } from "./dictionaryModel.js";
 import { DictionaryError } from "./dictionaryError.js";
@@ -28,10 +29,7 @@ function parseJsonFile(files, fileName) {
   try {
     return JSON.parse(decodeText(bytes));
   } catch {
-    throw new DictionaryError(
-      `El archivo «${fileName}» del diccionario Yomitan no contiene JSON válido.`,
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.yomitanInvalidJson", { fileName }), "invalid");
   }
 }
 
@@ -62,17 +60,14 @@ function resolveRootFiles(fileObject) {
     entries.set(path, bytes);
   }
   if (entries.size === 0) {
-    throw new DictionaryError("El archivo ZIP está vacío.", "invalid");
+    throw new DictionaryError(t("dictionary.zipEmpty"), "invalid");
   }
 
   const indexCandidates = Array.from(entries.keys())
     .filter((path) => path === "index.json" || path.endsWith("/index.json"))
     .sort((a, b) => a.split("/").length - b.split("/").length);
   if (indexCandidates.length === 0) {
-    throw new DictionaryError(
-      "El ZIP no contiene index.json; no parece un diccionario Yomitan.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.yomitanMissingIndex"), "invalid");
   }
 
   const indexKey = indexCandidates[0];
@@ -90,7 +85,7 @@ function resolveRootFiles(fileObject) {
 function parseIndex(files) {
   const index = parseJsonFile(files, "index.json");
   if (!index || typeof index !== "object" || Array.isArray(index)) {
-    throw new DictionaryError("El index.json del diccionario Yomitan no es válido.", "invalid");
+    throw new DictionaryError(t("dictionary.yomitanInvalidIndexFile"), "invalid");
   }
   const rawVersion =
     typeof index.format === "number"
@@ -99,19 +94,13 @@ function parseIndex(files) {
         ? index.version
         : Number(index.format ?? index.version);
   if (!Number.isInteger(rawVersion) || rawVersion < 1 || rawVersion > 3) {
-    throw new DictionaryError(
-      "Formato de diccionario Yomitan no reconocido. Se admite format/version 1, 2 o 3.",
-      "unsupported",
-    );
+    throw new DictionaryError(t("dictionary.yomitanUnsupportedFormat"), "unsupported");
   }
   if (!index.title || !index.revision) {
-    throw new DictionaryError(
-      "El index.json de Yomitan debe incluir título (title) y revisión (revision).",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.yomitanMissingFields"), "invalid");
   }
   return {
-    title: sanitizeDictionaryTitle(index.title, "Diccionario Yomitan"),
+    title: sanitizeDictionaryTitle(index.title, t("dictionary.yomitanTitle")),
     formatVersion: rawVersion,
     revision: String(index.revision),
     sourceLanguage: typeof index.sourceLanguage === "string" ? index.sourceLanguage : "",
@@ -338,20 +327,14 @@ export function parseYomitanFiles(rawFiles, { sourceName = "" } = {}) {
   const index = parseIndex(files);
   const termFiles = sortBankFiles(files, "term_bank");
   if (termFiles.length === 0) {
-    throw new DictionaryError(
-      "El ZIP de Yomitan no contiene archivos term_bank_*.json.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.yomitanMissingTermBanks"), "invalid");
   }
 
   const entries = [];
   for (const fileName of termFiles) {
     const rows = parseJsonFile(files, fileName);
     if (!Array.isArray(rows)) {
-      throw new DictionaryError(
-        `El archivo «${fileName}» no contiene una lista de términos.`,
-        "invalid",
-      );
+      throw new DictionaryError(t("dictionary.yomitanTermFileNotList", { fileName }), "invalid");
     }
     for (const row of rows) {
       const entry = parseTermEntry(row, index.formatVersion);
@@ -359,7 +342,7 @@ export function parseYomitanFiles(rawFiles, { sourceName = "" } = {}) {
     }
   }
   if (entries.length === 0) {
-    throw new DictionaryError("El diccionario Yomitan no contiene términos válidos.", "invalid");
+    throw new DictionaryError(t("dictionary.yomitanNoValidTerms"), "invalid");
   }
 
   const termMeta = parseTermMeta(files);

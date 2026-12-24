@@ -40,21 +40,67 @@ import { createTtsWorkerClient } from "./ttsWorkerClient.js";
 import { createTtsPlayer } from "./ttsPlayer.js";
 import { createSystemSpeaker } from "./ttsSystemSpeaker.js";
 import { saveActiveReadingProgress } from "../../shared/storage/readingProgress.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 function systemVoiceValue(voice) {
   return String(voice?.voiceURI || voice?.name || "");
 }
 
+function formatQualityLabel(quality) {
+  switch (quality) {
+    case "Rápida (x_low)":
+      return t("tts.qualityFastXLow");
+    case "Rápida (low)":
+      return t("tts.qualityFastLow");
+    default:
+      return quality === "Media" ? t("tts.qualityMedium") : String(quality || "");
+  }
+}
+
+function formatLanguageLabel(voice) {
+  if (voice?.language === "es-ES") return t("tts.languageEsES");
+  if (voice?.language === "es-MX") return t("tts.languageEsMX");
+  return voice?.languageLabel || voice?.language || "";
+}
+
+function formatLicenseName(license) {
+  const name = String(license?.name || "");
+  return name === "Dominio público" ? t("tts.licensePublicDomain") : name;
+}
+
+function formatVoiceName(voice) {
+  const name = String(voice?.name || t("tts.voiceName"));
+  switch (name) {
+    case "CarlFM (rápida)":
+      return t("tts.voiceNameCarlfmFast");
+    case "LibriTTS-R (904 voces)":
+      return t("tts.voiceNameLibrittsVoices", { count: 904 });
+    case "Google (multi-voz)":
+      return t("tts.voiceNameGoogleMulti");
+    case "MLS (multi-voz)":
+      return t("tts.voiceNameMlsMulti");
+    default:
+      return name;
+  }
+}
+
 function formatCacheProgress(voice, progress) {
-  if (progress?.fromCache) return `Cargando voz «${voice.name}» desde la caché…`;
-  const kind = progress?.asset === "tokens" ? "tokens" : "modelo";
+  if (progress?.fromCache) return t("tts.loadingVoiceCache", { name: formatVoiceName(voice) });
+  const kind = progress?.asset === "tokens" ? "tokens" : t("tts.modelAsset");
   if (progress?.percent != null) {
-    return `Descargando voz «${voice.name}» (${kind}: ${progress.percent}%)…`;
+    return t("tts.downloadingVoiceProgress", {
+      name: formatVoiceName(voice),
+      kind,
+      percent: progress.percent,
+    });
   }
   if (progress?.loaded) {
-    return `Descargando voz «${voice.name}» (${formatBytes(progress.loaded)})…`;
+    return t("tts.downloadingVoiceSize", {
+      name: formatVoiceName(voice),
+      size: formatBytes(progress.loaded),
+    });
   }
-  return `Descargando voz «${voice.name}»…`;
+  return t("tts.downloadingVoiceSimple", { name: formatVoiceName(voice) });
 }
 
 export function createTtsController({
@@ -70,7 +116,7 @@ export function createTtsController({
   splitText = splitTtsText,
   highlighter = createTtsHighlighter(),
 } = {}) {
-  if (!root) throw new Error("La lectura en voz alta necesita un contenedor");
+  if (!root) throw new Error(t("tts.needContainer"));
 
   const byId = (id) => root.querySelector(`#${id}`);
   const elements = {
@@ -212,13 +258,11 @@ export function createTtsController({
     const hasText = Boolean(source?.text);
     if (elements.sourceLabel) {
       elements.sourceLabel.textContent =
-        source?.label || (hasText ? "Texto actual" : "Sin documento");
+        source?.label || (hasText ? t("tts.currentText") : t("tts.noDocument"));
     }
     if (elements.preview) {
       const preview = getPreviewText(source?.text || "", 360);
-      elements.preview.textContent =
-        preview ||
-        "Abre un PDF o EPUB. Se leerá la selección si existe o, si no, la página o sección visible.";
+      elements.preview.textContent = preview || t("tts.openDocumentHint");
       elements.preview.classList.toggle("tts-preview--empty", !preview);
     }
   }
@@ -232,24 +276,30 @@ export function createTtsController({
     if (mode === "system") {
       const chosen = resolveSystemVoice();
       node.textContent = chosen
-        ? `Voz del sistema: ${chosen.name || "Voz"}${chosen.lang ? ` (${chosen.lang})` : ""}`
-        : "Voz del sistema: se usará la voz predeterminada del navegador.";
+        ? t("tts.systemVoiceNamed", {
+            name: chosen.name || t("tts.voiceName"),
+            lang: chosen.lang ? ` (${chosen.lang})` : "",
+          })
+        : t("tts.systemVoiceDefault");
       return;
     }
     if (!voice) {
-      node.textContent = "No hay voces disponibles para este idioma.";
+      node.textContent = t("tts.noVoicesForLanguage");
       return;
     }
     const parts = [
-      voice.languageLabel,
-      voice.quality,
+      formatLanguageLabel(voice),
+      formatQualityLabel(voice.quality),
       formatVoiceSize(voice),
-      voice.license?.name ? `Licencia ${voice.license.name}` : null,
-      state.cache.voiceId === voice.id && state.cache.cached ? "En caché" : null,
+      voice.license?.name ? t("tts.license", { name: formatLicenseName(voice.license) }) : null,
+      state.cache.voiceId === voice.id && state.cache.cached ? t("tts.cached") : null,
     ].filter(Boolean);
     node.textContent = parts.join(" · ");
     if (voice.dataset?.name) {
-      node.title = `Dataset: ${voice.dataset.name}${voice.dataset.url ? ` (${voice.dataset.url})` : ""}`;
+      node.title = t("tts.dataset", {
+        name: voice.dataset.name,
+        url: voice.dataset.url ? ` (${voice.dataset.url})` : "",
+      });
     }
   }
 
@@ -259,15 +309,14 @@ export function createTtsController({
     const mode = currentMode();
     let text;
     if (mode === "piper") {
-      text =
-        "Motor local: Piper + sherpa-onnx (WASM). Solo se descarga la voz elegida cuando se usa.";
+      text = t("tts.engineHintLocal");
     } else if (mode === "system") {
       text =
         state.settings.engine === "auto"
-          ? "Piper no está disponible aquí: se usará la voz del sistema (SpeechSynthesis)."
-          : "Motor: voz del sistema (SpeechSynthesis). Sin descargas.";
+          ? t("tts.engineHintUnavailable")
+          : t("tts.engineHintSystem");
     } else {
-      text = "Este navegador no permite leer en voz alta.";
+      text = t("tts.unsupported");
     }
     node.textContent = text;
   }
@@ -300,12 +349,12 @@ export function createTtsController({
     }
     let label = "";
     if (state.phase === "loading") {
-      label = "Preparando la voz…";
+      label = t("tts.preparingVoice");
     } else if (total > 0) {
       const position = Math.min(state.fragmentIndex + 1, total);
-      if (state.phase === "synthesizing") label = `Sintetizando frase ${position} de ${total}…`;
-      else if (state.phase === "playing") label = `Leyendo frase ${position} de ${total}`;
-      else if (state.phase === "paused") label = `En pausa · frase ${position} de ${total}`;
+      if (state.phase === "synthesizing") label = t("tts.synthesizingPhrase", { position, total });
+      else if (state.phase === "playing") label = t("tts.readingPhrase", { position, total });
+      else if (state.phase === "paused") label = t("tts.pausedPhrase", { position, total });
     }
     if (elements.progressLabel) elements.progressLabel.textContent = label;
     if (elements.currentFragment) {
@@ -313,7 +362,7 @@ export function createTtsController({
         state.phase !== "idle" && total > 0 ? state.fragments[state.fragmentIndex] || "" : "";
       if (fragment) {
         elements.currentFragment.hidden = false;
-        elements.currentFragment.textContent = `«${fragment}»`;
+        elements.currentFragment.textContent = t("tts.quote", { text: fragment });
       } else {
         elements.currentFragment.hidden = true;
         elements.currentFragment.textContent = "";
@@ -337,13 +386,17 @@ export function createTtsController({
         if (matches && cache.downloading) {
           const percent = cache.progress?.percent;
           elements.download.textContent =
-            percent == null ? "Descargando voz…" : `Descargando voz… ${percent}%`;
+            percent == null
+              ? t("tts.downloadingVoice")
+              : t("tts.downloadingVoicePercent", { percent });
         } else if (matches && cache.checking) {
-          elements.download.textContent = "Comprobando caché…";
+          elements.download.textContent = t("tts.checkingCache");
         } else if (matches && cache.cached) {
-          elements.download.textContent = "Voz en caché";
+          elements.download.textContent = t("tts.voiceInCache");
         } else {
-          elements.download.textContent = `Descargar voz (${formatVoiceSize(voice)})`;
+          elements.download.textContent = t("tts.downloadVoiceSize", {
+            size: formatVoiceSize(voice),
+          });
         }
       } else {
         elements.download.disabled = true;
@@ -479,7 +532,7 @@ export function createTtsController({
 
   function plainChunk(
     text,
-    { label = "Selección", kind = "selection", page = null, total = 0 } = {},
+    { label = t("tts.selection"), kind = "selection", page = null, total = 0 } = {},
   ) {
     return {
       text,
@@ -497,18 +550,30 @@ export function createTtsController({
     for (const language of TTS_LANGUAGES) {
       const option = document.createElement("option");
       option.value = language.code;
-      option.textContent = language.label;
+      option.textContent = formatLanguageLabel(language);
       elements.language.append(option);
+    }
+  }
+
+  function getEngineLabels() {
+    return {
+      auto: t("tts.autoEngine"),
+      piper: t("tts.localEngine"),
+      system: t("tts.systemEngine"),
+    };
+  }
+
+  function updateEngineOptionLabels() {
+    if (!elements.engine) return;
+    const labels = getEngineLabels();
+    for (const option of Array.from(elements.engine.options)) {
+      option.textContent = labels[option.value] || option.value;
     }
   }
 
   function populateEngineOptions() {
     if (!elements.engine || elements.engine.options.length > 0) return;
-    const labels = {
-      auto: "Automático (Piper local con respaldo del sistema)",
-      piper: "Piper local (WASM)",
-      system: "Voz del sistema (SpeechSynthesis)",
-    };
+    const labels = getEngineLabels();
     for (const value of TTS_ENGINE_PREFERENCES) {
       const option = document.createElement("option");
       option.value = value;
@@ -594,7 +659,7 @@ export function createTtsController({
         if (pool.length === 0) {
           const option = document.createElement("option");
           option.value = "";
-          option.textContent = "Voz predeterminada del sistema";
+          option.textContent = t("tts.defaultSystemVoice");
           elements.voice.append(option);
           elements.voice.disabled = true;
         } else {
@@ -602,7 +667,10 @@ export function createTtsController({
           for (const item of pool) {
             const option = document.createElement("option");
             option.value = systemVoiceValue(item);
-            option.textContent = `${item.name || "Voz"}${item.lang ? ` (${item.lang})` : ""}`;
+            option.textContent = t("tts.voiceOption", {
+              name: item.name || t("tts.voiceName"),
+              lang: item.lang ? ` (${item.lang})` : "",
+            });
             elements.voice.append(option);
           }
           const selected = resolveSystemVoice(language);
@@ -614,7 +682,10 @@ export function createTtsController({
         for (const item of voices) {
           const option = document.createElement("option");
           option.value = item.id;
-          option.textContent = `${item.name} · ${item.quality}`;
+          option.textContent = t("tts.voiceOptionMeta", {
+            name: item.name,
+            quality: formatQualityLabel(item.quality),
+          });
           elements.voice.append(option);
         }
         if (voice) elements.voice.value = voice.id;
@@ -648,7 +719,7 @@ export function createTtsController({
       return source;
     } catch (error) {
       if (seq !== sourceSeq) return null;
-      console.warn("No se pudo extraer el texto para TTS:", error);
+      console.warn(t("tts.extractError"), error);
       if (state.phase === "idle") {
         state.source = null;
         renderSource();
@@ -732,8 +803,8 @@ export function createTtsController({
       onProgress: ({ stage, message } = {}) => {
         if (token !== state.sessionToken) return;
         if (message) onProgress?.(message);
-        else if (stage === "runtime") onProgress?.("Cargando motor Piper (WASM)…");
-        else onProgress?.(`Preparando la voz «${voice.name}»…`);
+        else if (stage === "runtime") onProgress?.(t("tts.loadingEngine"));
+        else onProgress?.(t("tts.preparingVoiceNamed", { name: formatVoiceName(voice) }));
       },
     });
     if (token !== state.sessionToken) return;
@@ -839,7 +910,7 @@ export function createTtsController({
         if (token !== state.sessionToken) return;
         if (result === "stopped") return;
         if (result === "error") {
-          failSession(token, "La voz del sistema no pudo leer el texto.");
+          failSession(token, t("tts.systemVoiceFailed"));
           return;
         }
       } else {
@@ -859,13 +930,15 @@ export function createTtsController({
           ) {
             state.localFailure = true;
             state.activeEngine = "system";
-            setStatus("info", "Piper falló durante la síntesis; usando la voz del sistema.");
+            setStatus("info", t("tts.piperFallback"));
             renderVoiceOptions();
             continue;
           }
           failSession(
             token,
-            `No se pudo sintetizar la voz: ${error?.message || "error desconocido"}`,
+            t("tts.synthesisFailed", {
+              detail: error?.message || t("tts.unknownError"),
+            }),
           );
           return;
         }
@@ -890,7 +963,7 @@ export function createTtsController({
         if (token !== state.sessionToken) return;
         if (result === "stopped") return;
         if (result === "error") {
-          failSession(token, "No se pudo reproducir el audio de la voz.");
+          failSession(token, t("tts.audioPlaybackFailed"));
           return;
         }
       }
@@ -911,7 +984,7 @@ export function createTtsController({
       state.activeEngine = null;
       state.needsResynth = false;
       state.playbackAbort = null;
-      setStatus("success", "Lectura finalizada.");
+      setStatus("success", t("tts.finished"));
       syncUi();
     }
   }
@@ -921,7 +994,7 @@ export function createTtsController({
     try {
       return await createNarrationChunk(renderer, options);
     } catch (error) {
-      console.warn("No se pudo extraer el texto para leer:", error);
+      console.warn(t("tts.extractReadError"), error);
       return null;
     }
   }
@@ -929,14 +1002,19 @@ export function createTtsController({
   function launchSession(token) {
     runSession(token).catch((error) => {
       if (token !== state.sessionToken) return;
-      failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+      failSession(
+        token,
+        t("tts.readingFailed", {
+          detail: error?.message || t("tts.unknownError"),
+        }),
+      );
     });
   }
 
   async function prepareNarrationEngine(token) {
     const mode = currentMode();
     if (!mode) {
-      failSession(token, "Este navegador no permite leer en voz alta.");
+      failSession(token, t("tts.unsupported"));
       return false;
     }
 
@@ -946,7 +1024,7 @@ export function createTtsController({
     if (engine === "piper") {
       const voice = currentVoice();
       if (!voice) {
-        failSession(token, "No hay voces Piper configuradas para este idioma.");
+        failSession(token, t("tts.piperNoVoices"));
         return false;
       }
       try {
@@ -963,12 +1041,14 @@ export function createTtsController({
           engine = "system";
           state.localFailure = true;
           state.activeEngine = "system";
-          fallbackNotice = "Piper local no está disponible; usando la voz del sistema.";
+          fallbackNotice = t("tts.piperUnavailableFallback");
           renderVoiceOptions();
         } else {
           failSession(
             token,
-            `No se pudo preparar la voz Piper: ${error?.message || "error desconocido"}`,
+            t("tts.piperPrepareFailed", {
+              detail: error?.message || t("tts.unknownError"),
+            }),
           );
           return false;
         }
@@ -977,7 +1057,7 @@ export function createTtsController({
 
     if (token !== state.sessionToken) return false;
     if (engine === "system" && !systemSpeaker.supported) {
-      failSession(token, "La voz del sistema no está disponible.");
+      failSession(token, t("tts.systemVoiceUnavailable"));
       return false;
     }
     state.activeEngine = engine;
@@ -991,7 +1071,7 @@ export function createTtsController({
   async function startPreparedChunk(token, chunk, options = {}) {
     const {
       continuous = false,
-      emptyMessage = "No hay texto legible para leer.",
+      emptyMessage = t("tts.noReadableText"),
       statusText = null,
     } = options;
     const fragments = splitChunkText(chunk?.text || "");
@@ -1030,7 +1110,7 @@ export function createTtsController({
       renderer = getRenderer?.() ?? null;
       startRange = continuous ? options.startRange || getActiveSelectionRange(renderer) : null;
     } catch (error) {
-      console.warn("No se pudo extraer el texto para leer:", error);
+      console.warn(t("tts.extractReadError"), error);
       renderer = null;
       startRange = null;
     }
@@ -1072,7 +1152,7 @@ export function createTtsController({
     }
     if (!chunk || !String(chunk.text || "").trim()) {
       chunk = plainChunk(normalized, {
-        label: options.label || "Selección",
+        label: options.label || t("tts.selection"),
         kind: options.kind || "selection",
         page: chunk?.page ?? getNarrationPage(renderer),
         total: chunk?.total ?? 0,
@@ -1082,10 +1162,10 @@ export function createTtsController({
     const label = chunk.label || options.label || "";
     const statusText =
       options.statusText ||
-      (label ? `Preparando lectura de ${label.toLowerCase()}…` : "Preparando lectura…");
+      (label ? t("tts.preparingLabel", { label: label.toLowerCase() }) : t("tts.preparingReading"));
     return startPreparedChunk(token, chunk, {
       continuous,
-      emptyMessage: options.emptyMessage || "No hay texto legible para leer.",
+      emptyMessage: options.emptyMessage || t("tts.noReadableText"),
       statusText,
     });
   }
@@ -1093,18 +1173,18 @@ export function createTtsController({
   function speakSelection(text) {
     return speakText(text, {
       continuous: true,
-      label: "Selección",
+      label: t("tts.selection"),
       kind: "selection",
-      statusText: "Preparando lectura de la selección…",
+      statusText: t("tts.preparingSelection"),
     });
   }
 
   function speakTerm(text) {
     return speakText(text, {
       continuous: false,
-      label: "Término consultado",
+      label: t("tts.lookedUpTerm"),
       kind: "selection",
-      statusText: "Preparando lectura del término consultado…",
+      statusText: t("tts.preparingTerm"),
     });
   }
 
@@ -1123,7 +1203,7 @@ export function createTtsController({
       startRange = renderer ? getActiveSelectionRange(renderer) : null;
       selectionText = getRangeText(startRange);
     } catch (error) {
-      console.warn("No se pudo extraer el texto para leer:", error);
+      console.warn(t("tts.extractReadError"), error);
       renderer = null;
       startRange = null;
       selectionText = "";
@@ -1160,16 +1240,16 @@ export function createTtsController({
     });
     if (token !== state.sessionToken) return false;
     if (!chunk || !String(chunk.text || "").trim()) {
-      failSession(token, "No hay texto legible en la selección ni en la página o sección actual.");
+      failSession(token, t("tts.noReadableSelectionOrPage"));
       return false;
     }
 
     const statusText = chunk.label
-      ? `Preparando lectura de ${chunk.label.toLowerCase()}…`
-      : "Preparando lectura…";
+      ? t("tts.preparingLabel", { label: chunk.label.toLowerCase() })
+      : t("tts.preparingReading");
     return startPreparedChunk(token, chunk, {
       continuous: true,
-      emptyMessage: "No hay texto legible en la selección ni en la página o sección actual.",
+      emptyMessage: t("tts.noReadableSelectionOrPage"),
       statusText,
     });
   }
@@ -1180,14 +1260,14 @@ export function createTtsController({
       else player.pause?.();
       state.pausedWhilePlaying = true;
       state.phase = "paused";
-      setStatus("info", "Lectura en pausa.");
+      setStatus("info", t("tts.paused"));
       syncUi();
       return true;
     }
     if (state.phase === "synthesizing") {
       state.pausedWhilePlaying = false;
       state.phase = "paused";
-      setStatus("info", "Lectura en pausa.");
+      setStatus("info", t("tts.paused"));
       syncUi();
       return true;
     }
@@ -1205,7 +1285,12 @@ export function createTtsController({
       syncUi();
       runSession(token).catch((error) => {
         if (token !== state.sessionToken) return;
-        failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+        failSession(
+          token,
+          t("tts.readingFailed", {
+            detail: error?.message || t("tts.unknownError"),
+          }),
+        );
       });
       return true;
     }
@@ -1243,7 +1328,7 @@ export function createTtsController({
     if (silent) {
       setStatus(null);
     } else if (wasActive) {
-      setStatus("info", "Lectura detenida.");
+      setStatus("info", t("tts.stopped"));
     }
     syncUi();
     return wasActive;
@@ -1319,7 +1404,7 @@ export function createTtsController({
     if (wasPaused) {
       state.phase = "paused";
       state.needsResynth = true;
-      setStatus("info", `Velocidad ${formatSpeedLabel(speed)}. Pulsa «Continuar» para aplicarla.`);
+      setStatus("info", t("tts.speedChanged", { speed: formatSpeedLabel(speed) }));
       syncUi();
       return speed;
     }
@@ -1329,7 +1414,12 @@ export function createTtsController({
     syncUi();
     runSession(token).catch((error) => {
       if (token !== state.sessionToken) return;
-      failSession(token, `Falló la lectura: ${error?.message || "error desconocido"}`);
+      failSession(
+        token,
+        t("tts.readingFailed", {
+          detail: error?.message || t("tts.unknownError"),
+        }),
+      );
     });
     return speed;
   }
@@ -1352,7 +1442,7 @@ export function createTtsController({
         state.cache.cached = true;
         state.cache.progress = null;
       }
-      setStatus("info", `La voz «${voice.name}» ya está guardada para usar sin conexión.`);
+      setStatus("info", t("tts.voiceAlreadyCached", { name: formatVoiceName(voice) }));
       syncUi();
       return true;
     }
@@ -1365,7 +1455,7 @@ export function createTtsController({
       downloading: true,
       progress: null,
     };
-    setStatus("info", `Descargando voz «${voice.name}»…`);
+    setStatus("info", t("tts.downloadingVoiceSimple", { name: formatVoiceName(voice) }));
     syncUi();
 
     try {
@@ -1383,7 +1473,7 @@ export function createTtsController({
         state.cache.checking = false;
         state.cache.cached = true;
         state.cache.progress = null;
-        setStatus("success", `Voz «${voice.name}» descargada y lista para usarse sin conexión.`);
+        setStatus("success", t("tts.voiceDownloaded", { name: formatVoiceName(voice) }));
       }
       syncUi();
       return true;
@@ -1394,7 +1484,12 @@ export function createTtsController({
         state.cache.cached = false;
         state.cache.progress = null;
       }
-      setStatus("error", `No se pudo descargar la voz: ${error?.message || "error desconocido"}`);
+      setStatus(
+        "error",
+        t("tts.voiceDownloadFailed", {
+          detail: error?.message || t("tts.unknownError"),
+        }),
+      );
       syncUi();
       return false;
     }
@@ -1411,13 +1506,15 @@ export function createTtsController({
         state.cache.checking = false;
         state.cache.progress = null;
       }
-      setStatus("info", `Voz «${voice.name}» eliminada de la caché.`);
+      setStatus("info", t("tts.voiceRemoved", { name: formatVoiceName(voice) }));
       syncUi();
       return true;
     } catch (error) {
       setStatus(
         "error",
-        `No se pudo eliminar la voz de la caché: ${error?.message || "error desconocido"}`,
+        t("tts.voiceRemoveFailed", {
+          detail: error?.message || t("tts.unknownError"),
+        }),
       );
       syncUi();
       return false;
@@ -1556,6 +1653,16 @@ export function createTtsController({
   document.addEventListener("keydown", onDocumentKeyDown);
   unsubscribeVoices = systemSpeaker.addVoicesChangedListener?.(onVoicesChanged) || (() => {});
 
+  const unsubscribeLocale = onLocaleChanged(() => {
+    updateEngineOptionLabels();
+    renderVoiceOptions();
+    renderSource();
+    renderVoiceMeta();
+    renderEngineHint();
+    renderProgress();
+    renderStatus();
+  });
+
   renderVoiceOptions();
   renderSource();
   renderStatus();
@@ -1599,6 +1706,7 @@ export function createTtsController({
     destroy() {
       haltPlayback();
       sourceSeq += 1;
+      unsubscribeLocale?.();
       unsubscribeVoices?.();
       toggleButton?.removeEventListener("click", onToggleClick);
       elements.close?.removeEventListener("click", onCloseClick);

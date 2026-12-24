@@ -7,6 +7,7 @@
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { deriveCatalogName, normalizeCatalogUrl } from "./opdsModel.js";
 import { loadOpdsCatalogs, saveOpdsCatalogs } from "./opdsStore.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 function el(tag, className = "", text = null) {
   const node = document.createElement(tag);
@@ -43,7 +44,7 @@ export function createOpdsController({
   confirmAction = (message) => window.confirm(message),
 } = {}) {
   if (!root || !service) {
-    throw new Error("La vista OPDS necesita un contenedor y un servicio");
+    throw new Error(t("opds.needContainer"));
   }
 
   const byId = (id) => root.querySelector(`#${id}`) || document.getElementById(id);
@@ -107,13 +108,7 @@ export function createOpdsController({
     if (!list) return;
     list.replaceChildren();
     if (!state.catalogs.length) {
-      list.append(
-        el(
-          "p",
-          "opds-catalogs-empty",
-          "Todavía no has añadido catálogos. Pega una URL OPDS o abre un archivo local.",
-        ),
-      );
+      list.append(el("p", "opds-catalogs-empty", t("opds.emptyCatalogs")));
       return;
     }
     for (const catalog of state.catalogs) {
@@ -127,10 +122,14 @@ export function createOpdsController({
       );
       const actions = el("div", "opds-catalog__actions");
 
-      const openButton = el("button", "library-button library-button--small", "Abrir");
+      const openButton = el("button", "library-button library-button--small", t("opds.open"));
       openButton.type = "button";
       openButton.addEventListener("click", () => void openCatalog(catalog));
-      const removeButton = el("button", "library-button library-button--small", "Quitar");
+      const removeButton = el(
+        "button",
+        "library-button library-button--small",
+        t("library.remove"),
+      );
       removeButton.type = "button";
       removeButton.addEventListener("click", () => removeCatalog(catalog));
       actions.append(openButton, removeButton);
@@ -148,7 +147,7 @@ export function createOpdsController({
     }
     feedBox.hidden = false;
     if (elements.feedTitle) {
-      elements.feedTitle.textContent = state.currentFeed.title || "Catálogo OPDS";
+      elements.feedTitle.textContent = state.currentFeed.title || t("opds.catalogName");
     }
     if (elements.feedBack) {
       elements.feedBack.hidden = state.history.length === 0;
@@ -169,7 +168,7 @@ export function createOpdsController({
       card.setAttribute("role", "listitem");
       card.dataset.kind = entry.kind || "other";
       const body = el("div", "opds-entry__body");
-      body.append(el("h3", "opds-entry__title", entry.title || "Sin título"));
+      body.append(el("h3", "opds-entry__title", entry.title || t("opds.untitled")));
       if (entry.author) body.append(el("p", "opds-entry__author", entry.author));
       if (entry.summary) body.append(el("p", "opds-entry__summary", entry.summary));
       card.append(body);
@@ -179,7 +178,7 @@ export function createOpdsController({
       const actionRow = el("div", "opds-entry__actions");
 
       for (const link of actions) {
-        const label = entry.acquisitions?.length ? "Explorar" : "Abrir catálogo";
+        const label = entry.acquisitions?.length ? t("opds.browse") : t("opds.openCatalog");
         const navButton = el("button", "library-button library-button--small", link.title || label);
         navButton.type = "button";
         navButton.addEventListener("click", () => {
@@ -195,7 +194,11 @@ export function createOpdsController({
         const importButton = el(
           "button",
           "library-button library-button--primary library-button--small",
-          busy ? "Importando…" : `Importar ${formatLabel}`.trim(),
+          busy
+            ? t("opds.importing")
+            : formatLabel
+              ? t("opds.importFormat", { format: formatLabel })
+              : t("opds.import"),
         );
         importButton.type = "button";
         importButton.disabled = Boolean(state.importing);
@@ -208,7 +211,7 @@ export function createOpdsController({
       if (actionRow.childElementCount) {
         card.append(actionRow);
       } else {
-        card.append(el("p", "opds-entry__meta", "Sin enlaces de navegación ni descarga."));
+        card.append(el("p", "opds-entry__meta", t("opds.noLinks")));
       }
       list.append(card);
     }
@@ -247,7 +250,7 @@ export function createOpdsController({
     if (state.loading || destroyed) return false;
     state.loading = true;
     root.setAttribute("aria-busy", "true");
-    setStatus("info", "Cargando catálogo OPDS…");
+    setStatus("info", t("opds.loading"));
     try {
       const feed = await service.loadFeed(url);
       if (destroyed) return false;
@@ -264,7 +267,7 @@ export function createOpdsController({
       return true;
     } catch (error) {
       if (!destroyed) {
-        setStatus("error", error?.message || "No se pudo cargar el catálogo OPDS.");
+        setStatus("error", error?.message || t("opds.loadFailed"));
       }
       return false;
     } finally {
@@ -279,7 +282,7 @@ export function createOpdsController({
     state.currentFeed = null;
     state.currentCatalog = catalog;
     renderFeed();
-    setStatus("info", `Abriendo «${catalog.name}»…`);
+    setStatus("info", t("opds.openingNamed", { name: catalog.name }));
     const ok = await loadFeedUrl(catalog.url, { pushHistory: false, catalog });
     if (!ok && !destroyed) {
       state.currentFeed = null;
@@ -311,7 +314,7 @@ export function createOpdsController({
     try {
       normalizedUrl = normalizeCatalogUrl(url);
     } catch (error) {
-      setStatus("error", error?.message || "La URL del catálogo no es válida.");
+      setStatus("error", error?.message || t("opds.invalidUrl"));
       return null;
     }
     const existing = state.catalogs.find((catalog) => catalog.url === normalizedUrl);
@@ -336,7 +339,7 @@ export function createOpdsController({
 
   function removeCatalog(catalog) {
     if (!catalog) return false;
-    const accepted = confirmAction(`¿Quitar el catálogo «${catalog.name}»?`);
+    const accepted = confirmAction(t("opds.confirmRemove", { name: catalog.name }));
     if (!accepted) return false;
     persistCatalogs(state.catalogs.filter((item) => item.id !== catalog.id));
     if (state.currentCatalog?.id === catalog.id) {
@@ -346,7 +349,7 @@ export function createOpdsController({
       renderFeed();
     }
     renderCatalogs();
-    setStatus("info", `Catálogo «${catalog.name}» quitado.`);
+    setStatus("info", t("opds.removed", { name: catalog.name }));
     return true;
   }
 
@@ -354,19 +357,19 @@ export function createOpdsController({
     if (!file || state.loading || destroyed) return false;
     state.loading = true;
     root.setAttribute("aria-busy", "true");
-    setStatus("info", "Leyendo catálogo OPDS local…");
+    setStatus("info", t("opds.readingLocal"));
     try {
       const feed = await service.loadLocalFeed(file);
       if (destroyed) return false;
       state.history = [];
       state.currentCatalog = null;
       state.currentFeed = feed;
-      setStatus("info", `Catálogo local «${file.name || feed.title}» abierto.`);
+      setStatus("info", t("opds.localOpened", { name: file.name || feed.title }));
       renderFeed();
       return true;
     } catch (error) {
       if (!destroyed) {
-        setStatus("error", error?.message || "No se pudo abrir el catálogo OPDS local.");
+        setStatus("error", error?.message || t("opds.localOpenFailed"));
       }
       return false;
     } finally {
@@ -380,32 +383,33 @@ export function createOpdsController({
     const key = `${entry?.id}::${acquisition?.href}`;
     state.importing = key;
     renderFeed();
-    setStatus("info", `Descargando «${entry?.title || "libro"}»…`);
+    setStatus("info", t("opds.downloadingNamed", { name: entry?.title || t("opds.bookDefault") }));
     try {
       const catalogName =
-        state.currentFeed?.title || state.currentCatalog?.name || "Catálogos OPDS";
+        state.currentFeed?.title || state.currentCatalog?.name || t("opds.noCatalogsTitle");
       const result = await service.importEntry(entry, acquisition, { catalogName });
       if (destroyed) return null;
       let message;
+      const title = entry?.title || t("opds.bookTitleDefault");
       if (result.added > 0) {
-        message = `«${entry?.title || "El libro"}» se añadió a la biblioteca.`;
+        message = t("opds.added", { title });
       } else if (result.updated > 0) {
-        message = `«${entry?.title || "El libro"}» se actualizó en la biblioteca.`;
+        message = t("opds.updated", { title });
       } else if (result.skipped > 0) {
-        message = `«${entry?.title || "El libro"}» ya estaba en la biblioteca.`;
+        message = t("opds.alreadyExists", { title });
       } else {
-        message = `«${entry?.title || "El libro"}» se descargó, pero no se pudo importar.`;
+        message = t("opds.importFailed", { title });
       }
       setStatus(result.added > 0 || result.updated > 0 ? "success" : "info", message);
       try {
         await onImported?.(result, { entry, acquisition });
       } catch (error) {
-        console.warn("No se pudo actualizar la biblioteca tras importar OPDS:", error);
+        console.warn(t("opds.refreshLibraryFailed"), error);
       }
       return result;
     } catch (error) {
       if (!destroyed) {
-        setStatus("error", error?.message || "No se pudo descargar el libro.");
+        setStatus("error", error?.message || t("opds.downloadFailed"));
       }
       return null;
     } finally {
@@ -459,6 +463,7 @@ export function createOpdsController({
   elements.feedBack?.addEventListener("click", onBackClick);
   elements.panelClose?.addEventListener("click", onCloseClick);
   document.addEventListener("keydown", onKeyDown);
+  const unsubscribeLocale = onLocaleChanged(render);
 
   render();
 
@@ -487,6 +492,7 @@ export function createOpdsController({
       elements.fileInput?.removeEventListener("change", onFileInputChange);
       elements.feedBack?.removeEventListener("click", onBackClick);
       elements.panelClose?.removeEventListener("click", onCloseClick);
+      unsubscribeLocale?.();
       document.removeEventListener("keydown", onKeyDown);
     },
   };

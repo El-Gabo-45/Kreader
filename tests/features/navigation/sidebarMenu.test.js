@@ -123,7 +123,7 @@ describe("sidebarMenu", () => {
     expect(dom.menu.hidden).toBe(true);
     expect(dom.pagesView.hidden).toBe(false);
     expect(dom.chaptersView.hidden).toBe(true);
-    expect(dom.pagesCount.textContent).toBe("5 pages");
+    expect(dom.pagesCount.textContent).toBe("5 páginas");
 
     const items = dom.pagesGrid.querySelectorAll(".toolbar__popup__page-item");
     expect(items).toHaveLength(5);
@@ -181,7 +181,7 @@ describe("sidebarMenu", () => {
     await flush();
 
     expect(dom.chaptersView.hidden).toBe(false);
-    expect(dom.chaptersCount.textContent).toBe("3 chapters");
+    expect(dom.chaptersCount.textContent).toBe("3 capítulos");
     const items = Array.from(dom.chaptersList.querySelectorAll(".toolbar__popup__chapter-item"));
     expect(items.map((item) => item.textContent)).toEqual([
       "Capítulo 1",
@@ -225,9 +225,9 @@ describe("sidebarMenu", () => {
     expect(items[0].querySelector(".toolbar__popup__chapter-label")?.textContent).toBe(
       "Introducción",
     );
-    expect(items[0].querySelector(".toolbar__popup__chapter-meta")?.textContent).toBe("Page 1");
+    expect(items[0].querySelector(".toolbar__popup__chapter-meta")?.textContent).toBe("Página 1");
     expect(items[1].querySelector(".toolbar__popup__chapter-label")?.textContent).toBe("Detalles");
-    expect(items[1].querySelector(".toolbar__popup__chapter-meta")?.textContent).toBe("Page 3");
+    expect(items[1].querySelector(".toolbar__popup__chapter-meta")?.textContent).toBe("Página 3");
 
     items[1].click();
     expect(pageController.setPage).toHaveBeenCalledWith(3);
@@ -322,10 +322,10 @@ describe("sidebarMenu", () => {
 
       const items = Array.from(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-item"));
       expect(items).toHaveLength(5);
-      expect(items[0].getAttribute("aria-label")).toBe("Page 1: Capítulo 1");
-      expect(items[2].getAttribute("aria-label")).toBe("Page 3: Capítulo 1");
-      expect(items[3].getAttribute("aria-label")).toBe("Page 4: Capítulo 2");
-      expect(items[4].getAttribute("aria-label")).toBe("Page 5: Capítulo 2");
+      expect(items[0].getAttribute("aria-label")).toBe("Página 1: Capítulo 1");
+      expect(items[2].getAttribute("aria-label")).toBe("Página 3: Capítulo 1");
+      expect(items[3].getAttribute("aria-label")).toBe("Página 4: Capítulo 2");
+      expect(items[4].getAttribute("aria-label")).toBe("Página 5: Capítulo 2");
       expect(sections[0].load).toHaveBeenCalled();
       expect(sections[1].load).toHaveBeenCalled();
 
@@ -594,7 +594,7 @@ describe("sidebarMenu", () => {
     dom.chaptersChoice.click();
     await flush();
 
-    expect(dom.chaptersList.textContent).toContain("No chapter titles found.");
+    expect(dom.chaptersList.textContent).toContain("No se encontraron títulos de capítulos.");
   });
 
   it("usa flechas para recorrer el menú y llevar el foco al submenú", () => {

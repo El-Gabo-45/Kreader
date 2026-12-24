@@ -1,3 +1,5 @@
+import { t } from "../../shared/i18n/index.js";
+
 const ACTIVE_CLASS = "toolbar__button--active";
 const VIEWER_GRAB_CLASS = "pdfviewer--grab";
 const GRAB_LAYER_CLASS = "epub-grab-layer";
@@ -149,11 +151,11 @@ function enableGrab({ pdf, pdfviewer, isEpubMode }) {
       const result = pdf?.[action]?.();
       if (result && typeof result.catch === "function") {
         result.catch((error) => {
-          console.warn("No se pudo pasar de página con grab:", error);
+          console.warn(t("grab.turnError"), error);
         });
       }
     } catch (error) {
-      console.warn("No se pudo pasar de página con grab:", error);
+      console.warn(t("grab.turnError"), error);
     }
   }
 

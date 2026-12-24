@@ -5,6 +5,7 @@
  */
 
 import { gunzipSync } from "fflate";
+import { t } from "../../shared/i18n/index.js";
 import { htmlToText, normalizeDefinitionList } from "./definitionNormalizer.js";
 import { sanitizeDictionaryTitle } from "./dictionaryModel.js";
 import { DictionaryError } from "./dictionaryError.js";
@@ -159,20 +160,14 @@ export function parseStarDictFiles(fileObject, { sourceName = "", fileName = "" 
     .filter((path) => path.toLowerCase().endsWith(".ifo"))
     .sort((a, b) => a.split("/").length - b.split("/").length)[0];
   if (!ifoPath) {
-    throw new DictionaryError(
-      "No se encontró el archivo .ifo necesario para importar un diccionario StarDict.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.stardictMissingIfo"), "invalid");
   }
 
   const basePath = ifoPath.slice(0, ifoPath.length - ".ifo".length);
   const idxFile = findMatchingFile(files, basePath, [".idx", ".idx.gz"]);
   const dictFile = findMatchingFile(files, basePath, [".dict", ".dict.dz"]);
   if (!idxFile || !dictFile) {
-    throw new DictionaryError(
-      "Un diccionario StarDict necesita los archivos .ifo, .idx y .dict (o .dict.dz). Selecciónalos todos juntos o impórtalos dentro de un ZIP.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.stardictMissingFiles"), "invalid");
   }
 
   const info = parseIfo(files.get(ifoPath));
@@ -181,10 +176,7 @@ export function parseStarDictFiles(fileObject, { sourceName = "", fileName = "" 
     try {
       idxBytes = gunzipSync(idxBytes);
     } catch {
-      throw new DictionaryError(
-        "No se pudo descomprimir el archivo .idx.gz de StarDict.",
-        "invalid",
-      );
+      throw new DictionaryError(t("dictionary.stardictIdxGzFailed"), "invalid");
     }
   }
   let dictBytes = dictFile.bytes;
@@ -192,19 +184,13 @@ export function parseStarDictFiles(fileObject, { sourceName = "", fileName = "" 
     try {
       dictBytes = gunzipSync(dictBytes);
     } catch {
-      throw new DictionaryError(
-        "No se pudo descomprimir el archivo .dict.dz de StarDict.",
-        "invalid",
-      );
+      throw new DictionaryError(t("dictionary.stardictDictDzFailed"), "invalid");
     }
   }
 
   const idxEntries = parseIdx(idxBytes, info.idxoffsetbits || 32);
   if (idxEntries.length === 0) {
-    throw new DictionaryError(
-      "El índice .idx del diccionario StarDict está vacío o no es válido.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.stardictEmptyIdx"), "invalid");
   }
 
   const entries = [];
@@ -231,10 +217,7 @@ export function parseStarDictFiles(fileObject, { sourceName = "", fileName = "" 
   }
 
   if (entries.length === 0) {
-    throw new DictionaryError(
-      "El diccionario StarDict no contiene definiciones de texto legibles.",
-      "invalid",
-    );
+    throw new DictionaryError(t("dictionary.stardictNoDefinitions"), "invalid");
   }
 
   const fallbackTitle =
@@ -244,10 +227,10 @@ export function parseStarDictFiles(fileObject, { sourceName = "", fileName = "" 
       .pop()
       .replace(/\.(ifo|zip)$/i, "") ||
     basePath.split("/").pop() ||
-    "Diccionario StarDict";
+    t("dictionary.stardictTitle");
 
   return {
-    title: sanitizeDictionaryTitle(info.bookname || fallbackTitle, "Diccionario StarDict"),
+    title: sanitizeDictionaryTitle(info.bookname || fallbackTitle, t("dictionary.stardictTitle")),
     format: "stardict",
     revision: String(info.version || "1"),
     sourceLanguage: String(info.source_lang || ""),

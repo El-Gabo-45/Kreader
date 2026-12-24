@@ -5,6 +5,7 @@
  * se calculan en JS y se pasan al motor.
  */
 
+import { t } from "../../shared/i18n/index.js";
 import { loadJapanesePhonemizer } from "./japanesePhonemizer.js";
 
 const state = {
@@ -26,23 +27,20 @@ function postProgress(id, stage, message) {
   self.postMessage({ id, type: "progress", stage, message });
 }
 
-async function fetchText(url) {
+async function fetchText(url, locale) {
   const response = await fetch(url, { credentials: "same-origin" });
   if (!response.ok) {
-    throw new Error(`No se pudo cargar el runtime TTS (${response.status}): ${url}`);
+    throw new Error(t("tts.runtimeLoadFailed", { status: response.status, url }, locale));
   }
   const text = await response.text();
   const contentType = String(response.headers?.get?.("content-type") || "").toLowerCase();
   if (contentType.includes("text/html") || /^\s*<(?:!doctype\s+html|html[\s>])/i.test(text)) {
-    throw new Error(
-      `El servidor devolvió HTML en lugar del recurso TTS: ${url}. ` +
-        "Comprueba que el runtime esté preparado con npm run prepare:tts-assets.",
-    );
+    throw new Error(t("tts.runtimeHtmlResponse", { url }, locale));
   }
   return text;
 }
 
-function loadEmscriptenModule(glueSource, Module, urlForError) {
+function loadEmscriptenModule(glueSource, Module, urlForError, locale) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const fail = (error) => {
@@ -57,7 +55,16 @@ function loadEmscriptenModule(glueSource, Module, urlForError) {
     };
     Module.onAbort = (reason) => {
       fail(
-        new Error(`El módulo WASM se abortó: ${reason || "motivo desconocido"} (${urlForError})`),
+        new Error(
+          t(
+            "tts.wasmAborted",
+            {
+              reason: reason || t("tts.unknownAbortReason", {}, locale),
+              url: urlForError,
+            },
+            locale,
+          ),
+        ),
       );
     };
     try {
@@ -70,7 +77,7 @@ function loadEmscriptenModule(glueSource, Module, urlForError) {
   });
 }
 
-async function ensureRuntime(runtimeBaseUrl) {
+async function ensureRuntime(runtimeBaseUrl, locale) {
   if (state.runtimeKey === runtimeBaseUrl && state.piper && state.createOfflineTts) {
     return state;
   }
@@ -83,10 +90,10 @@ async function ensureRuntime(runtimeBaseUrl) {
 
   runtimePromise = (async () => {
     const [sherpaGlue, sherpaApi, piperGlue, piperApi] = await Promise.all([
-      fetchText(new URL("sherpa-onnx-wasm-main-tts.js", base).href),
-      fetchText(new URL("sherpa-onnx-tts.js", base).href),
-      fetchText(new URL("piper-phonemize-wasm-main.js", piperBase).href),
-      fetchText(new URL("piper-phonemize.js", piperBase).href),
+      fetchText(new URL("sherpa-onnx-wasm-main-tts.js", base).href, locale),
+      fetchText(new URL("sherpa-onnx-tts.js", base).href, locale),
+      fetchText(new URL("piper-phonemize-wasm-main.js", piperBase).href, locale),
+      fetchText(new URL("piper-phonemize.js", piperBase).href, locale),
     ]);
 
     const sherpaModule = {
@@ -97,8 +104,8 @@ async function ensureRuntime(runtimeBaseUrl) {
     };
 
     await Promise.all([
-      loadEmscriptenModule(sherpaGlue, sherpaModule, "sherpa-onnx"),
-      loadEmscriptenModule(piperGlue, piperModule, "piper-phonemize"),
+      loadEmscriptenModule(sherpaGlue, sherpaModule, "sherpa-onnx", locale),
+      loadEmscriptenModule(piperGlue, piperModule, "piper-phonemize", locale),
     ]);
 
     const createOfflineTts = new Function(
@@ -115,7 +122,7 @@ async function ensureRuntime(runtimeBaseUrl) {
 
     const initialized = piperHelpers.piperPhonemizeInitialize();
     if (initialized < 0) {
-      throw new Error("No se pudo inicializar piper-phonemize (espeak-ng).");
+      throw new Error(t("tts.piperPhonemizeInitFailed", {}, locale));
     }
 
     state.sherpaModule = sherpaModule;
@@ -132,11 +139,12 @@ async function ensureRuntime(runtimeBaseUrl) {
   return runtimePromise;
 }
 
-async function ensureJapanesePhonemizer(id) {
+async function ensureJapanesePhonemizer(id, locale) {
   const jaBase = new URL("ja/", state.runtimeBase).href;
   if (state.japanese && state.japaneseBaseUrl === jaBase) return state.japanese;
-  postProgress(id, "phonemizer", "Cargando fonemizador japonés (WASM + diccionario)…");
+  postProgress(id, "phonemizer", t("tts.jaPhonemizerLoading", {}, locale));
   const phonemizer = await loadJapanesePhonemizer({
+    locale,
     baseUrl: jaBase,
     onProgress: ({ message } = {}) => {
       if (message) postProgress(id, "phonemizer", message);
@@ -243,20 +251,20 @@ function buildVitsConfig(voice) {
 }
 
 async function initVoice(message) {
-  const { id, voice } = message;
-  if (!voice?.id) throw new Error("La petición de inicio no incluye una voz válida.");
+  const { id, voice, locale } = message;
+  if (!voice?.id) throw new Error(t("tts.invalidInitVoice", {}, locale));
   if (!(message.model instanceof ArrayBuffer) || message.model.byteLength === 0) {
-    throw new Error("El modelo de voz está vacío o no es válido.");
+    throw new Error(t("tts.emptyVoiceModel", {}, locale));
   }
   if (!(message.tokens instanceof ArrayBuffer) || message.tokens.byteLength === 0) {
-    throw new Error("El archivo de tokens de voz está vacío o no es válido.");
+    throw new Error(t("tts.emptyVoiceTokens", {}, locale));
   }
 
-  postProgress(id, "runtime", "Cargando motor Piper (WASM)…");
-  await ensureRuntime(message.runtimeBaseUrl);
-  if (voice.phonemeVoice === "ja") await ensureJapanesePhonemizer(id);
+  postProgress(id, "runtime", t("tts.loadingEngine", {}, locale));
+  await ensureRuntime(message.runtimeBaseUrl, locale);
+  if (voice.phonemeVoice === "ja") await ensureJapanesePhonemizer(id, locale);
 
-  postProgress(id, "voice", `Preparando la voz «${voice.name || voice.id}»…`);
+  postProgress(id, "voice", t("tts.preparingVoiceNamed", { name: voice.name || voice.id }, locale));
   const module = state.sherpaModule;
   if (state.tts) {
     try {
@@ -274,7 +282,7 @@ async function initVoice(message) {
   module.FS_createDataFile("/", "tokens.txt", new Uint8Array(message.tokens), true, true, true);
 
   const tts = state.createOfflineTts(module, buildVitsConfig(voice));
-  if (!tts) throw new Error("No se pudo crear el motor de voz Piper.");
+  if (!tts) throw new Error(t("tts.piperCreateFailed", {}, locale));
 
   state.tts = tts;
   state.voice = voice;
@@ -289,9 +297,9 @@ async function initVoice(message) {
 }
 
 function synthesize(message) {
-  const { id, text, speed, speakerId } = message;
+  const { id, text, speed, speakerId, locale } = message;
   if (!state.tts || !state.voice) {
-    throw new Error("La voz de Piper aún no está cargada.");
+    throw new Error(t("tts.piperVoiceNotLoaded", {}, locale));
   }
   const cleanText = String(text ?? "").trim();
   if (!cleanText) {
@@ -307,7 +315,7 @@ function synthesize(message) {
   const phonemeVoice = state.voice.phonemeVoice || "en-us";
   let phonemeCodepoints;
   if (phonemeVoice === "ja") {
-    if (!state.japanese) throw new Error("El fonemizador japonés aún no está cargado.");
+    if (!state.japanese) throw new Error(t("tts.jaPhonemizerNotLoaded", {}, locale));
     phonemeCodepoints = state.japanese.phonemize(cleanText);
   } else {
     const sentences = state.piper?.piperPhonemize?.(cleanText, phonemeVoice) || [];
@@ -367,7 +375,7 @@ self.onmessage = async (event) => {
       }
       self.postMessage({ id, type: "disposed" });
     } else {
-      throw new Error(`Mensaje TTS desconocido: ${message.type}`);
+      throw new Error(t("tts.unknownWorkerMessage", { type: message.type }, message.locale));
     }
   } catch (error) {
     self.postMessage({

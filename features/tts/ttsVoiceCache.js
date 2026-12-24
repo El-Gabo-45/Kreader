@@ -4,6 +4,8 @@
  * conexión. Si Cache API no está disponible usa un almacén en memoria.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 export const TTS_VOICE_CACHE_NAME = "kreader-tts-voices-v1";
 
 const HTML_PREFIX_RE = /^\s*<(?:!doctype\s+html|html[\s>])/i;
@@ -22,10 +24,7 @@ function isHtmlBuffer(buffer) {
 }
 
 function missingVoiceAssetMessage(asset, voice) {
-  return (
-    `No se pudo descargar ${asset.asset} de «${voice.name}»: el servidor devolvió HTML ` +
-    "en lugar del archivo. Comprueba que la voz esté preparada en el servidor."
-  );
+  return t("tts.assetHtmlError", { asset: asset.asset, name: voice.name });
 }
 
 function defaultBaseUrl() {
@@ -36,7 +35,7 @@ function defaultBaseUrl() {
 
 export function resolveVoiceAssetUrls(voice, baseUrl = defaultBaseUrl()) {
   if (!voice?.modelPath || !voice?.tokensPath) {
-    throw new Error("La voz no define las rutas de su modelo y tokens.");
+    throw new Error(t("tts.voicePathsMissing"));
   }
   return [
     {
@@ -73,7 +72,7 @@ async function readResponseWithProgress(response, { onProgress, signal } = {}) {
   const chunks = [];
   let loaded = 0;
   while (true) {
-    if (signal?.aborted) throw new DOMException("Descarga cancelada", "AbortError");
+    if (signal?.aborted) throw new DOMException(t("tts.downloadCancelled"), "AbortError");
     const { done, value } = await reader.read();
     if (done) break;
     if (!value || value.byteLength === 0) continue;
@@ -111,7 +110,7 @@ export function createTtsVoiceCache({
         .catch((error) => {
           cacheUnavailable = true;
           cachePromise = null;
-          console.warn("Cache Storage no disponible para las voces TTS:", error);
+          console.warn(t("tts.cacheStorageUnavailable"), error);
           return null;
         });
     }
@@ -125,7 +124,7 @@ export function createTtsVoiceCache({
       try {
         await cache.delete(url);
       } catch (error) {
-        console.warn("No se pudo eliminar la voz de Cache Storage:", error);
+        console.warn(t("tts.cacheDeleteFailed"), error);
       }
     }
   }
@@ -141,7 +140,7 @@ export function createTtsVoiceCache({
           await deleteCachedAsset(url);
         }
       } catch (error) {
-        console.warn("No se pudo leer la voz desde Cache Storage:", error);
+        console.warn(t("tts.cacheReadFailed"), error);
       }
     }
     if (memory.has(url)) {
@@ -167,7 +166,7 @@ export function createTtsVoiceCache({
         await cache.put(asset.url, response);
         return true;
       } catch (error) {
-        console.warn("No se pudo guardar la voz en Cache Storage:", error);
+        console.warn(t("tts.cacheSaveFailed"), error);
       }
     }
     memory.set(asset.url, copy);
@@ -196,12 +195,12 @@ export function createTtsVoiceCache({
   }
 
   async function loadVoice(voice, { onProgress, signal } = {}) {
-    if (!fetchImpl) throw new Error("No se pueden descargar voces: fetch no está disponible.");
+    if (!fetchImpl) throw new Error(t("tts.fetchUnavailable"));
     const assets = resolveVoiceAssetUrls(voice, baseUrl);
     const buffers = {};
 
     for (const asset of assets) {
-      if (signal?.aborted) throw new DOMException("Descarga cancelada", "AbortError");
+      if (signal?.aborted) throw new DOMException(t("tts.downloadCancelled"), "AbortError");
       let buffer = await readCached(asset.url);
       if (!buffer) {
         let response;
@@ -213,17 +212,24 @@ export function createTtsVoiceCache({
           });
         } catch (error) {
           if (signal?.aborted || error?.name === "AbortError") {
-            throw new DOMException("Descarga cancelada", "AbortError");
+            throw new DOMException(t("tts.downloadCancelled"), "AbortError");
           }
           throw new Error(
-            `No se pudo descargar ${asset.asset} de «${voice.name}»: ${error.message}`,
+            t("tts.downloadAssetFailedDetail", {
+              asset: asset.asset,
+              name: voice.name,
+              detail: error.message,
+            }),
           );
         }
         if (!response || response.ok === false) {
           const status = response?.status ? ` (${response.status})` : "";
           throw new Error(
-            `No se pudo descargar ${asset.asset} de «${voice.name}»${status}. ` +
-              "Comprueba que la voz esté preparada en el servidor.",
+            t("tts.downloadAssetFailedStatus", {
+              asset: asset.asset,
+              name: voice.name,
+              status,
+            }),
           );
         }
         if (isHtmlResponse(response)) {
@@ -242,7 +248,7 @@ export function createTtsVoiceCache({
           });
         } catch (error) {
           if (signal?.aborted || error?.name === "AbortError") {
-            throw new DOMException("Descarga cancelada", "AbortError");
+            throw new DOMException(t("tts.downloadCancelled"), "AbortError");
           }
           throw error;
         }

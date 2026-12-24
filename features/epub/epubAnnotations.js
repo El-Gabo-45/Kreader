@@ -5,6 +5,7 @@ import {
   getAnnotationBar,
 } from "../../shared/annotations/geometry.js";
 import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry.js";
+import { t } from "../../shared/i18n/index.js";
 import { getSelectionPopup, hideSelectionPopup } from "../annotations/selectionPopup.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -175,8 +176,10 @@ function normalizeInitialAnnotation(raw) {
 function resolveChapterLabel(view, index) {
   const label = view.getProgressOf?.(index)?.tocItem?.label;
   if (typeof label === "string" && label.trim()) return label.trim();
-  if (typeof index === "number" && Number.isFinite(index)) return `Section ${index + 1}`;
-  return "Book";
+  if (typeof index === "number" && Number.isFinite(index)) {
+    return t("annotations.sectionGroup", { section: index + 1 });
+  }
+  return t("annotations.book");
 }
 
 /**
@@ -214,7 +217,7 @@ export function setupEpubAnnotations({
     try {
       onChange(getAnnotations());
     } catch (error) {
-      console.warn("No se pudieron persistir las anotaciones del libro:", error);
+      console.warn(t("epub.persistAnnotationsFailed"), error);
     }
   }
 
@@ -275,7 +278,7 @@ export function setupEpubAnnotations({
       try {
         cfi = view.getCFI(sectionIndex, range);
       } catch (error) {
-        console.warn("No se pudo serializar la selección del libro:", error);
+        console.warn(t("epub.serializeSelectionFailed"), error);
         return null;
       }
       if (!cfi) return null;
@@ -433,10 +436,10 @@ export function setupEpubAnnotations({
     try {
       const result = view.addAnnotation({ value: annotation.cfi });
       result?.catch?.((error) => {
-        console.warn("No se pudo renderizar la anotación del libro:", error);
+        console.warn(t("epub.renderAnnotationFailed"), error);
       });
     } catch (error) {
-      console.warn("No se pudo renderizar la anotación del libro:", error);
+      console.warn(t("epub.renderAnnotationFailed"), error);
     }
   }
 
@@ -534,7 +537,7 @@ export function setupEpubAnnotations({
       scheduleRefresh();
       return true;
     } catch (error) {
-      console.warn("No se pudo ir a la anotación del libro:", error);
+      console.warn(t("epub.goToAnnotationFailed"), error);
       return false;
     }
   }

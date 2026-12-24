@@ -35,6 +35,9 @@ import {
   getScale as getPdfPageScale,
   setScale as setPdfPageScale,
 } from "./features/pdf/pageRenderer.js";
+import { initI18n, t } from "./shared/i18n/index.js";
+
+initI18n();
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -43,7 +46,7 @@ function registerOcrAssetCache() {
       scope: new URL("./", document.baseURI).href,
     })
     .catch((error) => {
-      console.warn("No se pudo activar la caché persistente del OCR:", error);
+      console.warn(t("main.ocrCacheFailed"), error);
     });
 }
 
@@ -292,7 +295,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     } catch (err) {
       console.error("Failed to load document:", err);
       if (silent) await clearLastDocument();
-      else alert(`Error al cargar el archivo: ${err.message}`);
+      else alert(t("main.loadError", { detail: err.message }));
       clearActiveDocument();
       URL.revokeObjectURL(url);
       return false;
@@ -415,29 +418,29 @@ function showPdfMode(dom) {
 }
 
 const PDF_ONLY_CONTROLS = [
-  [".toolbar__button--rotateleft", "Disponible solo para documentos PDF"],
-  [".toolbar__button--rotateright", "Disponible solo para documentos PDF"],
-  [".toolbar__button--flip", "Disponible solo para documentos PDF"],
-  [".toolbar__button--scroll-mode", "Disponible solo para documentos PDF"],
-  [".toolbar__button--ocr", "OCR disponible solo en documentos PDF"],
-  [".toolbar__button--squiggly", "Disponible solo para documentos PDF"],
-  [".toolbar__button--strikeout", "Disponible solo para documentos PDF"],
-  [".toolbar__button--add-image", "Disponible solo para documentos PDF"],
-  [".toolbar__button--signature", "Disponible solo para documentos PDF"],
-  [".toolbar__button--search", "Disponible solo para documentos PDF"],
+  [".toolbar__button--rotateleft", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--rotateright", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--flip", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--scroll-mode", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--ocr", "toolbar.disabledOcr"],
+  [".toolbar__button--squiggly", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--strikeout", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--add-image", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--signature", "toolbar.disabledPdfOnly"],
+  [".toolbar__button--search", "toolbar.disabledPdfOnly"],
 ];
 
 function togglePdfOnlyControls(enabled) {
   // Controls that only make sense for PDF canvas rendering.
-  for (const [sel, disabledTitle] of PDF_ONLY_CONTROLS) {
-    const el = document.querySelector(sel);
+  for (const [selector, disabledTitleKey] of PDF_ONLY_CONTROLS) {
+    const el = document.querySelector(selector);
     if (!el) continue;
     if (!el.hasAttribute("data-enabled-title")) {
       el.dataset.enabledTitle = el.title || "";
     }
     el.disabled = !enabled;
     el.style.opacity = enabled ? "" : "0.45";
-    el.title = enabled ? el.dataset.enabledTitle : disabledTitle;
+    el.title = enabled ? el.dataset.enabledTitle : t(disabledTitleKey);
   }
 }
 

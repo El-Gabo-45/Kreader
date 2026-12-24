@@ -4,6 +4,8 @@
  * el hilo de interfaz.
  */
 
+import { getLocale, t } from "../../shared/i18n/index.js";
+
 export function resolveTtsRuntimeBaseUrl(baseUrl = null) {
   const base =
     baseUrl ||
@@ -25,7 +27,7 @@ function toArrayBuffer(value) {
   if (ArrayBuffer.isView(value)) {
     return value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength);
   }
-  throw new Error("Los archivos de voz deben ser ArrayBuffer o vistas tipadas.");
+  throw new Error(t("tts.audioTypesError"));
 }
 
 export function createTtsWorkerClient({
@@ -54,14 +56,14 @@ export function createTtsWorkerClient({
 
     pending.delete(id);
     if (message.type === "error") {
-      entry.reject(new Error(message.message || "Error desconocido del motor TTS."));
+      entry.reject(new Error(message.message || t("tts.engineUnknownError")));
       return;
     }
     entry.resolve(message);
   }
 
   function handleError(event) {
-    const error = new Error(event?.message || "El worker de TTS se detuvo de forma inesperada.");
+    const error = new Error(event?.message || t("tts.workerStoppedUnexpectedly"));
     for (const entry of pending.values()) entry.reject(error);
     pending.clear();
     loadedVoiceId = null;
@@ -72,11 +74,11 @@ export function createTtsWorkerClient({
   function ensureWorker() {
     if (worker) return worker;
     if (typeof createWorker !== "function") {
-      throw new Error("Web Worker no está disponible en este navegador.");
+      throw new Error(t("tts.workerUnavailable"));
     }
     const instance = createWorker();
     if (!instance || typeof instance.postMessage !== "function") {
-      throw new Error("No se pudo crear el worker de TTS.");
+      throw new Error(t("tts.workerCreateFailed"));
     }
     worker = instance;
     if (typeof instance.addEventListener === "function") {
@@ -109,9 +111,9 @@ export function createTtsWorkerClient({
   }
 
   async function initializeVoice(voice, assets, { onProgress = null, signal } = {}) {
-    if (!voice?.id) throw new Error("Falta la voz para inicializar el motor.");
+    if (!voice?.id) throw new Error(t("tts.missingVoiceInit"));
     if (loadedVoiceId === voice.id) return readyInfo;
-    if (signal?.aborted) throw new DOMException("Operación cancelada", "AbortError");
+    if (signal?.aborted) throw new DOMException(t("tts.operationCancelled"), "AbortError");
 
     const model = toArrayBuffer(assets?.model);
     const tokens = toArrayBuffer(assets?.tokens);
@@ -120,6 +122,7 @@ export function createTtsWorkerClient({
       id,
       type: "init",
       runtimeBaseUrl,
+      locale: getLocale(),
       voice: {
         id: voice.id,
         name: voice.name,
@@ -139,7 +142,7 @@ export function createTtsWorkerClient({
         transfer: [model, tokens],
         onProgress,
       });
-      if (signal?.aborted) throw new DOMException("Operación cancelada", "AbortError");
+      if (signal?.aborted) throw new DOMException(t("tts.operationCancelled"), "AbortError");
       loadedVoiceId = voice.id;
       readyInfo = {
         voiceId: voice.id,
@@ -163,6 +166,7 @@ export function createTtsWorkerClient({
       text: String(text ?? ""),
       speed,
       speakerId,
+      locale: getLocale(),
     });
     const raw = response.samples;
     const samples =
@@ -190,7 +194,7 @@ export function createTtsWorkerClient({
     worker = null;
     loadedVoiceId = null;
     readyInfo = null;
-    const error = new DOMException("Motor TTS detenido", "AbortError");
+    const error = new DOMException(t("tts.engineStopped"), "AbortError");
     for (const entry of pending.values()) entry.reject(error);
     pending.clear();
     if (instance) {

@@ -4,6 +4,8 @@
  * disponible (modo privado o jsdom) funciona con un almacén en memoria.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 const DB_VERSION = 1;
 const STORE_NAMES = ["dictionaries", "entries", "kanji"];
 const KEY_PATHS = {
@@ -35,7 +37,7 @@ function createMemoryMaps() {
 function requestToPromise(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Error de IndexedDB"));
+    request.onerror = () => reject(request.error || new Error(t("dictionary.indexedDbError")));
   });
 }
 
@@ -43,9 +45,9 @@ function transactionDone(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
     transaction.onerror = () =>
-      reject(transaction.error || new Error("Error de transacción en IndexedDB"));
+      reject(transaction.error || new Error(t("dictionary.indexedDbTransactionError")));
     transaction.onabort = () =>
-      reject(transaction.error || new Error("Transacción de IndexedDB abortada"));
+      reject(transaction.error || new Error(t("dictionary.indexedDbTransactionAborted")));
   });
 }
 
@@ -63,7 +65,7 @@ export function createDictionaryStore({
     mode = "memory";
     database = null;
     databasePromise = null;
-    console.warn("IndexedDB no disponible para diccionarios; usando memoria:", error);
+    console.warn(t("dictionary.indexedDbUnavailable"), error);
   }
 
   async function getDatabase() {
@@ -99,7 +101,7 @@ export function createDictionaryStore({
           resolve(null);
         };
         request.onblocked = () => {
-          fallBackToMemory(new Error("IndexedDB bloqueado"));
+          fallBackToMemory(new Error(t("dictionary.indexedDbBlocked")));
           resolve(null);
         };
       });
@@ -149,7 +151,7 @@ export function createDictionaryStore({
     },
 
     async putDictionary(meta) {
-      if (!meta?.id) throw new Error("El diccionario necesita un id");
+      if (!meta?.id) throw new Error(t("dictionary.idRequired"));
       const db = await getDatabase();
       if (!db) {
         memory.dictionaries.set(meta.id, cloneValue(meta));
@@ -161,7 +163,7 @@ export function createDictionaryStore({
     },
 
     async putDictionaryData(meta, entries = [], kanji = []) {
-      if (!meta?.id) throw new Error("El diccionario necesita un id");
+      if (!meta?.id) throw new Error(t("dictionary.idRequired"));
       const db = await getDatabase();
       if (!db) {
         memory.dictionaries.set(meta.id, cloneValue(meta));

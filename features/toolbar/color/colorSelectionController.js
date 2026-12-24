@@ -46,10 +46,5 @@ function handlePopupClick(event) {
 }
 
 function shouldIgnoreClick(target) {
-  return (
-    target.closest(COLOR_BUTTON_SELECTOR) ||
-    target.closest(".clr-picker") ||
-    target.id === "clr-close" ||
-    target.closest("[id^='clr']")
-  );
+  return target.closest(COLOR_BUTTON_SELECTOR) || target.closest(".toolbar__popup__customcolor");
 }

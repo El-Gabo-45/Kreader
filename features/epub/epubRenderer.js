@@ -1,4 +1,5 @@
 import "foliate-js/view.js";
+import { t } from "../../shared/i18n/index.js";
 import { setupEpubAnnotations } from "./epubAnnotations.js";
 import { createEpubPageMeasurer } from "./epubPageMeasurer.js";
 import {
@@ -135,7 +136,7 @@ export async function createEpubRenderer({
       try {
         onFontSizeChange?.(fontSize);
       } catch (error) {
-        console.warn("No se pudo guardar el tamaño de letra del EPUB:", error);
+        console.warn(t("epub.persistFontFailed"), error);
       }
     }
     return fontSize;
@@ -384,7 +385,7 @@ export async function createEpubRenderer({
       .then(() => runMeasurement(token, key))
       .catch((error) => {
         if (token === measurementToken) {
-          console.warn("No se pudieron medir todas las secciones del EPUB:", error);
+          console.warn(t("epub.measureFailed"), error);
         }
       })
       .finally(() => {
@@ -616,7 +617,9 @@ export async function createEpubRenderer({
       return { ...target, sectionPage: target.localPage };
     },
     getNarrationLabel: () =>
-      totalSections > 1 ? `Sección ${currentSection + 1} de ${totalSections}` : "Sección actual",
+      totalSections > 1
+        ? t("tts.sectionPage", { page: currentSection + 1, total: totalSections })
+        : t("tts.sectionCurrent"),
 
     getPdfDoc: () => null,
     getPdfUrl: () => null,

@@ -3,6 +3,8 @@
  * admitidos y ranking de coincidencias. Sin DOM ni almacenamiento.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 export const DICTIONARY_FORMATS = ["yomitan", "stardict", "json", "csv", "tsv", "text"];
 
 export const DICTIONARY_FORMAT_LABELS = {
@@ -22,7 +24,9 @@ const EDGE_PUNCTUATION =
   /^[\s"'`“”‘’«»()[\]{}<>.,;:!?¿¡…·•*_\-–—。「」『』、。！？]+|[\s"'`“”‘’«»()[\]{}<>.,;:!?¿¡…·•*_\-–—。「」『』、。！？]+$/gu;
 
 export function getFormatLabel(format) {
-  return DICTIONARY_FORMAT_LABELS[String(format || "").toLowerCase()] || "Diccionario";
+  const key = String(format || "").toLowerCase();
+  if (key === "text") return t("dictionary.formatText");
+  return DICTIONARY_FORMAT_LABELS[key] || t("dictionary.defaultTitle");
 }
 
 export function normalizeWhitespace(value) {
@@ -144,12 +148,13 @@ export function createDictionaryId() {
   return `dict-${stamp}-${random}`;
 }
 
-export function sanitizeDictionaryTitle(value, fallback = "Diccionario") {
+export function sanitizeDictionaryTitle(value, fallback = null) {
+  const resolvedFallback = fallback ?? t("dictionary.defaultTitle");
   const title = String(value ?? "")
     .replace(/[\p{Cc}]/gu, "")
     .replace(/\s+/g, " ")
     .trim();
-  return title || fallback;
+  return title || resolvedFallback;
 }
 
 export function getFileBaseName(fileName) {

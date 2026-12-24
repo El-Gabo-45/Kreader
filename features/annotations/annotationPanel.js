@@ -11,6 +11,7 @@ import {
   getAnnotationTypeLabel,
   groupAnnotationsByChapter,
 } from "./annotationPanelModel.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 const VISIBLE_CLASS = "toolbar__popup--visible";
 const FILTER_ACTIVE_CLASS = "toolbar__popup__annotations-filter--active";
@@ -50,7 +51,10 @@ export function initAnnotationPanel({ pdf, openPage } = {}) {
     const groups = groupAnnotationsByChapter(filtered, { type: getDocType() });
 
     list.replaceChildren();
-    if (empty) empty.hidden = groups.length > 0;
+    if (empty) {
+      empty.hidden = groups.length > 0;
+      empty.textContent = t("annotations.empty");
+    }
 
     for (const group of groups) {
       const groupEl = document.createElement("section");
@@ -105,15 +109,15 @@ export function initAnnotationPanel({ pdf, openPage } = {}) {
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "annotation-item__delete";
-    deleteButton.setAttribute("aria-label", "Delete annotation");
-    deleteButton.title = "Delete annotation";
+    deleteButton.setAttribute("aria-label", t("annotations.delete"));
+    deleteButton.title = t("annotations.delete");
     deleteButton.textContent = "×";
     deleteButton.addEventListener("click", async (event) => {
       event.stopPropagation();
       try {
         await pdf?.deleteAnnotation?.(annotation);
       } catch (error) {
-        console.warn("No se pudo eliminar la anotación:", error);
+        console.warn(t("annotations.deleteError"), error);
       }
       render();
     });
@@ -142,7 +146,7 @@ export function initAnnotationPanel({ pdf, openPage } = {}) {
       }
       await pdf?.goToAnnotation?.(annotation);
     } catch (error) {
-      console.warn("No se pudo navegar a la anotación:", error);
+      console.warn(t("annotations.navigateError"), error);
     }
   }
 
@@ -179,6 +183,7 @@ export function initAnnotationPanel({ pdf, openPage } = {}) {
   });
 
   document.addEventListener("kreader:annotations-changed", render);
+  const unsubscribeLocale = onLocaleChanged(render);
 
   render();
   syncExpanded();
@@ -186,6 +191,10 @@ export function initAnnotationPanel({ pdf, openPage } = {}) {
   return {
     render,
     close: closePopup,
+    destroy() {
+      unsubscribeLocale?.();
+      document.removeEventListener("kreader:annotations-changed", render);
+    },
   };
 }
 
@@ -206,7 +215,7 @@ function ensureEmpty(popup) {
   if (!empty) {
     empty = document.createElement("p");
     empty.className = "toolbar__popup__annotations-empty";
-    empty.textContent = "No annotations yet. Select text with Highlight or Underline to save one.";
+    empty.textContent = t("annotations.empty");
     popup.appendChild(empty);
   }
   return empty;

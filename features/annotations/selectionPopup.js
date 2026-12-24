@@ -10,6 +10,7 @@
 
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { getCustomColors } from "../../shared/state/viewerState.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 const POPUP_CLASS = "kreader-selection-popup";
 const VISIBLE_CLASS = "kreader-selection-popup--visible";
@@ -18,11 +19,11 @@ const EDGE_MARGIN = 8;
 const ANCHOR_GAP = 10;
 
 export const SELECTION_COLORS = [
-  { color: "#FFEE8C", name: "Yellow" },
-  { color: "#AFE354", name: "Green" },
-  { color: "#80CEE1", name: "Blue" },
-  { color: "pink", name: "Pink" },
-  { color: "#FF746C", name: "Red" },
+  { color: "#FFEE8C", name: "Yellow", nameKey: "color.yellow" },
+  { color: "#AFE354", name: "Green", nameKey: "color.green" },
+  { color: "#80CEE1", name: "Blue", nameKey: "color.blue" },
+  { color: "pink", name: "Pink", nameKey: "color.pink" },
+  { color: "#FF746C", name: "Red", nameKey: "color.red" },
 ];
 
 function normalizeHexColor(value) {
@@ -35,14 +36,14 @@ function normalizeHexColor(value) {
 function getPaletteColors() {
   const colors = SELECTION_COLORS.map((swatch) => ({
     color: swatch.color,
-    name: swatch.name,
+    name: swatch.nameKey ? t(swatch.nameKey) : swatch.name,
   }));
   const seen = new Set(colors.map((item) => String(item.color).toUpperCase()));
   for (const raw of getCustomColors()) {
     const color = normalizeHexColor(raw);
     if (!color || seen.has(color)) continue;
     seen.add(color);
-    colors.push({ color, name: "Personalizado" });
+    colors.push({ color, name: t("selection.customColor") });
   }
   return colors;
 }
@@ -66,7 +67,18 @@ function escapeHtml(value) {
     .replaceAll(">", "&gt;");
 }
 
-function actionButton(action, icon, label) {
+const ACTION_LABEL_KEYS = {
+  highlight: "selection.action.highlight",
+  underline: "selection.action.underline",
+  copy: "selection.action.copy",
+  dictionary: "selection.action.define",
+  speak: "selection.action.listen",
+  search: "selection.action.search",
+  share: "selection.action.share",
+};
+
+function actionButton(action, icon) {
+  const label = t(ACTION_LABEL_KEYS[action]);
   const iconMarkup =
     action === "highlight"
       ? `<span class="${POPUP_CLASS}__color-dot" data-role="highlight-dot"></span>`
@@ -88,20 +100,20 @@ function buildPopupElement(doc) {
   const root = doc.createElement("div");
   root.className = POPUP_CLASS;
   root.setAttribute("role", "toolbar");
-  root.setAttribute("aria-label", "Text selection actions");
+  root.setAttribute("aria-label", t("selection.actions"));
   root.setAttribute("aria-hidden", "true");
   root.dataset.placement = "top";
   root.innerHTML = `
     <div class="${POPUP_CLASS}__actions">
-      ${actionButton("highlight", "", "Highlight")}
-      ${actionButton("underline", ICONS.underline, "Underline")}
-      ${actionButton("copy", ICONS.copy, "Copy")}
-      ${actionButton("dictionary", ICONS.dictionary, "Definir")}
-      ${actionButton("speak", ICONS.speak, "Escuchar")}
-      ${actionButton("search", ICONS.search, "Search")}
-      ${actionButton("share", ICONS.share, "Share")}
+      ${actionButton("highlight", "")}
+      ${actionButton("underline", ICONS.underline)}
+      ${actionButton("copy", ICONS.copy)}
+      ${actionButton("dictionary", ICONS.dictionary)}
+      ${actionButton("speak", ICONS.speak)}
+      ${actionButton("search", ICONS.search)}
+      ${actionButton("share", ICONS.share)}
     </div>
-    <div class="${POPUP_CLASS}__palette" role="group" aria-label="Highlight color" hidden></div>
+    <div class="${POPUP_CLASS}__palette" role="group" aria-label="${escapeHtml(t("selection.highlightColor"))}" hidden></div>
   `;
 
   return root;
@@ -205,8 +217,34 @@ export function createSelectionPopup(doc = document) {
     }
   }
 
+  function updateStaticLabels() {
+    root.setAttribute("aria-label", t("selection.actions"));
+    if (palette && paletteMode) {
+      palette.setAttribute(
+        "aria-label",
+        t(paletteMode === "highlight" ? "selection.highlightColor" : "selection.underlineColor"),
+      );
+    }
+    if (!paletteMode) {
+      if (palette) palette.setAttribute("aria-label", t("selection.highlightColor"));
+    }
+    for (const [action, button] of actions) {
+      const label = t(ACTION_LABEL_KEYS[action]);
+      button.setAttribute("aria-label", label);
+      const labelEl = button.querySelector(`.${POPUP_CLASS}__label`);
+      if (labelEl) labelEl.textContent = label;
+    }
+  }
+
+  function refreshLocale() {
+    updateStaticLabels();
+    renderSwatches();
+    if (paletteMode) updateSwatches(paletteMode);
+  }
+
   renderSwatches();
   document.addEventListener("kreader:custom-colors-changed", renderSwatches);
+  const unsubscribeLocale = onLocaleChanged(refreshLocale);
 
   let visible = false;
   let current = null;
@@ -240,10 +278,13 @@ export function createSelectionPopup(doc = document) {
 
   function updateSwatches(mode) {
     const activeColor = lastSwatch[mode];
+    const modeLabel = t(
+      mode === "highlight" ? "selection.mode.highlight" : "selection.mode.underline",
+    );
     for (const swatch of swatches) {
       const color = swatch.dataset.color;
       const name = swatch.dataset.name || color;
-      swatch.setAttribute("aria-label", `${name} ${mode}`);
+      swatch.setAttribute("aria-label", t("selection.colorName", { name, mode: modeLabel }));
       const selected = activeColor === color;
       swatch.setAttribute("aria-pressed", String(selected));
       swatch.classList.toggle(`${POPUP_CLASS}__swatch--selected`, selected);
@@ -269,7 +310,7 @@ export function createSelectionPopup(doc = document) {
     palette.hidden = false;
     palette.setAttribute(
       "aria-label",
-      mode === "highlight" ? "Highlight color" : "Underline color",
+      t(mode === "highlight" ? "selection.highlightColor" : "selection.underlineColor"),
     );
     for (const action of ["highlight", "underline"]) {
       actions.get(action)?.setAttribute("aria-expanded", String(action === mode));
@@ -423,7 +464,7 @@ export function createSelectionPopup(doc = document) {
       try {
         callback?.(color);
       } catch (error) {
-        console.warn("No se pudo aplicar la anotación de la selección:", error);
+        console.warn(t("selection.annotateError"), error);
       }
       return;
     }
@@ -452,7 +493,7 @@ export function createSelectionPopup(doc = document) {
       try {
         callback?.(text, anchorRect);
       } catch (error) {
-        console.warn("No se pudo consultar el diccionario para la selección:", error);
+        console.warn(t("selection.dictionaryError"), error);
       }
       return;
     }
@@ -464,7 +505,7 @@ export function createSelectionPopup(doc = document) {
       try {
         callback?.(text);
       } catch (error) {
-        console.warn("No se pudo iniciar la lectura de la selección:", error);
+        console.warn(t("selection.ttsError"), error);
       }
       return;
     }
@@ -475,7 +516,7 @@ export function createSelectionPopup(doc = document) {
       try {
         callback?.();
       } catch (error) {
-        console.warn("No se pudo iniciar la búsqueda de la selección:", error);
+        console.warn(t("selection.searchError"), error);
       }
       return;
     }
@@ -488,7 +529,7 @@ export function createSelectionPopup(doc = document) {
         try {
           callback(text);
         } catch (error) {
-          console.warn("No se pudo compartir la selección:", error);
+          console.warn(t("selection.shareError"), error);
         }
       } else {
         shareText(text, win);
@@ -510,6 +551,7 @@ export function createSelectionPopup(doc = document) {
     clearTimeout(releaseTimer);
     releaseTimer = null;
     document.removeEventListener("kreader:custom-colors-changed", renderSwatches);
+    unsubscribeLocale?.();
     root.remove();
   }
 

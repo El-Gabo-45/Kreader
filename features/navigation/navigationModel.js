@@ -2,6 +2,8 @@
  * Utilidades puras para el menú de navegación (páginas y títulos de capítulos).
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 export function clampPageNumber(page, totalPages) {
   const total = Number.isFinite(totalPages) && totalPages > 0 ? Math.round(totalPages) : 1;
   const value = Number.isFinite(page) ? Math.round(page) : 1;
@@ -19,7 +21,7 @@ export function flattenTocEntries(items, { depth = 0, maxDepth = 12 } = {}) {
   for (const item of items) {
     if (!item || typeof item !== "object") continue;
     const rawLabel = item.label ?? item.title ?? "";
-    const label = String(rawLabel).trim() || "Untitled";
+    const label = String(rawLabel).trim() || t("common.untitled");
     const href = typeof item.href === "string" && item.href ? item.href : null;
     const dest = item.dest ?? null;
 

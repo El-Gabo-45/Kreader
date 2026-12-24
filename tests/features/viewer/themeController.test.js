@@ -37,8 +37,8 @@ describe("themeController", () => {
     vi.spyOn(window, "matchMedia").mockReturnValue(mq);
     initTheme();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(moon.style.display).toBe("none");
-    expect(sun.style.display).toBe("block");
+    expect(moon.hidden).toBe(true);
+    expect(sun.hidden).toBe(false);
   });
 
   it("aplica tema claro si no prefiere oscuro", () => {
@@ -46,8 +46,8 @@ describe("themeController", () => {
     vi.spyOn(window, "matchMedia").mockReturnValue(mq);
     initTheme();
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(moon.style.display).toBe("block");
-    expect(sun.style.display).toBe("none");
+    expect(moon.hidden).toBe(false);
+    expect(sun.hidden).toBe(true);
   });
 
   it("alternar tema al hacer clic en el botón", () => {
@@ -75,8 +75,8 @@ describe("themeController", () => {
     const theme = initTheme();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     expect(btn.getAttribute("aria-pressed")).toBe("true");
-    expect(moon.style.display).toBe("none");
-    expect(sun.style.display).toBe("block");
+    expect(moon.hidden).toBe(true);
+    expect(sun.hidden).toBe(false);
     theme.destroy();
   });
 

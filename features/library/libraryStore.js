@@ -7,6 +7,8 @@
  * funciona con un almacén en memoria para no interrumpir la lectura.
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 const DB_VERSION = 1;
 const STORE_NAMES = ["books", "covers", "sources", "collections", "files"];
 const KEY_PATHS = {
@@ -44,7 +46,7 @@ function createMemoryMaps() {
 function requestToPromise(request) {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("Error de IndexedDB"));
+    request.onerror = () => reject(request.error || new Error(t("library.indexedDbError")));
   });
 }
 
@@ -52,9 +54,9 @@ function transactionDone(transaction) {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
     transaction.onerror = () =>
-      reject(transaction.error || new Error("Error de transacción en IndexedDB"));
+      reject(transaction.error || new Error(t("library.indexedDbTransactionError")));
     transaction.onabort = () =>
-      reject(transaction.error || new Error("Transacción de IndexedDB abortada"));
+      reject(transaction.error || new Error(t("library.indexedDbTransactionAborted")));
   });
 }
 
@@ -72,7 +74,7 @@ export function createLibraryStore({
     mode = "memory";
     database = null;
     databasePromise = null;
-    console.warn("IndexedDB no disponible para la biblioteca; usando memoria:", error);
+    console.warn(t("library.indexedDbUnavailable"), error);
   }
 
   async function getDatabase() {
@@ -105,7 +107,7 @@ export function createLibraryStore({
           resolve(null);
         };
         request.onblocked = () => {
-          fallBackToMemory(new Error("IndexedDB bloqueado"));
+          fallBackToMemory(new Error(t("library.indexedDbBlocked")));
           resolve(null);
         };
       });
@@ -161,7 +163,7 @@ export function createLibraryStore({
       return readOne("books", id);
     },
     async putBook(book) {
-      if (!book?.id) throw new Error("El libro necesita un id");
+      if (!book?.id) throw new Error(t("library.bookIdRequired"));
       await writeOne("books", book);
     },
     async deleteBook(id) {
@@ -187,7 +189,7 @@ export function createLibraryStore({
       return readOne("sources", id);
     },
     async putSource(source) {
-      if (!source?.id) throw new Error("La fuente necesita un id");
+      if (!source?.id) throw new Error(t("library.sourceIdRequired"));
       await writeOne("sources", source);
     },
     async deleteSource(id) {
@@ -201,7 +203,7 @@ export function createLibraryStore({
       return readOne("collections", id);
     },
     async putCollection(collection) {
-      if (!collection?.id) throw new Error("La colección necesita un id");
+      if (!collection?.id) throw new Error(t("library.collectionIdRequired"));
       await writeOne("collections", collection);
     },
     async deleteCollection(id) {
@@ -212,7 +214,7 @@ export function createLibraryStore({
       return readOne("files", bookId);
     },
     async putStoredFile(record) {
-      if (!record?.bookId) throw new Error("El archivo necesita un bookId");
+      if (!record?.bookId) throw new Error(t("library.fileBookIdRequired"));
       await writeOne("files", record);
     },
     async deleteStoredFile(bookId) {

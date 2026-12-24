@@ -58,9 +58,9 @@ describe("selectionPopup", () => {
       "search",
       "share",
     ]);
-    expect(root.querySelector('[data-action="highlight"]').textContent).toContain("Highlight");
-    expect(root.querySelector('[data-action="underline"]').textContent).toContain("Underline");
-    expect(root.querySelector('[data-action="copy"]').textContent).toContain("Copy");
+    expect(root.querySelector('[data-action="highlight"]').textContent).toContain("Resaltar");
+    expect(root.querySelector('[data-action="underline"]').textContent).toContain("Subrayar");
+    expect(root.querySelector('[data-action="copy"]').textContent).toContain("Copiar");
     expect(root.querySelector('[data-action="dictionary"]').textContent).toContain("Definir");
 
     const swatches = root.querySelectorAll(".kreader-selection-popup__swatch");
@@ -108,7 +108,7 @@ describe("selectionPopup", () => {
     highlight.click();
     expect(palette.hidden).toBe(false);
     expect(highlight.getAttribute("aria-expanded")).toBe("true");
-    expect(palette.getAttribute("aria-label")).toBe("Highlight color");
+    expect(palette.getAttribute("aria-label")).toBe("Color de resaltado");
 
     const swatch = popup.element.querySelector(
       `.kreader-selection-popup__swatch[data-color="${SELECTION_COLORS[2].color}"]`,
@@ -148,7 +148,7 @@ describe("selectionPopup", () => {
 
     popup.element.querySelector('[data-action="underline"]').click();
     const palette = popup.element.querySelector(".kreader-selection-popup__palette");
-    expect(palette.getAttribute("aria-label")).toBe("Underline color");
+    expect(palette.getAttribute("aria-label")).toBe("Color de subrayado");
     const selected = Array.from(palette.querySelectorAll(".kreader-selection-popup__swatch")).some(
       (swatch) => swatch.getAttribute("aria-pressed") === "true",
     );

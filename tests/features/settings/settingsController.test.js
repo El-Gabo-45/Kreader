@@ -266,6 +266,7 @@ describe("settingsController", () => {
       pdfScale: 3,
       epubFontSize: 160,
       syncEnabled: true,
+      locale: "es",
     };
     controller.applyRemoteSettings(remote, { source: "broadcast", at: 900 });
     expect(loadAppSettings(storage)).toEqual(remote);
@@ -274,5 +275,27 @@ describe("settingsController", () => {
     expect(adapter.applyPdfScale).toHaveBeenLastCalledWith(3);
     expect(adapter.applyEpubFontSize).toHaveBeenLastCalledWith(160);
     expect(sync.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("cambia el idioma de la interfaz, actualiza textos y lo persiste", () => {
+    create();
+    const select = dom.root.querySelector("#settings-locale-select");
+    expect(select.value).toBe("es");
+    expect(dom.root.querySelector("#settings-title").textContent.trim()).toBe("Ajustes");
+    expect(dom.root.querySelector(".settings-swatch").getAttribute("aria-label")).toContain("Azul");
+
+    select.value = "en";
+    select.dispatchEvent(new Event("change"));
+    expect(loadAppSettings(storage).locale).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+    expect(dom.root.querySelector("#settings-title").textContent).toBe("Settings");
+    expect(dom.root.querySelector("#settings-appearance-title").textContent).toBe("Appearance");
+    expect(dom.root.querySelector(".settings-swatch").getAttribute("aria-label")).toContain("Blue");
+
+    select.value = "es";
+    select.dispatchEvent(new Event("change"));
+    expect(loadAppSettings(storage).locale).toBe("es");
+    expect(document.documentElement.lang).toBe("es");
+    expect(dom.root.querySelector("#settings-title").textContent).toBe("Ajustes");
   });
 });

@@ -5,6 +5,8 @@
  * en la síntesis Piper).
  */
 
+import { t } from "../../shared/i18n/index.js";
+
 export function createTtsPlayer({
   AudioContextClass = (typeof globalThis !== "undefined" &&
     (globalThis.AudioContext || globalThis.webkitAudioContext)) ||
@@ -17,7 +19,7 @@ export function createTtsPlayer({
   function ensureContext() {
     if (audioContext) return audioContext;
     if (typeof AudioContextClass !== "function") {
-      throw new Error("Web Audio no está disponible en este navegador.");
+      throw new Error(t("tts.webAudioUnavailable"));
     }
     audioContext = new AudioContextClass();
     return audioContext;

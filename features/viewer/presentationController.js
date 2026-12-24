@@ -1,4 +1,5 @@
 import { isScrollMode } from "../../shared/state/scrollModeState.js";
+import { t } from "../../shared/i18n/index.js";
 
 let presentationOverlay = null;
 
@@ -22,7 +23,7 @@ export function initPresentation({ pdf, pdfDoc } = {}) {
       try {
         await pdf[method]();
       } catch (error) {
-        console.warn("No se pudo avanzar en modo presentación:", error);
+        console.warn(t("presentation.advanceError"), error);
         return;
       }
       const page = Number(pdf?.getCurrentPage?.());
@@ -42,7 +43,7 @@ export function initPresentation({ pdf, pdfDoc } = {}) {
 
   function navigate(direction) {
     step(direction).catch((error) => {
-      console.warn("No se pudo navegar en modo presentación:", error);
+      console.warn(t("presentation.navigateError"), error);
     });
   }
 
@@ -83,7 +84,7 @@ export function initPresentation({ pdf, pdfDoc } = {}) {
     try {
       await enter();
     } catch (error) {
-      console.warn("No se pudo iniciar el modo presentación:", error);
+      console.warn(t("presentation.startError"), error);
     }
   });
 
