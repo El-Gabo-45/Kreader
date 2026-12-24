@@ -59,9 +59,10 @@ function formatQualityLabel(quality) {
 }
 
 function formatLanguageLabel(voice) {
-  if (voice?.language === "es-ES") return t("tts.languageEsES");
-  if (voice?.language === "es-MX") return t("tts.languageEsMX");
-  return voice?.languageLabel || voice?.language || "";
+  const code = voice?.language || voice?.code || "";
+  if (code === "es-ES") return t("tts.languageEsES");
+  if (code === "es-MX") return t("tts.languageEsMX");
+  return voice?.languageLabel || voice?.label || code || "";
 }
 
 function formatLicenseName(license) {
@@ -1678,6 +1679,7 @@ export function createTtsController({
   unsubscribeVoices = systemSpeaker.addVoicesChangedListener?.(onVoicesChanged) || (() => {});
 
   const unsubscribeLocale = onLocaleChanged(() => {
+    populateLanguageOptions();
     updateEngineOptionLabels();
     renderVoiceOptions();
     renderSource();
