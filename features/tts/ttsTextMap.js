@@ -44,6 +44,7 @@ const BLOCK_TAGS = new Set([
 const INVISIBLE_RE = /[\u200B-\u200D\uFEFF]/;
 const PUNCTUATION_AFTER_SPACE_RE = /^[.,;:!?…)\]}»”’]$/;
 const START_TO_START = 0;
+const END_TO_END = 2;
 
 function appendSynthetic(entries, kind, doc = null) {
   entries.push({ synthetic: kind, doc });
@@ -220,14 +221,16 @@ export function buildDomTextMap(rootOrRoots, options = {}) {
 }
 
 /** Devuelve una copia del mapa comenzando en el índice indicado. */
-export function sliceTextMap(map, startIndex = 0) {
+export function sliceTextMap(map, startIndex = 0, endIndex = null) {
   if (!map) return { text: "", positions: [], doc: null };
   const total = map.text.length;
   const safeStart = Math.max(0, Math.min(Number(startIndex) || 0, total));
+  const safeEnd =
+    endIndex == null ? total : Math.max(safeStart, Math.min(Number(endIndex) || 0, total));
   return {
     ...map,
-    text: map.text.slice(safeStart),
-    positions: (map.positions || []).slice(safeStart),
+    text: map.text.slice(safeStart, safeEnd),
+    positions: (map.positions || []).slice(safeStart, safeEnd),
   };
 }
 
@@ -264,6 +267,45 @@ export function sliceTextMapFromSelection(map, range) {
   if (!map || !range) return map;
   const start = findSelectionStartIndex(map, range);
   return sliceTextMap(map, start);
+}
+
+/**
+ * Recorta el mapa al rango DOM visible (por ejemplo, la página actual de un
+ * EPUB reflowable o una selección). Devuelve null si el rango no pertenece al
+ * documento o no abarca ningún carácter del mapa.
+ */
+export function sliceTextMapByRange(map, range) {
+  if (!map || !range?.startContainer || !range?.endContainer) return null;
+  const positions = map.positions || [];
+  if (positions.length === 0) return null;
+
+  const clientDoc = range.startContainer.ownerDocument || map.doc;
+  let startIndex = -1;
+  let endIndex = -1;
+
+  for (let index = 0; index < positions.length; index += 1) {
+    const pos = positions[index];
+    if (!pos?.node) continue;
+    if (clientDoc && pos.node.ownerDocument !== clientDoc) continue;
+    const doc = pos.node.ownerDocument || pos.doc;
+    if (!doc?.createRange) continue;
+    try {
+      const point = doc.createRange();
+      point.setStart(pos.node, pos.offset);
+      point.collapse(true);
+      if (startIndex === -1 && range.compareBoundaryPoints(START_TO_START, point) <= 0) {
+        startIndex = index;
+      }
+      if (range.compareBoundaryPoints(END_TO_END, point) > 0) {
+        endIndex = index + 1;
+      }
+    } catch {
+      // Un nodo desconectado o de otro documento se ignora.
+    }
+  }
+
+  if (startIndex === -1 || endIndex === -1 || endIndex <= startIndex) return null;
+  return sliceTextMap(map, startIndex, endIndex);
 }
 
 const searchIndexCache = new WeakMap();

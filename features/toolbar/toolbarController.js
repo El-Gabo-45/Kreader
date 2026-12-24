@@ -63,7 +63,11 @@ export function createToolbarController({ highlightBtn, underlineBtn }) {
   });
 
   // --- Click fuera del toolbar desactiva todo ---
-  setupGlobalClickHandler([".toolbar", ".pdfviewer"], deactivateAll, Array.from(allButtons));
+  setupGlobalClickHandler(
+    [".toolbar", ".pdfviewer", ".clr-picker"],
+    deactivateAll,
+    Array.from(allButtons),
+  );
 
   // --- Escape desactiva todo ---
   setupEscapeHandler(deactivateAll);

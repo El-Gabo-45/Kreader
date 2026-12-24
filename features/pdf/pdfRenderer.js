@@ -102,6 +102,11 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     },
     totalPages: pdfDoc.numPages,
     getCurrentPage: () => currentPage,
+    setCurrentPage: (pageNumber) => {
+      const requested = Math.round(Number(pageNumber) || 1);
+      currentPage = Math.min(Math.max(requested, 1), Math.max(1, pdfDoc.numPages || 1));
+      return currentPage;
+    },
     getCurrentRotation: () => getRotation(),
     getPdfDoc: () => pdfDoc,
     getPdfUrl: () => url,

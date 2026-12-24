@@ -117,6 +117,7 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
     if (pageTracker) pageTracker.disconnect();
 
     const pageInput = document.querySelector(".toolbar__input--page");
+    const totalLabel = document.querySelector(".toolbar__input__label");
 
     pageTracker = new IntersectionObserver(
       (entries) => {
@@ -126,7 +127,17 @@ export function initScrollMode({ pdf, pdfDoc, url, getCurrentPage }) {
             if (pageInput && document.activeElement !== pageInput) {
               pageInput.value = page;
             }
+            pdf?.setCurrentPage?.(page);
             saveActiveReadingProgress("pdf", { page });
+            const total = doc?.numPages;
+            document.dispatchEvent(
+              new CustomEvent("kreader:page-sync", {
+                detail: { page, total: typeof total === "number" ? total : undefined },
+              }),
+            );
+            if (totalLabel && typeof total === "number") {
+              totalLabel.textContent = `/ ${total}`;
+            }
           }
         });
       },

@@ -54,6 +54,13 @@ Element.prototype.getClientRects =
 
 // --- Stubs de pdf.js eliminados: document.js lee de window.pdfjsLib ahora ---
 
+// --- Coloris global (si existe se respeta, si no, no-op) ---
+if (typeof window.Coloris === "undefined") {
+  window.Coloris = function () {
+    return {};
+  };
+}
+
 // --- localStorage en memoria ---
 const localStorageStore = {};
 Object.defineProperty(window, "localStorage", {

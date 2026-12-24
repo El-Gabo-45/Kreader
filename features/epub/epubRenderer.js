@@ -50,6 +50,7 @@ export async function createEpubRenderer({
   let layoutPending = false;
   let destroyed = false;
   let lastRelocateDetail = null;
+  let lastVisibleRange = null;
 
   /** @type {Map<string, (number|null)[]>} */
   const layoutCache = new Map();
@@ -446,6 +447,11 @@ export async function createEpubRenderer({
     const detail = event?.detail || {};
     const fraction = typeof detail.fraction === "number" ? detail.fraction : null;
     lastRelocateDetail = detail;
+    if (detail.range?.startContainer && detail.range?.endContainer) {
+      lastVisibleRange = detail.range;
+    } else if (view.lastLocation?.range?.startContainer) {
+      lastVisibleRange = view.lastLocation.range;
+    }
 
     // Prefer explicit section index; fall back to fraction.
     if (typeof detail.section?.current === "number") {
@@ -492,6 +498,9 @@ export async function createEpubRenderer({
   if (typeof initialSection === "number" && Number.isFinite(initialSection)) {
     currentSection = clamp(initialSection, 0, totalSections - 1);
   }
+  if (view.lastLocation?.range?.startContainer) {
+    lastVisibleRange = view.lastLocation.range;
+  }
 
   // La paginación real se calcula tras aplicar el tamaño de letra y asentar
   // el primer layout (fuentes + columnas).
@@ -521,6 +530,9 @@ export async function createEpubRenderer({
         const anchor = liveCount > 1 ? (local - 1) / (liveCount - 1) : 0;
         await view.renderer.goTo({ index: section, anchor });
       }
+      if (view.lastLocation?.range?.startContainer) {
+        lastVisibleRange = view.lastLocation.range;
+      }
       return true;
     }
 
@@ -529,6 +541,9 @@ export async function createEpubRenderer({
     if (view.renderer?.goTo) {
       const anchor = liveCount > 1 ? (local - 1) / (liveCount - 1) : 0;
       await view.renderer.goTo({ index: section, anchor });
+    }
+    if (view.lastLocation?.range?.startContainer) {
+      lastVisibleRange = view.lastLocation.range;
     }
     return true;
   }
@@ -606,6 +621,12 @@ export async function createEpubRenderer({
     getCurrentRotation: () => 0,
 
     getCurrentPage: () => getCurrentPageNow(),
+    getVisibleRange: () => {
+      const range = lastVisibleRange || view.lastLocation?.range || null;
+      if (!range?.startContainer || !range?.endContainer) return null;
+      if (range.startContainer.isConnected === false) return null;
+      return range;
+    },
     getCurrentSection: () => currentSection,
     getTotalSections: () => totalSections,
     getSectionPageCount: (index) =>

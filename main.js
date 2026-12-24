@@ -127,6 +127,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       return rendererProxy._impl?.totalPages ?? 0;
     },
     getCurrentPage: () => rendererProxy._impl?.getCurrentPage?.() ?? 1,
+    setCurrentPage: (...args) => rendererProxy._impl?.setCurrentPage?.(...args),
     getCurrentRotation: () => rendererProxy._impl?.getCurrentRotation?.() ?? 0,
     getPdfDoc: () => rendererProxy._impl?.getPdfDoc?.() ?? null,
     getPdfUrl: () => rendererProxy._impl?.getPdfUrl?.() ?? null,
@@ -366,14 +367,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     await loadDocument(file);
   });
 
-  // La biblioteca es la pantalla inicial. El último documento se restaura en
-  // segundo plano para que el lector esté listo al cerrar la biblioteca.
-  await libraryController.open();
-
+  // Si hay un documento previo, se retoma directamente por donde se dejó.
+  // La biblioteca solo es la pantalla inicial cuando todavía no hay lectura.
   const lastDocument = await loadLastDocument();
   if (lastDocument?.file && !manualOpenRequested) {
-    await loadDocument(lastDocument.file, { silent: true, persist: false });
+    const restored = await loadDocument(lastDocument.file, { silent: true, persist: false });
+    if (restored && !manualOpenRequested) return;
   }
+  if (!manualOpenRequested) await libraryController.open();
 });
 
 function isEpubFile(file) {

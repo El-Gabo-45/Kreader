@@ -39,7 +39,8 @@ const POPUP_CONFIG = [
 
 export function initPopups() {
   ensureActiveToolSnapshot();
-  const shouldClose = createShouldClose();
+  const colorisGuard = createColorisGuard();
+  const shouldClose = createShouldClose(colorisGuard);
 
   const registry = buildPopupRegistry();
   const popupMap = createPopupMap(registry);
@@ -141,8 +142,27 @@ function closeAllPopups(popupMap) {
   }
 }
 
-function createShouldClose() {
+function createColorisGuard() {
+  if (typeof Coloris === "undefined") {
+    return { isOpen: () => false };
+  }
+
+  let open = false;
+
+  document.addEventListener("coloris:open", () => {
+    open = true;
+  });
+  document.addEventListener("coloris:close", () => {
+    open = false;
+  });
+
+  return { isOpen: () => open };
+}
+
+function createShouldClose(colorisGuard) {
   return (event) => {
+    if (colorisGuard.isOpen()) return false;
+    if (event.target.closest(".clr-picker")) return false;
     if (event.target.closest(POPUP_SELECTOR)) return false;
     if (event.target.closest(".toolbar__popup__customcolor-input")) return false;
 

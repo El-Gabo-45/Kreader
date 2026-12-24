@@ -6,7 +6,9 @@
     <meta name="color-scheme" content="light dark" />
     <title data-i18n="app.title">Kreader — Lector de documentos</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./vendor/coloris/coloris.min.css" />
     <link rel="stylesheet" href="styles/main.css" />
+    <script src="./vendor/coloris/coloris.min.js" defer></script>
     <script type="module" src="./main.js"></script>
   </head>
   <body>
@@ -729,8 +731,9 @@
                 >Colorpersonalizado:</label
               >
               <input
-                type="color"
+                type="text"
                 class="toolbar__popup__customcolor-input"
+                readonly
                 placeholder="#000000"
                 data-i18n-aria-label="popup.customHighlightColor"
                 aria-label="Color de resaltado personalizado"
@@ -818,8 +821,9 @@
                 >Colorpersonalizado:</label
               >
               <input
-                type="color"
+                type="text"
                 class="toolbar__popup__customcolor-input"
+                readonly
                 placeholder="#000000"
                 data-i18n-aria-label="popup.customUnderlineColor"
                 aria-label="Color de subrayado personalizado"
