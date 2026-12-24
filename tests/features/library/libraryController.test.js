@@ -737,6 +737,93 @@ describe("libraryController (interfaz de biblioteca)", () => {
     errorSpy.mockRestore();
   });
 
+  it("avisa al abrir y cerrar la biblioteca mediante callbacks", async () => {
+    const { service } = setupService();
+    const book = await addImportedBook(service, "uno.pdf");
+    const onOpenBook = vi.fn(async () => true);
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const controller = createController(service, { onOpenBook, onOpen, onClose });
+
+    await controller.open();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    controller.open();
+    await flush();
+    expect(onOpen).toHaveBeenCalledTimes(1);
+
+    controller.close();
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await controller.open();
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    await controller.openBook(book.id);
+    expect(onOpenBook).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("ofrece a los PDF la misma paridad que a EPUB en la biblioteca", async () => {
+    const inspectBook = vi.fn((file) => ({
+      title: `Libro ${file.name.replace(/\.[^.]+$/, "")}`,
+      author: "Autora",
+      totalPages: 10,
+      coverBlob: null,
+    }));
+    const { service } = setupService({ inspectBook });
+    const alfa = await addImportedBook(service, "alfa.pdf", "pdf alfa");
+    const zeta = await addImportedBook(service, "zeta.pdf", "pdf zeta");
+    await addImportedBook(service, "beta.epub", "epub beta");
+    saveReadingProgress(progressFileFromBook(alfa), alfa.docType, { page: 5 });
+    const onOpenBook = vi.fn(async () => true);
+    const controller = createController(service, { onOpenBook });
+    await controller.open();
+
+    expect(controller.getState().books).toHaveLength(3);
+
+    controller.setSearch("zeta");
+    expect(
+      Array.from(dom.root.querySelectorAll(".library-card__title")).map((node) => node.textContent),
+    ).toEqual(["Libro zeta"]);
+    controller.clearFilters();
+
+    controller.setSort("progress");
+    expect(
+      Array.from(dom.root.querySelectorAll(".library-card__title")).map((node) => node.textContent),
+    ).toEqual(["Libro alfa", "Libro beta", "Libro zeta"]);
+    expect(dom.root.querySelector("#library-continue").textContent).toContain("Libro alfa");
+    expect(dom.root.querySelector("#library-continue").textContent).toContain("44 %");
+
+    controller.setFilter("reading");
+    expect(dom.root.querySelectorAll(".library-card")).toHaveLength(1);
+    expect(dom.root.querySelector(".library-card__title").textContent).toBe("Libro alfa");
+    controller.setFilter("all");
+
+    await controller.toggleFavorite(zeta.id);
+    expect(controller.getState().books.find((book) => book.id === zeta.id).favorite).toBe(true);
+    controller.setFilter("favorites");
+    expect(dom.root.querySelectorAll(".library-card")).toHaveLength(1);
+    expect(dom.root.querySelector(".library-card__title").textContent).toBe("Libro zeta");
+    controller.setFilter("all");
+
+    await controller.createCollectionForBook(alfa.id, "Colección PDF");
+    const collection = controller.getState().collections[0];
+    expect(collection.name).toBe("Colección PDF");
+    expect(controller.getState().books.find((book) => book.id === alfa.id).collectionIds).toEqual([
+      collection.id,
+    ]);
+    controller.selectCollection(collection.id);
+    expect(dom.root.querySelectorAll(".library-card")).toHaveLength(1);
+    expect(dom.root.querySelector(".library-card__title").textContent).toBe("Libro alfa");
+
+    dom.root.querySelector(".library-card__cover-button").click();
+    await flush();
+    expect(onOpenBook).toHaveBeenCalledTimes(1);
+    expect(onOpenBook.mock.calls[0][0].name).toBe("alfa.pdf");
+    expect(onOpenBook.mock.calls[0][1].id).toBe(alfa.id);
+    expect(controller.getView().open).toBe(false);
+  });
+
   it("muestra banner de error si falla la importación o el escaneo manual", async () => {
     const handle = makeDirHandle("Falla", [], {
       entries() {

@@ -75,11 +75,19 @@ export function initDocumentSearch({ pdf, textLayer } = {}) {
     searchCurrentDocument();
   }
 
+  function onHighlightClick() {
+    applyMatchesAsAnnotation("highlight");
+  }
+
+  function onUnderlineClick() {
+    applyMatchesAsAnnotation("underline");
+  }
+
   input.addEventListener("keydown", onInputKeyDown);
   nextBtn?.addEventListener("click", goToNextMatch);
   prevBtn?.addEventListener("click", goToPreviousMatch);
-  highlightBtn?.addEventListener("click", () => applyMatchesAsAnnotation("highlight"));
-  underlineBtn?.addEventListener("click", () => applyMatchesAsAnnotation("underline"));
+  highlightBtn?.addEventListener("click", onHighlightClick);
+  underlineBtn?.addEventListener("click", onUnderlineClick);
 
   function onViewModeChanged() {
     // Al cambiar de documento los resultados del PDF anterior ya no son válidos.
@@ -100,6 +108,8 @@ export function initDocumentSearch({ pdf, textLayer } = {}) {
       input.removeEventListener("keydown", onInputKeyDown);
       nextBtn?.removeEventListener("click", goToNextMatch);
       prevBtn?.removeEventListener("click", goToPreviousMatch);
+      highlightBtn?.removeEventListener("click", onHighlightClick);
+      underlineBtn?.removeEventListener("click", onUnderlineClick);
       document.removeEventListener("kreader:view-mode", onViewModeChanged);
     },
   };

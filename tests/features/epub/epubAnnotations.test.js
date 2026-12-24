@@ -341,6 +341,89 @@ describe("epubAnnotations", () => {
     await expect(fixture.manager.goToAnnotation("inexistente")).resolves.toBe(false);
   });
 
+  it("añade y quita anotaciones temporales de búsqueda sin exponerlas como guardadas", () => {
+    const onChange = vi.fn();
+    const fixture = createFixture({ onChange });
+    const searchCfi = "epubcfi(/6/2!/4/2,/1:5,/1:12)";
+
+    const added = fixture.manager.addAnnotations([
+      {
+        source: "search",
+        tool: "highlight",
+        color: "#ffee58",
+        cfi: searchCfi,
+        index: 0,
+        excerpt: "coincidencia",
+      },
+    ]);
+
+    expect(added).toHaveLength(1);
+    expect(fixture.view.addAnnotation).toHaveBeenCalledWith({ value: searchCfi });
+    expect(fixture.manager.annotations.size).toBe(1);
+    expect(fixture.manager.getAnnotations()).toEqual([]);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+
+    expect(fixture.manager.removeSearchAnnotations()).toBe(1);
+    expect(fixture.view.deleteAnnotation).toHaveBeenCalledWith({ value: searchCfi });
+    expect(fixture.manager.annotations.size).toBe(0);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("no pisa una anotación guardada con la misma CFI al añadir coincidencias", () => {
+    const cfi = "epubcfi(/6/2!/4/2,/1:0,/1:4)";
+    const fixture = createFixture({
+      initialAnnotations: [
+        {
+          id: "saved-1",
+          source: "book",
+          tool: "underline",
+          color: "#000000",
+          cfi,
+          index: 0,
+        },
+      ],
+    });
+
+    const added = fixture.manager.addAnnotations([
+      { source: "search", tool: "highlight", color: "#ffee58", cfi, index: 0 },
+    ]);
+    expect(added).toEqual([]);
+    expect(fixture.manager.annotations.get(cfi)).toMatchObject({
+      id: "saved-1",
+      source: "book",
+      tool: "underline",
+    });
+
+    fixture.manager.removeSearchAnnotations();
+    expect(fixture.manager.annotations.get(cfi)).toMatchObject({
+      id: "saved-1",
+      source: "book",
+    });
+  });
+
+  it("ofrece Buscar en el popup de selección EPUB y rellena el buscador", () => {
+    const searchButton = document.createElement("button");
+    searchButton.className = "toolbar__button--search";
+    const searchPopup = document.createElement("div");
+    searchPopup.className = "toolbar__popup toolbar__popup--search";
+    const searchInput = document.createElement("input");
+    searchInput.className = "toolbar__popup__search-input";
+    searchPopup.appendChild(searchInput);
+    document.body.append(searchButton, searchPopup);
+
+    const fixture = createFixture();
+    fixture.select();
+    fixture.doc.dispatchEvent(new MouseEvent("mouseup"));
+
+    const popup = document.querySelector(".kreader-selection-popup");
+    const searchAction = popup.querySelector('[data-action="search"]');
+    expect(searchAction.hidden).toBe(false);
+    searchAction.click();
+
+    expect(searchInput.value).toBe("texto seleccionado");
+    expect(searchPopup.classList.contains("toolbar__popup--visible")).toBe(true);
+  });
+
   it("oculta el popup y quita listeners al destruir el gestor de EPUB", () => {
     const fixture = createFixture();
     fixture.select();

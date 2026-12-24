@@ -19,6 +19,42 @@ describe("resolveInitialView", () => {
     expect(openLibrary).not.toHaveBeenCalled();
   });
 
+  it("abre la biblioteca si la última vista fue la biblioteca aunque haya un libro previo", async () => {
+    const loadLastDocument = vi.fn(async () => ({ file: { name: "libro.pdf" } }));
+    const loadDocument = vi.fn(async () => true);
+    const openLibrary = vi.fn(async () => {});
+
+    const result = await resolveInitialView({
+      loadLastView: vi.fn(async () => "library"),
+      loadLastDocument,
+      loadDocument,
+      openLibrary,
+    });
+
+    expect(result).toBe("library");
+    expect(openLibrary).toHaveBeenCalledTimes(1);
+    expect(loadLastDocument).not.toHaveBeenCalled();
+    expect(loadDocument).not.toHaveBeenCalled();
+  });
+
+  it("restaura el libro cuando la última vista fue el documento", async () => {
+    const file = { name: "libro.epub" };
+    const loadLastDocument = vi.fn(async () => ({ file, docType: "epub" }));
+    const loadDocument = vi.fn(async () => true);
+    const openLibrary = vi.fn();
+
+    const result = await resolveInitialView({
+      loadLastView: vi.fn(async () => "document"),
+      loadLastDocument,
+      loadDocument,
+      openLibrary,
+    });
+
+    expect(result).toBe("document");
+    expect(loadDocument).toHaveBeenCalledWith(file);
+    expect(openLibrary).not.toHaveBeenCalled();
+  });
+
   it("abre la biblioteca cuando todavía no hay lectura previa", async () => {
     const loadDocument = vi.fn();
     const openLibrary = vi.fn();

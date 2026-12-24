@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { createTtsController } from "../../../features/tts/ttsController.js";
 import { TTS_SETTINGS_KEY } from "../../../features/tts/ttsModel.js";
 import { splitTtsText } from "../../../features/tts/ttsText.js";
+import { applyLocale, resetLocaleForTests } from "../../../shared/i18n/index.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const INDEX_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
@@ -310,6 +311,7 @@ describe("ttsController", () => {
   afterEach(() => {
     ctx?.controller?.destroy();
     ctx = null;
+    resetLocaleForTests();
     document.body.innerHTML = "";
     vi.clearAllMocks();
     vi.restoreAllMocks();
@@ -358,6 +360,35 @@ describe("ttsController", () => {
     expect(dom.root.hidden).toBe(false);
     dom.close.click();
     expect(dom.root.hidden).toBe(true);
+  });
+
+  it("muestra etiquetas de idioma TTS no vacías y las actualiza al cambiar el locale", async () => {
+    ctx = setup();
+    const { dom } = ctx;
+    dom.toggle.click();
+    await flush();
+
+    const initialOptions = Array.from(dom.language.options);
+    expect(initialOptions.length).toBeGreaterThan(10);
+    expect(initialOptions.every((option) => option.textContent.trim().length > 0)).toBe(true);
+    expect(dom.language.querySelector('option[value="es-ES"]').textContent).toBe(
+      "Español (España)",
+    );
+    expect(dom.language.querySelector('option[value="es-MX"]').textContent).toBe(
+      "Español (México)",
+    );
+
+    applyLocale("en", { persist: false });
+
+    expect(dom.language.querySelector('option[value="es-ES"]').textContent).toBe(
+      "Spanish (Spain)",
+    );
+    expect(dom.language.querySelector('option[value="es-MX"]').textContent).toBe(
+      "Spanish (Mexico)",
+    );
+    expect(
+      Array.from(dom.language.options).every((option) => option.textContent.trim().length > 0),
+    ).toBe(true);
   });
 
   it("cambia idioma, voz, motor, voz del sistema y velocidad persistidos", async () => {
