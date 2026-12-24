@@ -1393,4 +1393,147 @@ describe("ttsController", () => {
       document.removeEventListener("kreader:page-sync", onPageSync);
     }
   });
+
+  it("en modo scroll narra la página PDF visible y no una página anterior", async () => {
+    const renderer = {
+      type: "pdf",
+      totalPages: 2,
+      isLoaded: () => true,
+      getCurrentPage: () => 1,
+      getPdfDoc: () => ({
+        numPages: 2,
+        getPage: async (pageNumber) => ({
+          getTextContent: async () => ({
+            items: [
+              {
+                str:
+                  pageNumber === 1
+                    ? "Contenido oculto de la página uno."
+                    : "Contenido visible de la página dos.",
+              },
+            ],
+          }),
+        }),
+      }),
+      getView: () => null,
+    };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    ctx = setup({ renderer, systemSpeaker, splitText: splitTtsText });
+    const { controller } = ctx;
+
+    const scroll = document.createElement("div");
+    scroll.id = "scroll-container";
+    scroll.innerHTML = `
+      <div id="scroll-page-1" data-page="1">
+        <div class="textLayer" data-page-number="1"><span id="pdf-old-page">Contenido oculto de la página uno.</span></div>
+      </div>
+      <div id="scroll-page-2" data-page="2">
+        <div class="textLayer" data-page-number="2"><span>Contenido visible de la página dos.</span></div>
+      </div>
+    `;
+    document.querySelector(".pdfviewer").appendChild(scroll);
+    const rect = (left, top, width, height) => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON() {
+        return this;
+      },
+    });
+    document.querySelector(".pdfviewer").getBoundingClientRect = () => rect(0, 0, 800, 600);
+    document.getElementById("scroll-page-1").getBoundingClientRect = () => rect(0, -750, 800, 600);
+    document.getElementById("scroll-page-2").getBoundingClientRect = () => rect(0, 0, 800, 600);
+
+    const selection = window.getSelection();
+    const staleRange = document.createRange();
+    staleRange.selectNodeContents(document.getElementById("pdf-old-page"));
+    selection.removeAllRanges();
+    selection.addRange(staleRange);
+    controller.setEngine("system");
+    try {
+      expect(await controller.play()).toBe(true);
+      await flush();
+      expect(controller.getState()).toMatchObject({
+        phase: "playing",
+        continuous: true,
+        source: { label: "Página 2 de 2", kind: "document" },
+      });
+      expect(speakPending[0].text).toBe("Contenido visible de la página dos.");
+      expect(speakPending[0].text).not.toContain("página uno");
+      controller.stop();
+    } finally {
+      selection.removeAllRanges();
+    }
+  });
+
+  it("en EPUB narra solo la página visible e ignora una selección de otra página", async () => {
+    const doc = document.implementation.createHTMLDocument("epub-visible");
+    doc.body.innerHTML = `
+      <p id="hidden-paragraph">Párrafo de otra página.</p>
+      <p id="visible-paragraph">Párrafo visible en pantalla.</p>
+    `;
+    const visibleParagraph = doc.getElementById("visible-paragraph");
+    const visibleRange = doc.createRange();
+    visibleRange.selectNodeContents(visibleParagraph);
+    const hiddenParagraph = doc.getElementById("hidden-paragraph");
+    const staleRange = doc.createRange();
+    staleRange.selectNodeContents(hiddenParagraph);
+    doc.getSelection = () => ({
+      isCollapsed: false,
+      rangeCount: 1,
+      getRangeAt: () => staleRange,
+      toString: () => "Párrafo de otra página.",
+    });
+
+    const renderer = {
+      type: "epub",
+      totalPages: 3,
+      isLoaded: () => true,
+      getCurrentPage: () => 1,
+      getVisibleRange: () => visibleRange,
+      getCurrentSection: () => 0,
+      getTotalSections: () => 1,
+      getNarrationLabel: () => "Sección 1 de 1",
+      getView: () => ({ renderer: { getContents: () => [{ doc }] } }),
+      getBook: () => ({ sections: [{}] }),
+      renderPage: vi.fn(),
+      goToNextSection: vi.fn(async () => false),
+    };
+    const speakPending = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            speakPending.push({ text, resolve });
+          }),
+      ),
+    });
+    ctx = setup({ renderer, systemSpeaker, splitText: splitTtsText });
+    const { controller } = ctx;
+    controller.setEngine("system");
+
+    expect(await controller.play()).toBe(true);
+    await flush();
+    expect(controller.getState()).toMatchObject({
+      phase: "playing",
+      continuous: true,
+      source: { label: "Sección 1 de 1", kind: "document" },
+    });
+    expect(speakPending[0].text).toBe("Párrafo visible en pantalla.");
+    expect(speakPending[0].text).not.toContain("otra página");
+    controller.stop();
+  });
 });

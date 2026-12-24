@@ -39,6 +39,7 @@ import { createTtsVoiceCache } from "./ttsVoiceCache.js";
 import { createTtsWorkerClient } from "./ttsWorkerClient.js";
 import { createTtsPlayer } from "./ttsPlayer.js";
 import { createSystemSpeaker } from "./ttsSystemSpeaker.js";
+import { getSelectionRange, isSelectionVisibleForRenderer } from "./ttsVisibility.js";
 import { saveActiveReadingProgress } from "../../shared/storage/readingProgress.js";
 import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
@@ -502,10 +503,7 @@ export function createTtsController({
   function getSelectionRangeFromScope(scope) {
     try {
       const selection = scope?.getSelection?.() || scope?.defaultView?.getSelection?.() || null;
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null;
-      const range = selection.getRangeAt(0);
-      if (!range || range.collapsed) return null;
-      return range.cloneRange?.() || range;
+      return getSelectionRange(selection);
     } catch {
       return null;
     }
@@ -516,10 +514,15 @@ export function createTtsController({
       const contents = renderer?.getView?.()?.renderer?.getContents?.() || [];
       for (const content of contents) {
         const range = getSelectionRangeFromScope(content?.doc);
-        if (range) return range;
+        if (!range) continue;
+        if (!isSelectionVisibleForRenderer(renderer, range)) continue;
+        return range;
       }
     }
-    return getSelectionRangeFromScope(globalThis);
+    const range = getSelectionRangeFromScope(globalThis);
+    if (!range) return null;
+    if (!isSelectionVisibleForRenderer(renderer, range)) return null;
+    return range;
   }
 
   function getRangeText(range) {
@@ -726,6 +729,25 @@ export function createTtsController({
       }
       return null;
     }
+  }
+
+  let previewRefreshTimer = null;
+
+  function schedulePreviewRefresh() {
+    if (!state.open || state.phase !== "idle") return;
+    if (previewRefreshTimer != null) clearTimeout(previewRefreshTimer);
+    previewRefreshTimer = setTimeout(() => {
+      previewRefreshTimer = null;
+      if (state.open && state.phase === "idle") void refreshSourcePreview();
+    }, 120);
+  }
+
+  function onPageSync() {
+    schedulePreviewRefresh();
+  }
+
+  function onDocumentScroll() {
+    schedulePreviewRefresh();
   }
 
   function clearResumeGate() {
@@ -1651,6 +1673,8 @@ export function createTtsController({
   elements.download?.addEventListener("click", onDownloadClick);
   elements.clearCache?.addEventListener("click", onClearCacheClick);
   document.addEventListener("keydown", onDocumentKeyDown);
+  document.addEventListener("kreader:page-sync", onPageSync);
+  document.addEventListener("scroll", onDocumentScroll, true);
   unsubscribeVoices = systemSpeaker.addVoicesChangedListener?.(onVoicesChanged) || (() => {});
 
   const unsubscribeLocale = onLocaleChanged(() => {
@@ -1706,6 +1730,10 @@ export function createTtsController({
     destroy() {
       haltPlayback();
       sourceSeq += 1;
+      if (previewRefreshTimer != null) {
+        clearTimeout(previewRefreshTimer);
+        previewRefreshTimer = null;
+      }
       unsubscribeLocale?.();
       unsubscribeVoices?.();
       toggleButton?.removeEventListener("click", onToggleClick);
@@ -1722,6 +1750,8 @@ export function createTtsController({
       elements.download?.removeEventListener("click", onDownloadClick);
       elements.clearCache?.removeEventListener("click", onClearCacheClick);
       document.removeEventListener("keydown", onDocumentKeyDown);
+      document.removeEventListener("kreader:page-sync", onPageSync);
+      document.removeEventListener("scroll", onDocumentScroll, true);
       try {
         workerClient.terminate?.();
       } catch {

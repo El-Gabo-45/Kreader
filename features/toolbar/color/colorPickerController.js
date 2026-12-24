@@ -29,6 +29,7 @@ export function createColorPickerController({ inputs }) {
   }
 
   function initColoris() {
+    if (typeof Coloris !== "function") return;
     Coloris({
       el: ".toolbar__popup__customcolor-input",
       theme: "pill",

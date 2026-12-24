@@ -5,6 +5,7 @@ import {
   findFragmentRange,
   findSelectionStartIndex,
   sliceTextMap,
+  sliceTextMapByRange,
 } from "../../../features/tts/ttsTextMap.js";
 
 describe("ttsTextMap", () => {
@@ -70,5 +71,31 @@ describe("ttsTextMap", () => {
     const sliced = sliceTextMap(map, start);
     expect(sliced.text).toBe("parte.");
     expect(sliced.positions).toHaveLength(sliced.text.length);
+  });
+
+  it("recorta el mapa al rango DOM visible y descarta texto fuera de ese rango", () => {
+    document.body.innerHTML = `
+      <div class="textLayer">
+        <p id="visible">Texto visible de la página actual.</p>
+        <p id="hidden">Texto de otra página que no debe narrarse.</p>
+      </div>
+    `;
+    const visible = document.getElementById("visible");
+    const range = document.createRange();
+    range.selectNodeContents(visible);
+
+    const map = buildDomTextMap(document.querySelector(".textLayer"));
+    const sliced = sliceTextMapByRange(map, range);
+
+    expect(sliced).not.toBeNull();
+    expect(sliced.text).toBe("Texto visible de la página actual.");
+    expect(sliced.text).not.toContain("otra página");
+    expect(sliced.positions).toHaveLength(sliced.text.length);
+    expect(sliced.positions.every((pos) => pos.node && visible.contains(pos.node))).toBe(true);
+
+    const outside = document.createRange();
+    outside.setStart(document.getElementById("hidden").firstChild, 0);
+    outside.collapse(true);
+    expect(sliceTextMapByRange(map, outside)).toBeNull();
   });
 });

@@ -201,7 +201,7 @@ describe("i18n", () => {
     }
   });
 
-  it("index.html mantiene accesibilidad, semántica y carga local sin Coloris", () => {
+  it("index.html mantiene accesibilidad, semántica y Coloris local sin CDN", () => {
     const doc = new DOMParser().parseFromString(INDEX_HTML, "text/html");
     expect(doc.documentElement.lang).toBe("es");
     expect(doc.querySelectorAll("h1")).toHaveLength(0);
@@ -214,7 +214,8 @@ describe("i18n", () => {
     expect(doc.querySelector("#dictionary-file-input").hidden).toBe(true);
     expect(doc.querySelector("#opds-catalog-file-input").hidden).toBe(true);
     expect(doc.querySelector("#settings-locale-select")).not.toBeNull();
-    expect(INDEX_HTML).not.toContain("coloris");
+    expect(INDEX_HTML).toContain('href="./vendor/coloris/coloris.min.css"');
+    expect(INDEX_HTML).toContain('src="./vendor/coloris/coloris.min.js"');
     expect(INDEX_HTML).not.toContain("cdn.jsdelivr.net");
     expect(INDEX_HTML).not.toContain("unpkg.com");
     expect(INDEX_HTML).not.toMatch(/<script[^>]*\bdefer\b/i);

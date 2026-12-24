@@ -582,6 +582,9 @@ export async function createEpubRenderer({
     } else {
       return false;
     }
+    if (view.lastLocation?.range?.startContainer) {
+      lastVisibleRange = view.lastLocation.range;
+    }
     return currentSection !== before;
   }
 
@@ -622,10 +625,17 @@ export async function createEpubRenderer({
 
     getCurrentPage: () => getCurrentPageNow(),
     getVisibleRange: () => {
-      const range = lastVisibleRange || view.lastLocation?.range || null;
-      if (!range?.startContainer || !range?.endContainer) return null;
-      if (range.startContainer.isConnected === false) return null;
-      return range;
+      for (const range of [lastVisibleRange, view.lastLocation?.range]) {
+        if (!range?.startContainer || !range?.endContainer) continue;
+        if (
+          range.startContainer.isConnected === false ||
+          range.endContainer.isConnected === false
+        ) {
+          continue;
+        }
+        return range;
+      }
+      return null;
     },
     getCurrentSection: () => currentSection,
     getTotalSections: () => totalSections,

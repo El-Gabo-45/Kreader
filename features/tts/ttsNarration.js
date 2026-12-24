@@ -15,7 +15,9 @@ import {
   findFragmentRange,
   findSelectionStartIndex,
   sliceTextMap,
+  sliceTextMapByRange,
 } from "./ttsTextMap.js";
+import { getVisibleRangeForRenderer, resolvePdfPage } from "./ttsVisibility.js";
 import {
   extractEpubSectionText,
   extractPdfPageText,
@@ -33,6 +35,10 @@ export function getNarrationTotalPages(renderer) {
 }
 
 export function getNarrationPage(renderer) {
+  if (renderer && !isEpubRenderer(renderer)) {
+    const page = resolvePdfPage(renderer);
+    return Number.isFinite(page) && page > 0 ? Math.round(page) : 1;
+  }
   const page = Number(renderer?.getCurrentPage?.());
   return Number.isFinite(page) && page > 0 ? Math.round(page) : 1;
 }
@@ -145,7 +151,11 @@ export async function createNarrationChunk(
   let map = null;
   if (isEpubRenderer(renderer)) {
     map = buildEpubMap(renderer);
-    if (!map || !map.text) {
+    const visibleRange = getVisibleRangeForRenderer(renderer);
+    if (visibleRange) {
+      const visibleMap = map ? sliceTextMapByRange(map, visibleRange) : null;
+      map = visibleMap || createPlainTextMap("", map?.doc || null);
+    } else if (!map || !map.text) {
       const text = await extractEpubSectionText(renderer);
       map = createPlainTextMap(
         text,

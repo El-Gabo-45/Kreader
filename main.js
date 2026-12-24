@@ -36,6 +36,7 @@ import {
   setScale as setPdfPageScale,
 } from "./features/pdf/pageRenderer.js";
 import { initI18n, t } from "./shared/i18n/index.js";
+import { resolveInitialView } from "./shared/startup/initialViewController.js";
 
 initI18n();
 
@@ -128,6 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     getCurrentPage: () => rendererProxy._impl?.getCurrentPage?.() ?? 1,
     setCurrentPage: (...args) => rendererProxy._impl?.setCurrentPage?.(...args),
+    getVisibleRange: () => rendererProxy._impl?.getVisibleRange?.() ?? null,
     getCurrentRotation: () => rendererProxy._impl?.getCurrentRotation?.() ?? 0,
     getPdfDoc: () => rendererProxy._impl?.getPdfDoc?.() ?? null,
     getPdfUrl: () => rendererProxy._impl?.getPdfUrl?.() ?? null,
@@ -369,12 +371,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // Si hay un documento previo, se retoma directamente por donde se dejó.
   // La biblioteca solo es la pantalla inicial cuando todavía no hay lectura.
-  const lastDocument = await loadLastDocument();
-  if (lastDocument?.file && !manualOpenRequested) {
-    const restored = await loadDocument(lastDocument.file, { silent: true, persist: false });
-    if (restored && !manualOpenRequested) return;
-  }
-  if (!manualOpenRequested) await libraryController.open();
+  await resolveInitialView({
+    loadLastDocument,
+    loadDocument: (file) => loadDocument(file, { silent: true, persist: false }),
+    openLibrary: () => libraryController.open(),
+    isManualOpen: () => manualOpenRequested,
+  });
 });
 
 function isEpubFile(file) {

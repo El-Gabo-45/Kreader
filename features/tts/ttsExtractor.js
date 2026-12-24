@@ -5,6 +5,13 @@
 
 import { normalizeTtsText } from "./ttsText.js";
 import { t } from "../../shared/i18n/index.js";
+import { buildDomTextMap, sliceTextMapByRange } from "./ttsTextMap.js";
+import {
+  getSelectionRange,
+  getVisibleRangeForRenderer,
+  isSelectionVisibleForRenderer,
+  resolvePdfPage,
+} from "./ttsVisibility.js";
 
 const BLOCK_TAGS = new Set([
   "address",
@@ -127,7 +134,10 @@ export function getEpubSelectionText(renderer) {
     const selection =
       doc?.getSelection?.() || doc?.defaultView?.getSelection?.() || doc?.getSelection?.();
     const text = selection?.toString?.() || "";
-    if (text.trim()) return text;
+    if (!text.trim()) continue;
+    const range = getSelectionRange(selection);
+    if (range && !isSelectionVisibleForRenderer(renderer, range)) continue;
+    return text;
   }
   return "";
 }
@@ -139,7 +149,17 @@ export function getSelectionText(renderer, scope = globalThis) {
   }
   try {
     const selection = scope?.getSelection?.();
-    return selection?.toString?.() || "";
+    const text = selection?.toString?.() || "";
+    if (!text.trim()) return "";
+    const range = getSelectionRange(selection);
+    if (
+      range &&
+      !isEpubRenderer(renderer) &&
+      !isSelectionVisibleForRenderer(renderer, range, scope)
+    ) {
+      return "";
+    }
+    return text;
   } catch {
     return "";
   }
@@ -148,7 +168,7 @@ export function getSelectionText(renderer, scope = globalThis) {
 export async function extractPdfPageText(renderer, pageNumber = null) {
   const pdfDoc = renderer?.getPdfDoc?.();
   if (!pdfDoc || typeof pdfDoc.getPage !== "function") return "";
-  const current = Number(renderer?.getCurrentPage?.() || 1);
+  const current = resolvePdfPage(renderer);
   const requested = Number(pageNumber || current);
   const total = Number(pdfDoc.numPages) || requested;
   const pageIndex = Math.min(Math.max(1, Math.floor(requested)), Math.max(1, total));
@@ -157,7 +177,17 @@ export async function extractPdfPageText(renderer, pageNumber = null) {
   return joinPdfTextItems(content?.items || []);
 }
 
+function extractDocumentMapText(doc, visibleRange = null) {
+  if (!doc) return "";
+  if (!visibleRange) return extractHtmlText(doc.body || doc.documentElement || doc);
+  const map = buildDomTextMap(doc.body || doc.documentElement || doc, { doc });
+  const sliced = sliceTextMapByRange(map, visibleRange);
+  return sliced?.text ? normalizeExtractedText(sliced.text) : "";
+}
+
 export async function extractEpubSectionText(renderer) {
+  const visibleRange = getVisibleRangeForRenderer(renderer);
+  const rangeDoc = visibleRange?.startContainer?.ownerDocument || null;
   const view = renderer?.getView?.();
   const contents = view?.renderer?.getContents?.() || [];
   const seen = new Set();
@@ -166,11 +196,12 @@ export async function extractEpubSectionText(renderer) {
     const doc = content?.doc;
     if (!doc || seen.has(doc)) continue;
     seen.add(doc);
-    const text = extractHtmlText(doc.body || doc.documentElement || doc);
+    if (rangeDoc && doc !== rangeDoc) continue;
+    const text = extractDocumentMapText(doc, visibleRange);
     if (text) parts.push(text);
   }
 
-  if (parts.length === 0) {
+  if (parts.length === 0 && !visibleRange) {
     const sectionIndex =
       typeof renderer?.getCurrentSection === "function"
         ? Math.max(0, Number(renderer.getCurrentSection()) || 0)
@@ -188,6 +219,9 @@ export async function extractEpubSectionText(renderer) {
         if (text) parts.push(text);
       }
     }
+  } else if (parts.length === 0 && visibleRange && rangeDoc) {
+    const text = extractDocumentMapText(rangeDoc, visibleRange);
+    if (text) parts.push(text);
   }
 
   return normalizeExtractedText(parts.join("\n\n"));
@@ -232,7 +266,7 @@ export async function captureTtsSource(renderer, scope = globalThis) {
 
   const pdfDoc = renderer.getPdfDoc?.();
   if (!pdfDoc) return { text: "", label: "", kind: "none" };
-  const page = Number(renderer.getCurrentPage?.() || 1);
+  const page = resolvePdfPage(renderer, scope);
   const total = Math.max(1, Number(pdfDoc.numPages) || 1);
   const text = await extractPdfPageText(renderer, page);
   return {

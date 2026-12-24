@@ -233,4 +233,105 @@ describe("ttsExtractor", () => {
       kind: "document",
     });
   });
+
+  it("lee la página PDF visible en modo scroll e ignora selecciones de otra página", async () => {
+    const rect = (left, top, width, height) => ({
+      left,
+      top,
+      width,
+      height,
+      right: left + width,
+      bottom: top + height,
+      x: left,
+      y: top,
+      toJSON() {
+        return this;
+      },
+    });
+    document.body.innerHTML = `
+      <div class="toolbar"><input class="toolbar__input--page" value="1" /></div>
+      <div class="pdfviewer">
+        <div id="scroll-container">
+          <div id="scroll-page-1" data-page="1">
+            <div class="textLayer" data-page-number="1">
+              <span id="stale-selection-text">Página uno seleccionada antes.</span>
+            </div>
+          </div>
+          <div id="scroll-page-2" data-page="2">
+            <div class="textLayer" data-page-number="2">
+              <span>Página dos visible ahora.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.querySelector(".pdfviewer").getBoundingClientRect = () => rect(0, 0, 800, 600);
+    document.getElementById("scroll-page-1").getBoundingClientRect = () => rect(0, -750, 800, 600);
+    document.getElementById("scroll-page-2").getBoundingClientRect = () => rect(0, 0, 800, 600);
+
+    const getPage = vi.fn(async (pageNumber) => ({
+      getTextContent: async () => ({ items: [{ str: `Contenido de página ${pageNumber}.` }] }),
+    }));
+    const renderer = {
+      type: "pdf",
+      isLoaded: () => true,
+      getCurrentPage: () => 1,
+      getPdfDoc: () => ({ numPages: 2, getPage }),
+    };
+
+    const selection = window.getSelection();
+    const range = document.createRange();
+    range.selectNodeContents(document.getElementById("stale-selection-text"));
+    selection.removeAllRanges();
+    selection.addRange(range);
+    try {
+      expect(getSelectionText(renderer)).toBe("");
+      expect(await captureTtsSource(renderer)).toEqual({
+        text: "Contenido de página 2.",
+        label: "Página 2 de 2",
+        kind: "document",
+      });
+      expect(getPage).toHaveBeenCalledWith(2);
+    } finally {
+      selection.removeAllRanges();
+    }
+  });
+
+  it("limita el texto EPUB a la página visible e ignora selecciones fuera de ella", async () => {
+    const doc = new DOMParser().parseFromString(
+      "<html><body><p id='oculto'>Párrafo de otra página.</p><p id='visible'>Párrafo visible en pantalla.</p></body></html>",
+      "text/html",
+    );
+    const visibleParagraph = doc.getElementById("visible");
+    const visibleRange = doc.createRange();
+    visibleRange.selectNodeContents(visibleParagraph);
+    const staleParagraph = doc.getElementById("oculto");
+    const staleRange = doc.createRange();
+    staleRange.selectNodeContents(staleParagraph);
+    doc.getSelection = () => ({
+      isCollapsed: false,
+      rangeCount: 1,
+      getRangeAt: () => staleRange,
+      toString: () => "Párrafo de otra página.",
+    });
+
+    const renderer = {
+      type: "epub",
+      isLoaded: () => true,
+      totalPages: 5,
+      getCurrentPage: () => 3,
+      getVisibleRange: () => visibleRange,
+      getNarrationLabel: () => "Sección 2 de 5",
+      getView: () => ({ renderer: { getContents: () => [{ doc }] } }),
+      getBook: () => ({ sections: [] }),
+    };
+
+    expect(getEpubSelectionText(renderer)).toBe("");
+    expect(await extractEpubSectionText(renderer)).toBe("Párrafo visible en pantalla.");
+    expect(await captureTtsSource(renderer, { getSelection: () => null })).toEqual({
+      text: "Párrafo visible en pantalla.",
+      label: "Sección 2 de 5",
+      kind: "document",
+    });
+  });
 });
