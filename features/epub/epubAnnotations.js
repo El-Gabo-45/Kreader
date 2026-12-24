@@ -7,6 +7,7 @@ import {
 import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry.js";
 import { t } from "../../shared/i18n/index.js";
 import { getSelectionPopup, hideSelectionPopup } from "../annotations/selectionPopup.js";
+import { searchTextInPopup } from "./epubSearch.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAX_EXCERPT_LENGTH = 200;
@@ -222,10 +223,12 @@ export function setupEpubAnnotations({
   }
 
   function getAnnotations() {
-    return Array.from(annotations.values()).map((annotation) => ({
-      ...annotation,
-      chapter: annotation.chapter ?? resolveChapterLabel(view, annotation.index),
-    }));
+    return Array.from(annotations.values())
+      .filter((annotation) => annotation.source !== "search")
+      .map((annotation) => ({
+        ...annotation,
+        chapter: annotation.chapter ?? resolveChapterLabel(view, annotation.index),
+      }));
   }
 
   function findAnnotation(target) {
@@ -329,12 +332,17 @@ export function setupEpubAnnotations({
       if (!payload) return;
       const popup = getSelectionPopup();
       popupOwnerDoc = doc;
+      const canSearch = Boolean(
+        document.querySelector(".toolbar__button--search:not(:disabled)") &&
+        document.querySelector(".toolbar__popup__search-input"),
+      );
       popup.show({
         key: payload.cfi,
         text: payload.text,
         rect: payload.rect,
         onHighlight: (color) => applyPayload(payload, "highlight", color),
         onUnderline: (color) => applyPayload(payload, "underline", color),
+        onSearch: canSearch ? () => searchTextInPopup(payload.excerpt) : undefined,
         onDictionary:
           typeof onDictionaryLookup === "function"
             ? () => onDictionaryLookup(payload.text || payload.excerpt, payload.rect)
@@ -542,10 +550,72 @@ export function setupEpubAnnotations({
     }
   }
 
+  /**
+   * Añade anotaciones ya normalizadas (por ejemplo, resultados de búsqueda)
+   * y las dibuja en el overlay del libro. Devuelve las que se han aceptado.
+   */
+  function addAnnotations(rawList, { notify = true } = {}) {
+    if (destroyed || !Array.isArray(rawList)) return [];
+    const added = [];
+    for (const raw of rawList) {
+      const annotation = normalizeInitialAnnotation(raw);
+      if (!annotation) continue;
+      const existing = annotations.get(annotation.cfi);
+      // Una búsqueda nunca debe pisar una anotación guardada por la persona.
+      if (annotation.source === "search" && existing && existing.source !== "search") continue;
+      annotations.set(annotation.cfi, annotation);
+      added.push(annotation);
+    }
+    if (!added.length) return added;
+
+    if (view.isFixedLayout) {
+      for (const [index, doc] of docsByIndex) {
+        paintFixedAnnotations(doc, index, annotations, view);
+      }
+    } else {
+      for (const annotation of added) applyReflowAnnotation(annotation);
+    }
+    if (notify) notifyChange();
+    return added;
+  }
+
+  /**
+   * Elimina únicamente las anotaciones efímeras de búsqueda, sin tocar las
+   * anotaciones guardadas ni las creadas por la persona.
+   */
+  function removeSearchAnnotations({ notify = true } = {}) {
+    if (destroyed) return 0;
+    const removed = [];
+    for (const [cfi, annotation] of Array.from(annotations.entries())) {
+      if (annotation.source !== "search") continue;
+      annotations.delete(cfi);
+      removed.push(annotation);
+      try {
+        const result = view.deleteAnnotation?.({ value: cfi });
+        result?.catch?.(() => {});
+      } catch {
+        // Si la sección aún no está cargada, basta con quitarla del mapa.
+      }
+    }
+    if (!removed.length) return 0;
+
+    if (view.isFixedLayout) {
+      for (const [index, doc] of docsByIndex) {
+        paintFixedAnnotations(doc, index, annotations, view);
+      }
+    } else {
+      scheduleRefresh();
+    }
+    if (notify) notifyChange();
+    return removed.length;
+  }
+
   return {
     annotations,
     refresh: refreshAnnotations,
     getAnnotations,
+    addAnnotations,
+    removeSearchAnnotations,
     removeAnnotation,
     goToAnnotation,
     destroy() {

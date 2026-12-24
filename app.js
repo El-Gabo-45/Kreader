@@ -8,7 +8,7 @@ import { initRotation } from "./features/viewer/rotationController.js";
 import { initColorSelection } from "./features/toolbar/color/colorSelectionController.js";
 import { initSelection } from "./features/annotations/index.js";
 import { initAnnotationPanel } from "./features/annotations/annotationPanel.js";
-import { initSearch } from "./features/search/searchController.js";
+import { initDocumentSearch } from "./features/epub/epubSearch.js";
 import { initTheme } from "./features/viewer/themeController.js";
 import { initAddImage } from "./features/media/addImageController.js";
 import { initPresentation } from "./features/viewer/presentationController.js";
@@ -50,7 +50,7 @@ export async function initApp({
   createToolbarController(dom.toolbar);
   createColorPickerController({ inputs: dom.colorInputs });
 
-  initSearch({ textLayer: dom.textLayer });
+  initDocumentSearch({ pdf, textLayer: dom.textLayer });
   initZoom({ pdf });
   const pageController = initPageController({ pdf, totalPages: pdf.totalPages });
   initSidebarMenu({ pdf, pageController });

@@ -52,6 +52,8 @@ export function createLibraryController({
   root,
   toggleButton = document.querySelector(".toolbar__button--library"),
   onOpenBook = null,
+  onOpen = null,
+  onClose = null,
   autoRefresh = true,
   autoRefreshIntervalMs = 60000,
   now = () => Date.now(),
@@ -1436,6 +1438,11 @@ export function createLibraryController({
     root.hidden = false;
     toggleButton?.setAttribute("aria-expanded", "true");
     closeMenu();
+    try {
+      onOpen?.();
+    } catch (error) {
+      console.warn(t("library.openFailed"), error);
+    }
     setStatus(t("library.loading"), true);
     try {
       await reloadState();
@@ -1476,6 +1483,11 @@ export function createLibraryController({
     view.sourcesOpen = false;
     dragDepth = 0;
     elements.dropOverlay?.classList.remove("library-drop-overlay--visible");
+    try {
+      onClose?.();
+    } catch (error) {
+      console.warn(t("library.closeFailed"), error);
+    }
   }
 
   function toggle() {

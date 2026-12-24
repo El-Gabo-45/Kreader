@@ -10,7 +10,9 @@ import { setScrollMode } from "./shared/state/scrollModeState.js";
 import {
   clearLastDocument,
   loadLastDocument,
+  loadLastView,
   saveLastDocument,
+  saveLastView,
 } from "./shared/storage/documentStore.js";
 import {
   clearActiveDocument,
@@ -151,6 +153,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     getView: () => rendererProxy._impl?.getView?.() ?? null,
     goTo: (...args) => rendererProxy._impl?.goTo?.(...args),
     getCfi: () => rendererProxy._impl?.getCfi?.() ?? null,
+    search: (...args) => rendererProxy._impl?.search?.(...args),
+    clearSearch: (...args) => rendererProxy._impl?.clearSearch?.(...args),
+    searchNext: (...args) => rendererProxy._impl?.searchNext?.(...args),
+    searchPrev: (...args) => rendererProxy._impl?.searchPrev?.(...args),
+    getSearchState: () => rendererProxy._impl?.getSearchState?.() ?? null,
+    getSearchMatches: () => rendererProxy._impl?.getSearchMatches?.() ?? [],
+    highlightSearchMatches: (...args) => rendererProxy._impl?.highlightSearchMatches?.(...args),
+    underlineSearchMatches: (...args) => rendererProxy._impl?.underlineSearchMatches?.(...args),
   };
 
   async function loadDocument(file, { silent = false, persist = true } = {}) {
@@ -212,7 +222,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           onDictionaryLookup: lookupDictionaryFromSelection,
           onSpeakSelection: speakSelection,
           onAnnotationsChange: (list) => {
-            saveAnnotations(file, "epub", list);
+            saveAnnotations(
+              file,
+              "epub",
+              Array.isArray(list)
+                ? list.filter((annotation) => annotation?.source !== "search")
+                : list,
+            );
             document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
           },
           onRelocate: ({ page, total, cfi, fraction }) => {
@@ -293,6 +309,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
 
       if (persist) await saveLastDocument({ file, docType });
+      await saveLastView("document");
       void libraryController?.notifyDocumentOpened?.(file).catch(() => {});
       return true;
     } catch (err) {
@@ -312,6 +329,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     onOpenBook: async (file) => {
       manualOpenRequested = true;
       return loadDocument(file);
+    },
+    onOpen: () => {
+      void saveLastView("library");
+    },
+    onClose: () => {
+      void saveLastView(currentDoc ? "document" : "library");
     },
   });
   libraryController = library.controller;
@@ -373,6 +396,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // La biblioteca solo es la pantalla inicial cuando todavía no hay lectura.
   await resolveInitialView({
     loadLastDocument,
+    loadLastView,
     loadDocument: (file) => loadDocument(file, { silent: true, persist: false }),
     openLibrary: () => libraryController.open(),
     isManualOpen: () => manualOpenRequested,
@@ -430,7 +454,6 @@ const PDF_ONLY_CONTROLS = [
   [".toolbar__button--strikeout", "toolbar.disabledPdfOnly"],
   [".toolbar__button--add-image", "toolbar.disabledPdfOnly"],
   [".toolbar__button--signature", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--search", "toolbar.disabledPdfOnly"],
 ];
 
 function togglePdfOnlyControls(enabled) {

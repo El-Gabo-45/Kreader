@@ -3,6 +3,8 @@ const DB_NAME = "kreader-documents";
 const DB_VERSION = 1;
 const STORE_NAME = "documents";
 const LAST_DOCUMENT_KEY = "last-document";
+const LAST_VIEW_KEY = "last-view";
+const LAST_VIEW_VALUES = new Set(["library", "document"]);
 
 let databasePromise = null;
 
@@ -110,6 +112,52 @@ export async function clearLastDocument() {
   if (!hasIndexedDb()) return false;
   try {
     await runRequest("readwrite", (store) => store.delete(LAST_DOCUMENT_KEY));
+    return true;
+  } catch (error) {
+    console.warn(t("documents.clearFailed"), error);
+    return false;
+  }
+}
+
+
+export async function saveLastView(view) {
+  const normalized = String(view || "").trim().toLowerCase();
+  if (!LAST_VIEW_VALUES.has(normalized)) return false;
+  try {
+    await runRequest("readwrite", (store) =>
+      store.put(
+        {
+          view: normalized,
+          savedAt: Date.now(),
+        },
+        LAST_VIEW_KEY,
+      ),
+    );
+    return true;
+  } catch (error) {
+    console.warn(t("documents.saveFailed"), error);
+    return false;
+  }
+}
+
+export async function loadLastView() {
+  if (!hasIndexedDb()) return null;
+  try {
+    const record = await runRequest("readonly", (store) => store.get(LAST_VIEW_KEY));
+    if (!record) return null;
+    const value = typeof record === "string" ? record : record.view;
+    const normalized = String(value || "").trim().toLowerCase();
+    return LAST_VIEW_VALUES.has(normalized) ? normalized : null;
+  } catch (error) {
+    console.warn(t("documents.loadFailed"), error);
+    return null;
+  }
+}
+
+export async function clearLastView() {
+  if (!hasIndexedDb()) return false;
+  try {
+    await runRequest("readwrite", (store) => store.delete(LAST_VIEW_KEY));
     return true;
   } catch (error) {
     console.warn(t("documents.clearFailed"), error);

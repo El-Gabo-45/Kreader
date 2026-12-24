@@ -7,12 +7,71 @@
 import { t } from "../../shared/i18n/index.js";
 
 import { getPdfjsLib, getPdfResourceUrls } from "../pdf/document.js";
+import { createEpubPageMeasurer } from "../epub/epubPageMeasurer.js";
+import { getTotalPageCount } from "../epub/epubPagination.js";
 import {
   extractBookMetadata,
   getDocTypeForFormat,
   getFormatForFileName,
   normalizeMetadataValue,
 } from "./libraryModel.js";
+
+function defaultEpubMeasureLayout() {
+  const viewportWidth = Number(globalThis.innerWidth) || 1024;
+  const viewportHeight = Number(globalThis.innerHeight) || 768;
+  return {
+    width: Math.max(320, Math.min(viewportWidth, 1600)),
+    height: Math.max(320, Math.min(viewportHeight, 1600)),
+  };
+}
+
+async function measureEpubSectionPages(
+  sections,
+  {
+    createMeasurer = createEpubPageMeasurer,
+    measureLayout = null,
+    fontSize = 100,
+    fallback = null,
+  } = {},
+) {
+  if (!Array.isArray(sections) || !sections.length) return fallback;
+  if (typeof document === "undefined" || typeof createMeasurer !== "function") {
+    return fallback ?? sections.length;
+  }
+
+  let measurer = null;
+  try {
+    const layout = measureLayout || defaultEpubMeasureLayout();
+    measurer = createMeasurer({ ...layout, fontSize });
+    if (!measurer || typeof measurer.measure !== "function") {
+      return fallback ?? sections.length;
+    }
+
+    const counts = [];
+    for (const section of sections) {
+      let count = null;
+      try {
+        count = await measurer.measure(section);
+      } catch (error) {
+        count = null;
+      }
+      counts.push(Number.isFinite(count) && count > 0 ? Math.round(count) : null);
+    }
+    return getTotalPageCount(counts, sections, sections.length);
+  } catch (error) {
+    return fallback ?? sections.length;
+  } finally {
+    try {
+      measurer?.release?.();
+    } finally {
+      try {
+        measurer?.destroy?.();
+      } catch {
+        // ignorar errores al liberar el medidor
+      }
+    }
+  }
+}
 
 function defaultCreateCanvas() {
   if (typeof document === "undefined") throw new Error(t("library.noDocument"));
@@ -114,15 +173,32 @@ export async function inspectPdfFile(
   }
 }
 
-export async function inspectEpubFile(file, { makeBookImpl = null } = {}) {
+export async function inspectEpubFile(
+  file,
+  {
+    makeBookImpl = null,
+    createMeasurer = createEpubPageMeasurer,
+    measureLayout = null,
+    fontSize = 100,
+  } = {},
+) {
   const makeBook = makeBookImpl || (await import("foliate-js/view.js")).makeBook;
   const book = await makeBook(file);
 
   try {
     const metadata = extractBookMetadata(book?.metadata || {}, { fileName: file.name });
     let totalPages = null;
-    if (Array.isArray(book?.sections) && book.sections.length) {
-      totalPages = book.sections.length;
+    const sections = Array.isArray(book?.sections) ? book.sections.filter(Boolean) : [];
+    if (sections.length) {
+      const isFixedLayout = book?.rendition?.layout === "pre-paginated";
+      totalPages = isFixedLayout
+        ? sections.length
+        : await measureEpubSectionPages(sections, {
+            createMeasurer,
+            measureLayout,
+            fontSize,
+            fallback: sections.length,
+          });
     } else if (Array.isArray(book?.spine) && book.spine.length) {
       totalPages = book.spine.length;
     }
