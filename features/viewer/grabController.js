@@ -146,7 +146,18 @@ function enableGrab({ pdf, pdfviewer, isEpubMode }) {
     const threshold = Math.min(120, Math.max(48, size * 0.12));
     if (distance < threshold) return;
 
-    const action = horizontal ? (dx < 0 ? "next" : "prev") : dy < 0 ? "next" : "prev";
+    const rtl = Boolean(pdf?.isRtl?.() || pdf?.getReadingDirection?.() === "rtl");
+    const action = horizontal
+      ? rtl
+        ? dx > 0
+          ? "next"
+          : "prev"
+        : dx < 0
+          ? "next"
+          : "prev"
+      : dy < 0
+        ? "next"
+        : "prev";
     try {
       const result = pdf?.[action]?.();
       if (result && typeof result.catch === "function") {

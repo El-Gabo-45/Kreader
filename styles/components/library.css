@@ -12,6 +12,15 @@
   min-width: 0;
 }
 
+body.library-open .toolbar {
+  display: none;
+}
+
+body.library-open .settings-panel {
+  top: 0.65rem;
+  max-height: calc(100vh - 1.3rem);
+}
+
 .library-view {
   --library-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
   position: absolute;

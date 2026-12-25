@@ -7,6 +7,7 @@
 import { t } from "../../shared/i18n/index.js";
 
 import { getPdfjsLib, getPdfResourceUrls } from "../pdf/document.js";
+import { resolveEpubDirection } from "../epub/epubDirection.js";
 import { createEpubPageMeasurer } from "../epub/epubPageMeasurer.js";
 import { getTotalPageCount } from "../epub/epubPagination.js";
 import {
@@ -17,11 +18,28 @@ import {
 } from "./libraryModel.js";
 
 function defaultEpubMeasureLayout() {
-  const viewportWidth = Number(globalThis.innerWidth) || 1024;
-  const viewportHeight = Number(globalThis.innerHeight) || 768;
+  let width = 0;
+  let height = 0;
+  if (typeof document !== "undefined") {
+    for (const selector of ["#epub-viewer", ".pdfviewer", ".content-area"]) {
+      const node = document.querySelector?.(selector);
+      const rect = node?.getBoundingClientRect?.();
+      const rectWidth = Number(rect?.width) || 0;
+      const rectHeight = Number(rect?.height) || 0;
+      if (rectWidth >= 320 && rectHeight >= 320) {
+        width = rectWidth;
+        height = rectHeight;
+        break;
+      }
+    }
+  }
+  if (!width || !height) {
+    width = Number(globalThis.innerWidth) || 1024;
+    height = Number(globalThis.innerHeight) || 768;
+  }
   return {
-    width: Math.max(320, Math.min(viewportWidth, 1600)),
-    height: Math.max(320, Math.min(viewportHeight, 1600)),
+    width: Math.max(320, Math.min(Math.round(width), 1600)),
+    height: Math.max(320, Math.min(Math.round(height), 1600)),
   };
 }
 
@@ -31,6 +49,7 @@ async function measureEpubSectionPages(
     createMeasurer = createEpubPageMeasurer,
     measureLayout = null,
     fontSize = 100,
+    rtl = false,
     fallback = null,
   } = {},
 ) {
@@ -42,7 +61,11 @@ async function measureEpubSectionPages(
   let measurer = null;
   try {
     const layout = measureLayout || defaultEpubMeasureLayout();
-    measurer = createMeasurer({ ...layout, fontSize });
+    measurer = createMeasurer({
+      ...layout,
+      fontSize,
+      ...(rtl ? { rtl: true } : {}),
+    });
     if (!measurer || typeof measurer.measure !== "function") {
       return fallback ?? sections.length;
     }
@@ -187,6 +210,7 @@ export async function inspectEpubFile(
 
   try {
     const metadata = extractBookMetadata(book?.metadata || {}, { fileName: file.name });
+    const direction = resolveEpubDirection({ book });
     let totalPages = null;
     const sections = Array.isArray(book?.sections) ? book.sections.filter(Boolean) : [];
     if (sections.length) {
@@ -197,6 +221,7 @@ export async function inspectEpubFile(
             createMeasurer,
             measureLayout,
             fontSize,
+            rtl: direction.rtl,
             fallback: sections.length,
           });
     } else if (Array.isArray(book?.spine) && book.spine.length) {
@@ -229,7 +254,14 @@ export async function inspectEpubFile(
 
 export async function inspectBookFile(
   file,
-  { format = "", docType = "", inspectPdf = inspectPdfFile, inspectEpub = inspectEpubFile } = {},
+  {
+    format = "",
+    docType = "",
+    inspectPdf = inspectPdfFile,
+    inspectEpub = inspectEpubFile,
+    measureLayout = null,
+    fontSize = null,
+  } = {},
 ) {
   const fileName = file?.name || "documento";
   const effectiveFormat = format || getFormatForFileName(fileName);
@@ -242,10 +274,19 @@ export async function inspectBookFile(
   };
 
   try {
+    const measuredFontSize = Number(fontSize);
+    const epubOptions = {
+      format: effectiveFormat,
+      docType: effectiveDocType,
+      ...(measureLayout ? { measureLayout } : {}),
+      ...(Number.isFinite(measuredFontSize) && measuredFontSize > 0
+        ? { fontSize: measuredFontSize }
+        : {}),
+    };
     const inspected =
       effectiveDocType === "pdf"
         ? await inspectPdf(file, { format: effectiveFormat, docType: effectiveDocType })
-        : await inspectEpub(file, { format: effectiveFormat, docType: effectiveDocType });
+        : await inspectEpub(file, epubOptions);
     return {
       ...base,
       ...inspected,

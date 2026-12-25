@@ -153,6 +153,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     getView: () => rendererProxy._impl?.getView?.() ?? null,
     goTo: (...args) => rendererProxy._impl?.goTo?.(...args),
     getCfi: () => rendererProxy._impl?.getCfi?.() ?? null,
+    getReadingDirection: () => rendererProxy._impl?.getReadingDirection?.() ?? "ltr",
+    isRtl: () => rendererProxy._impl?.isRtl?.() ?? false,
     search: (...args) => rendererProxy._impl?.search?.(...args),
     clearSearch: (...args) => rendererProxy._impl?.clearSearch?.(...args),
     searchNext: (...args) => rendererProxy._impl?.searchNext?.(...args),
@@ -167,6 +169,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!file) return false;
     const docType = isEpubFile(file) ? "epub" : "pdf";
     const savedProgress = loadReadingProgress(file, docType);
+    let lastLibraryTotal = null;
+    function syncLibraryPages(total) {
+      const rounded = Math.round(Number(total));
+      if (!Number.isFinite(rounded) || rounded <= 0 || rounded === lastLibraryTotal) return;
+      lastLibraryTotal = rounded;
+      void libraryController
+        ?.syncDocumentTotalPages?.(file, rounded)
+        .catch(() => {});
+    }
 
     // Tear down previous document.
     ttsController?.stop?.({ silent: true });
@@ -233,6 +244,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           },
           onRelocate: ({ page, total, cfi, fraction }) => {
             saveReadingProgress(file, "epub", { page, cfi, fraction });
+            syncLibraryPages(total);
             updatePageUI(page, total);
             document.dispatchEvent(
               new CustomEvent("kreader:page-sync", { detail: { page, total } }),
@@ -243,6 +255,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         currentDoc = { type: "epub", api: epub, url };
         rendererProxy._impl = epub;
         rendererProxy.type = "epub";
+        syncLibraryPages(epub.totalPages);
         ttsController?.resetDocument?.();
 
         if (!appInitialized) {
@@ -325,7 +338,36 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
+  function resolveToolbarHeightPx() {
+    const rootStyle = globalThis.getComputedStyle?.(document.documentElement);
+    const raw = (rootStyle?.getPropertyValue("--toolbar-height") || "").trim();
+    const numeric = parseFloat(raw);
+    if (!Number.isFinite(numeric) || numeric <= 0) return 56;
+    if (raw.endsWith("rem")) {
+      const fontSize = parseFloat(rootStyle?.fontSize || "") || 16;
+      return numeric * fontSize;
+    }
+    if (raw.endsWith("em")) {
+      const fontSize = parseFloat(rootStyle?.fontSize || "") || 16;
+      return numeric * fontSize;
+    }
+    return numeric;
+  }
+
   const library = initLibrary({
+    getInspectOptions: () => {
+      const settings = loadAppSettings();
+      const toolbarHeight = resolveToolbarHeightPx();
+      const viewportWidth = Number(globalThis.innerWidth) || 1024;
+      const viewportHeight = Number(globalThis.innerHeight) || 768;
+      return {
+        fontSize: settings.epubFontSize,
+        measureLayout: {
+          width: Math.max(320, Math.min(viewportWidth, 1600)),
+          height: Math.max(320, Math.min(viewportHeight - toolbarHeight, 1600)),
+        },
+      };
+    },
     onOpenBook: async (file) => {
       manualOpenRequested = true;
       return loadDocument(file);

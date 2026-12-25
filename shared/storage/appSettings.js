@@ -20,6 +20,9 @@ export const EPUB_FONT_SIZE_MAX = 300;
 export const EPUB_FONT_SIZE_STEP = 10;
 export const DEFAULT_EPUB_FONT_SIZE = 100;
 
+export const LIBRARY_NAME_MAX_LENGTH = 80;
+export const DEFAULT_LIBRARY_NAME = "";
+
 export const THEME_VALUES = ["system", "light", "dark"];
 export const DEFAULT_THEME = "system";
 export const DEFAULT_ACCENT_COLOR = "";
@@ -41,6 +44,7 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   epubFontSize: DEFAULT_EPUB_FONT_SIZE,
   syncEnabled: true,
   locale: DEFAULT_LOCALE,
+  libraryName: DEFAULT_LIBRARY_NAME,
 });
 
 function getDefaultStorage() {
@@ -89,6 +93,14 @@ export function clampEpubFontSize(value) {
   return Math.min(Math.max(stepped, EPUB_FONT_SIZE_MIN), EPUB_FONT_SIZE_MAX);
 }
 
+export function normalizeLibraryName(value) {
+  return String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, LIBRARY_NAME_MAX_LENGTH)
+    .trim();
+}
+
 export function normalizeTheme(value) {
   const theme = String(value ?? "").toLowerCase();
   return THEME_VALUES.includes(theme) ? theme : DEFAULT_THEME;
@@ -103,6 +115,7 @@ export function normalizeAppSettings(raw) {
     epubFontSize: clampEpubFontSize(source.epubFontSize),
     syncEnabled: source.syncEnabled === undefined ? true : Boolean(source.syncEnabled),
     locale: normalizeLocale(source.locale),
+    libraryName: normalizeLibraryName(source.libraryName),
   };
 }
 

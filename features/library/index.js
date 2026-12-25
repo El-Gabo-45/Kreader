@@ -8,20 +8,23 @@ import { createLibraryController } from "./libraryController.js";
 
 export function initLibrary({
   store = createLibraryStore(),
-  service = createLibraryService({ store }),
+  service = null,
+  getInspectOptions = null,
   root = document.getElementById("library-view"),
   toggleButton = document.querySelector(".toolbar__button--library"),
   onOpenBook = null,
   ...controllerOptions
 } = {}) {
+  const libraryStore = store;
+  const resolvedService = service || createLibraryService({ store: libraryStore, getInspectOptions });
   const controller = createLibraryController({
-    service,
+    service: resolvedService,
     root,
     toggleButton,
     onOpenBook,
     ...controllerOptions,
   });
-  return { store, service, controller };
+  return { store: libraryStore, service: resolvedService, controller };
 }
 
 export { createLibraryStore } from "./libraryStore.js";

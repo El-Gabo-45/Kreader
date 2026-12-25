@@ -7,6 +7,7 @@ import { createLibraryService, LibraryError } from "../../../features/library/li
 import { createLibraryController } from "../../../features/library/libraryController.js";
 import { progressFileFromBook } from "../../../features/library/libraryModel.js";
 import { saveReadingProgress } from "../../../shared/storage/readingProgress.js";
+import { updateAppSettings } from "../../../shared/storage/appSettings.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const INDEX_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
@@ -822,6 +823,43 @@ describe("libraryController (interfaz de biblioteca)", () => {
     expect(onOpenBook.mock.calls[0][0].name).toBe("alfa.pdf");
     expect(onOpenBook.mock.calls[0][1].id).toBe(alfa.id);
     expect(controller.getView().open).toBe(false);
+  });
+
+  it("oculta la barra del lector al abrir, renombra la biblioteca y abre sus ajustes", async () => {
+    localStorage.clear();
+    const { service } = setupService();
+    const onOpenSettings = vi.fn();
+    const controller = createController(service, { onOpenSettings });
+
+    expect(dom.root.querySelector("#library-title").textContent).toBe("Mi biblioteca");
+    await controller.open();
+    expect(document.body.classList.contains("library-open")).toBe(true);
+    expect(dom.toggle.getAttribute("aria-expanded")).toBe("true");
+
+    dom.root.querySelector("#library-settings-btn").click();
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+
+    updateAppSettings({ libraryName: "  Estantería   de Ana " }, { source: "test" });
+    expect(dom.root.querySelector("#library-title").textContent).toBe("Estantería de Ana");
+    expect(dom.root.getAttribute("aria-label")).toBe("Estantería de Ana");
+
+    updateAppSettings({ libraryName: "" }, { source: "test" });
+    expect(dom.root.querySelector("#library-title").textContent).toBe("Mi biblioteca");
+
+    controller.close();
+    expect(document.body.classList.contains("library-open")).toBe(false);
+  });
+
+  it("usa el botón global de ajustes como respaldo si no se pasa onOpenSettings", async () => {
+    const { service } = setupService();
+    const controller = createController(service);
+    const toolbarSettings = document.querySelector(".toolbar__button--settings");
+    const clickSpy = vi.spyOn(toolbarSettings, "click").mockImplementation(() => {});
+
+    await controller.open();
+    dom.root.querySelector("#library-settings-btn").click();
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    clickSpy.mockRestore();
   });
 
   it("muestra banner de error si falla la importación o el escaneo manual", async () => {

@@ -33,6 +33,39 @@ describe("grabController", () => {
     expect(pdfviewer.style.cursor).toBe("");
   });
 
+
+  it("respeta RTL en EPUB al arrastrar horizontalmente", () => {
+    pdfviewer.classList.add("pdfviewer--epub");
+    pdfviewer.appendChild(document.createElement("div"));
+    const pdf = {
+      type: "epub",
+      isRtl: () => true,
+      next: vi.fn(async () => {}),
+      prev: vi.fn(async () => {}),
+    };
+    initGrab({ pdf });
+    btn.click();
+    const layer = pdfviewer.querySelector(".epub-grab-layer");
+
+    layer.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, clientX: 100, clientY: 100, button: 0 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("mousemove", { bubbles: true, clientX: 220, clientY: 100 }),
+    );
+    window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(pdf.next).toHaveBeenCalledTimes(1);
+
+    layer.dispatchEvent(
+      new MouseEvent("mousedown", { bubbles: true, clientX: 220, clientY: 100, button: 0 }),
+    );
+    window.dispatchEvent(
+      new MouseEvent("mousemove", { bubbles: true, clientX: 100, clientY: 100 }),
+    );
+    window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(pdf.prev).toHaveBeenCalledTimes(1);
+  });
+
   it("no falla si no hay botón", () => {
     document.body.innerHTML = "";
     expect(() => initGrab()).not.toThrow();

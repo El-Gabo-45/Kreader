@@ -267,6 +267,7 @@ describe("settingsController", () => {
       epubFontSize: 160,
       syncEnabled: true,
       locale: "es",
+      libraryName: "Mi biblioteca remota",
     };
     controller.applyRemoteSettings(remote, { source: "broadcast", at: 900 });
     expect(loadAppSettings(storage)).toEqual(remote);
@@ -275,6 +276,22 @@ describe("settingsController", () => {
     expect(adapter.applyPdfScale).toHaveBeenLastCalledWith(3);
     expect(adapter.applyEpubFontSize).toHaveBeenLastCalledWith(160);
     expect(sync.broadcast).not.toHaveBeenCalled();
+  });
+
+  it("permite renombrar la biblioteca y restablecer su nombre predeterminado", () => {
+    create();
+    const input = dom.root.querySelector("#settings-library-name");
+    expect(input.value).toBe("");
+
+    input.value = "  Mis   lecturas ";
+    input.dispatchEvent(new Event("change"));
+    expect(loadAppSettings(storage).libraryName).toBe("Mis lecturas");
+    expect(input.value).toBe("Mis lecturas");
+    expect(sync.broadcast).toHaveBeenCalled();
+
+    dom.root.querySelector("#settings-library-name-reset").click();
+    expect(loadAppSettings(storage).libraryName).toBe("");
+    expect(input.value).toBe("");
   });
 
   it("cambia el idioma de la interfaz, actualiza textos y lo persiste", () => {

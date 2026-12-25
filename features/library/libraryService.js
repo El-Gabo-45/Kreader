@@ -71,6 +71,7 @@ function makeFileFromStored(stored, book) {
 export function createLibraryService({
   store,
   inspectBook = inspectBookFile,
+  getInspectOptions = null,
   collectDirectoryFiles = collectDirectoryBookFiles,
   queryPermission = queryReadPermission,
   ensurePermission = ensureReadPermission,
@@ -81,6 +82,25 @@ export function createLibraryService({
 } = {}) {
   if (!store) throw new Error(t("library.needService"));
 
+  function resolveInspectOptions() {
+    if (typeof getInspectOptions !== "function") return {};
+    try {
+      const value = getInspectOptions();
+      if (!value || typeof value !== "object") return {};
+      const options = {};
+      const fontSize = Number(value.fontSize);
+      if (Number.isFinite(fontSize) && fontSize > 0) options.fontSize = fontSize;
+      if (value.measureLayout && typeof value.measureLayout === "object") {
+        const width = Number(value.measureLayout.width);
+        const height = Number(value.measureLayout.height);
+        if (width > 0 && height > 0) options.measureLayout = { width, height };
+      }
+      return options;
+    } catch {
+      return {};
+    }
+  }
+
   async function inspectSafely(file) {
     const format = getFormatForFileName(file.name);
     try {
@@ -88,6 +108,7 @@ export function createLibraryService({
         format,
         docType: getDocTypeForFormat(format),
         fileName: file.name,
+        ...resolveInspectOptions(),
       });
       return result && typeof result === "object" ? result : {};
     } catch (error) {
@@ -430,6 +451,17 @@ export function createLibraryService({
       const book = await this.findBookForFile(file);
       if (!book) return null;
       return this.markBookOpened(book.id);
+    },
+
+    async updateBookTotalPages(file, totalPages) {
+      const total = Math.round(Number(totalPages));
+      if (!Number.isFinite(total) || total <= 0) return null;
+      const book = await this.findBookForFile(file);
+      if (!book) return null;
+      if (Number(book.totalPages) === total) return book;
+      const next = { ...book, totalPages: total, updatedAt: now() };
+      await store.putBook(next);
+      return next;
     },
 
     async getBookFile(bookId, { interactivePermission = true } = {}) {

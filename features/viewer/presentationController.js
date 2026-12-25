@@ -91,10 +91,13 @@ export function initPresentation({ pdf, pdfDoc } = {}) {
   function onKeyDown(e) {
     if (!state.isActive) return;
 
-    if (["ArrowRight", "ArrowDown", " "].includes(e.key)) {
+    const rtl = Boolean(pdf?.isRtl?.() || pdf?.getReadingDirection?.() === "rtl");
+    const horizontalNext = rtl ? "ArrowLeft" : "ArrowRight";
+    const horizontalPrev = rtl ? "ArrowRight" : "ArrowLeft";
+    if ([horizontalNext, "ArrowDown", " "].includes(e.key)) {
       e.preventDefault();
       navigate(1);
-    } else if (["ArrowLeft", "ArrowUp"].includes(e.key)) {
+    } else if ([horizontalPrev, "ArrowUp"].includes(e.key)) {
       e.preventDefault();
       navigate(-1);
     } else if (e.key === "Escape") {

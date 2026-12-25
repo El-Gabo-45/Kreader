@@ -31,6 +31,18 @@ export function getNavigationAction(event) {
   }
 }
 
+function isRtlReading(pdf) {
+  try {
+    if (typeof pdf?.isRtl === "function") return Boolean(pdf.isRtl());
+    if (typeof pdf?.getReadingDirection === "function") {
+      return pdf.getReadingDirection() === "rtl";
+    }
+  } catch {
+    // continuar con el valor por defecto
+  }
+  return false;
+}
+
 function isPresentationActive() {
   const overlay = document.getElementById("presentation-overlay");
   if (overlay && overlay.style.display !== "none") return true;
@@ -116,8 +128,15 @@ export function initKeyboardNavigation({ pdf, pageController } = {}) {
     if (isScrollMode()) return;
     if (isEditableTarget(event.target)) return;
 
-    const action = getNavigationAction(event);
+    let action = getNavigationAction(event);
     if (!action) return;
+    if (
+      (action === "next" || action === "prev") &&
+      (event.key === "ArrowLeft" || event.key === "ArrowRight") &&
+      isRtlReading(pdf)
+    ) {
+      action = action === "next" ? "prev" : "next";
+    }
 
     // Space sobre un control enfocado debe activar el control, no pasar página.
     if (event.key === " " && isInteractiveTarget(event.target)) return;

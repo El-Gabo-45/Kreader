@@ -4,6 +4,7 @@
  */
 
 import { getLocale, t } from "../../shared/i18n/index.js";
+import { normalizeLibraryName } from "../../shared/storage/appSettings.js";
 
 export const SUPPORTED_FORMATS = ["pdf", "epub", "mobi", "azw", "azw3", "fb2", "fbz", "cbz"];
 
@@ -150,6 +151,10 @@ export function extractBookMetadata(metadata, { fileName = "" } = {}) {
     title: title || t("library.untitled"),
     author: authors.join(", "),
   };
+}
+
+export function getLibraryDisplayName(libraryName) {
+  return normalizeLibraryName(libraryName) || t("library.title");
 }
 
 export function sanitizeCollectionName(name) {

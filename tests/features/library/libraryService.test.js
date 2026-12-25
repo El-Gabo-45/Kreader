@@ -103,6 +103,36 @@ describe("libraryService: colecciones, favoritos y estado", () => {
     });
   });
 
+
+  it("pasa el zoom y layout guardados al inspector y actualiza el total de páginas del libro", async () => {
+    const inspectBook = vi.fn(defaultInspector);
+    const store = createLibraryStore({ indexedDB: null });
+    const service = createLibraryService({
+      store,
+      inspectBook,
+      getInspectOptions: () => ({ fontSize: 160, measureLayout: { width: 900, height: 1200 } }),
+      now: () => 1000,
+      createId: (prefix) => `${prefix}-1`,
+    });
+    const file = makeFile("libro.epub", "contenido", { type: "application/epub+zip" });
+    await service.importFiles([file], { createSource: true, rootName: "Mis libros" });
+    expect(inspectBook).toHaveBeenCalledWith(
+      file,
+      expect.objectContaining({
+        format: "epub",
+        docType: "epub",
+        fileName: "libro.epub",
+        fontSize: 160,
+        measureLayout: { width: 900, height: 1200 },
+      }),
+    );
+
+    const updated = await service.updateBookTotalPages(file, 328);
+    expect(updated?.totalPages).toBe(328);
+    expect((await service.loadState()).books[0].totalPages).toBe(328);
+    expect(await service.updateBookTotalPages(file, 0)).toBe(null);
+  });
+
   it("registra la apertura de libros por id o por archivo", async () => {
     const { service, store } = setup();
     await store.putBook({

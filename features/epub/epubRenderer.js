@@ -1,6 +1,12 @@
 import "foliate-js/view.js";
 import { t } from "../../shared/i18n/index.js";
+import {
+  applyEpubDirectionToDocument,
+  getExplicitPageProgression,
+  resolveEpubDirection,
+} from "./epubDirection.js";
 import { setupEpubAnnotations } from "./epubAnnotations.js";
+import { createEpubSearchController } from "./epubSearchController.js";
 import { createEpubPageMeasurer } from "./epubPageMeasurer.js";
 import {
   createSectionPageIndex,
@@ -9,29 +15,6 @@ import {
 } from "./epubPagination.js";
 
 const LAYOUT_CACHE_LIMIT = 16;
-const SEARCH_MATCH_COLOR = "#ffee58";
-const SEARCH_MATCH_OPACITY = "0.55";
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function drawSearchMatch(rects, options = {}) {
-  const color = options.color || SEARCH_MATCH_COLOR;
-  const group = document.createElementNS(SVG_NS, "g");
-  group.setAttribute("data-kreader-search-match", "true");
-  group.setAttribute("fill", color);
-  group.style.opacity = options.opacity ?? SEARCH_MATCH_OPACITY;
-
-  for (const rect of rects || []) {
-    if (!rect || rect.width < 1 || rect.height < 1) continue;
-    const node = document.createElementNS(SVG_NS, "rect");
-    node.setAttribute("x", rect.left);
-    node.setAttribute("y", rect.top);
-    node.setAttribute("width", rect.width);
-    node.setAttribute("height", rect.height);
-    group.append(node);
-  }
-  return group;
-}
-
 /**
  * EPUB renderer backed by foliate-js (<foliate-view>).
  * Exposes a small API compatible with the rest of the app where possible.
@@ -59,12 +42,35 @@ export async function createEpubRenderer({
   view.style.height = "100%";
   container.appendChild(view);
 
-  await view.open(file);
+  let preloadedBook = null;
+  let initialDirection = null;
+  try {
+    const moduleNamespace = await import("foliate-js/view.js");
+    if (typeof moduleNamespace?.makeBook === "function") {
+      preloadedBook = await moduleNamespace.makeBook(file);
+      initialDirection = resolveEpubDirection({ book: preloadedBook });
+      if (
+        preloadedBook &&
+        initialDirection.direction === "rtl" &&
+        !getExplicitPageProgression(preloadedBook)
+      ) {
+        preloadedBook.dir = "rtl";
+      }
+      await view.open(preloadedBook);
+    } else {
+      await view.open(file);
+    }
+  } catch (error) {
+    if (preloadedBook) throw error;
+    await view.open(file);
+  }
 
-  const book = view.book;
+  const book = view.book || preloadedBook;
   const sections = Array.isArray(book?.sections) ? book.sections : [];
   const totalSections = Math.max(sections.length, 1);
   const isFixedLayout = Boolean(view.isFixedLayout);
+  let readingDirection =
+    initialDirection?.direction || resolveEpubDirection({ book }).direction || "ltr";
 
   let currentSection = 0;
   let fontSize = normalizeFontSize(initialFontSize);
@@ -89,14 +95,6 @@ export async function createEpubRenderer({
   let measurer = null;
   let pageIndex = null;
   let lastNotifySignature = "";
-
-  // Estado de búsqueda del libro: resultados, coincidencia activa y tarea en curso.
-  let searchMatches = [];
-  let searchIndex = -1;
-  let searchQuery = "";
-  let searchHighlight = null;
-  let searchRequestToken = 0;
-  let searchTask = Promise.resolve();
 
   function invalidatePageIndex() {
     pageIndex = null;
@@ -143,6 +141,38 @@ export async function createEpubRenderer({
         @namespace epub "http://www.idpf.org/2007/ops";
         html { font-size: ${size}% !important; }
       `;
+  }
+
+  function applyReadingDirection(doc) {
+    if (!doc) return resolveEpubDirection({ book });
+    const detection = resolveEpubDirection({ book, doc });
+    const effective =
+      detection.source === "default"
+        ? {
+            ...detection,
+            direction: readingDirection,
+            rtl: readingDirection === "rtl",
+          }
+        : detection;
+    applyEpubDirectionToDocument(doc, effective);
+    if (effective.direction !== readingDirection) {
+      readingDirection = effective.direction;
+    }
+    if (
+      book &&
+      !getExplicitPageProgression(book) &&
+      effective.direction === "rtl" &&
+      book.dir !== "rtl"
+    ) {
+      book.dir = "rtl";
+    }
+    return effective;
+  }
+
+  function handleDirectionalLoad(event) {
+    if (destroyed) return;
+    const doc = event?.detail?.doc;
+    if (doc) applyReadingDirection(doc);
   }
 
   function applyFontSize() {
@@ -262,13 +292,8 @@ export async function createEpubRenderer({
       : (index.starts[currentSection] ?? 1) + localPage - 1;
     const total = isFixedLayout ? totalSections : index.totalPages;
     const sectionTotal = isFixedLayout ? 1 : (index.resolved[currentSection] ?? 1);
-    const rawFraction = detail?.fraction;
     const fraction =
-      typeof rawFraction === "number" && Number.isFinite(rawFraction)
-        ? rawFraction
-        : total > 1
-          ? (page - 1) / (total - 1)
-          : 0;
+      total > 1 ? Math.min(1, Math.max(0, (page - 1) / (total - 1))) : 0;
     const tocLabel = detail?.tocItem?.label ?? view.lastLocation?.tocItem?.label ?? "";
     const cfi = detail?.cfi ?? view.lastLocation?.cfi ?? null;
     const signature = [
@@ -344,6 +369,7 @@ export async function createEpubRenderer({
       width: Math.round(rect.width),
       height: Math.round(rect.height),
       fontSize,
+      rtl: readingDirection === "rtl",
     });
     return measurer;
   }
@@ -365,6 +391,7 @@ export async function createEpubRenderer({
       width: Math.round(rect.width),
       height: Math.round(rect.height),
       fontSize,
+      rtl: readingDirection === "rtl",
     });
 
     const targetCounts = layoutCache.get(key) || counts;
@@ -504,6 +531,7 @@ export async function createEpubRenderer({
     notifyCurrentLocation(detail);
   }
 
+  view.addEventListener("load", handleDirectionalLoad);
   view.addEventListener("relocate", handleRelocate);
 
   // Debe registrarse antes de init() para capturar el primer relocate.
@@ -513,6 +541,12 @@ export async function createEpubRenderer({
     onChange: onAnnotationsChange,
     onDictionaryLookup,
     onSpeakSelection,
+  });
+
+  const epubSearch = createEpubSearchController({
+    view,
+    annotations: epubAnnotations,
+    isDestroyed: () => destroyed,
   });
 
   const requestedInitialPage = extractRequestedInitialPage(initialLocation);
@@ -618,183 +652,6 @@ export async function createEpubRenderer({
     return currentSection !== before;
   }
 
-  function getSearchMatches() {
-    return searchMatches.map((match) => ({ ...match }));
-  }
-
-  function resolveSearchIndex(cfi) {
-    try {
-      const resolved = view.resolveNavigation?.(cfi);
-      const index = Number(resolved?.index);
-      if (Number.isFinite(index) && index >= 0) return Math.floor(index);
-    } catch {
-      // El CFI puede no resolverse si la sección aún no está disponible.
-    }
-    return 0;
-  }
-
-  async function performSearch(text, options, token) {
-    if (destroyed || token !== searchRequestToken) return [];
-    try {
-      view.clearSearch?.();
-    } catch {
-      // La limpieza de la búsqueda anterior no debe impedir la nueva.
-    }
-    epubAnnotations.removeSearchAnnotations({ notify: false });
-    searchHighlight = null;
-    searchQuery = text;
-    searchMatches = [];
-    searchIndex = -1;
-
-    let iterator = null;
-    try {
-      iterator = view.search({
-        query: text,
-        draw: drawSearchMatch,
-        drawOptions: { color: SEARCH_MATCH_COLOR, opacity: SEARCH_MATCH_OPACITY },
-        ...(options.matchCase != null ? { matchCase: Boolean(options.matchCase) } : {}),
-        ...(options.matchDiacritics != null
-          ? { matchDiacritics: Boolean(options.matchDiacritics) }
-          : {}),
-        ...(options.matchWholeWords != null
-          ? { matchWholeWords: Boolean(options.matchWholeWords) }
-          : {}),
-      });
-    } catch (error) {
-      console.warn(t("epub.searchFailed"), error);
-      return [];
-    }
-
-    try {
-      if (iterator && typeof iterator[Symbol.asyncIterator] === "function") {
-        for await (const result of iterator) {
-          if (destroyed || token !== searchRequestToken) return [];
-          if (result === "done") break;
-          if (!result || typeof result !== "object") continue;
-          if (Array.isArray(result.subitems)) {
-            for (const item of result.subitems) {
-              if (typeof item?.cfi !== "string" || !item.cfi) continue;
-              searchMatches.push({
-                cfi: item.cfi,
-                excerpt: typeof item.excerpt === "string" ? item.excerpt : "",
-                index: resolveSearchIndex(item.cfi),
-              });
-            }
-          } else if (typeof result.cfi === "string" && result.cfi) {
-            searchMatches.push({
-              cfi: result.cfi,
-              excerpt: typeof result.excerpt === "string" ? result.excerpt : "",
-              index: resolveSearchIndex(result.cfi),
-            });
-          }
-        }
-      }
-    } catch (error) {
-      console.warn(t("epub.searchFailed"), error);
-    }
-
-    if (destroyed || token !== searchRequestToken) return [];
-    searchIndex = searchMatches.length ? 0 : -1;
-    if (searchIndex >= 0) {
-      try {
-        await view.goTo(searchMatches[0].cfi);
-      } catch (error) {
-        console.warn(t("epub.searchNavigateFailed"), error);
-      }
-    }
-    return getSearchMatches();
-  }
-
-  function searchInBook(query, options = {}) {
-    const text = typeof query === "string" ? query.trim() : "";
-    const requestToken = ++searchRequestToken;
-    if (!text) {
-      return Promise.resolve(clearSearch());
-    }
-    const run = searchTask.then(async () => {
-      if (destroyed || requestToken !== searchRequestToken) return getSearchMatches();
-      return performSearch(text, options, requestToken);
-    });
-    searchTask = run.catch(() => {});
-    return run;
-  }
-
-  function clearSearch() {
-    searchRequestToken += 1;
-    searchMatches = [];
-    searchIndex = -1;
-    searchQuery = "";
-    searchHighlight = null;
-    try {
-      epubAnnotations.removeSearchAnnotations({ notify: false });
-    } catch {
-      // El gestor puede estar ya destruido durante el cierre del documento.
-    }
-    try {
-      view.clearSearch?.();
-    } catch {
-      // La vista puede no estar inicializada todavía.
-    }
-    return [];
-  }
-
-  async function stepSearch(delta) {
-    if (destroyed || !searchMatches.length) return null;
-    const count = searchMatches.length;
-    let next;
-    if (searchIndex < 0) next = delta < 0 ? count - 1 : 0;
-    else next = searchIndex + (delta < 0 ? -1 : 1);
-    next = ((next % count) + count) % count;
-    searchIndex = next;
-    const match = searchMatches[next];
-    try {
-      await view.goTo(match.cfi);
-    } catch (error) {
-      console.warn(t("epub.searchNavigateFailed"), error);
-    }
-    return { ...match, index: next };
-  }
-
-  function toggleSearchHighlight(tool, color) {
-    const normalizedTool = tool === "underline" ? "underline" : "highlight";
-    if (!searchMatches.length) return { applied: false, count: 0 };
-    if (
-      searchHighlight &&
-      searchHighlight.tool === normalizedTool &&
-      searchHighlight.query === searchQuery
-    ) {
-      epubAnnotations.removeSearchAnnotations({ notify: false });
-      searchHighlight = null;
-      return { applied: false, count: 0 };
-    }
-
-    const records = searchMatches.map((match) => ({
-      source: "search",
-      tool: normalizedTool,
-      color,
-      cfi: match.cfi,
-      index: match.index,
-      excerpt: match.excerpt,
-    }));
-    const added = epubAnnotations.addAnnotations(records, { notify: false });
-    searchHighlight = added.length ? { tool: normalizedTool, color, query: searchQuery } : null;
-    try {
-      view.clearSearch?.();
-    } catch {
-      // Los contornos nativos ya no son necesarios si hay anotaciones de búsqueda.
-    }
-    return { applied: Boolean(searchHighlight), count: added.length };
-  }
-
-  function getSearchState() {
-    return {
-      query: searchQuery,
-      matches: getSearchMatches(),
-      currentIndex: searchIndex,
-      highlight: searchHighlight ? { ...searchHighlight } : null,
-    };
-  }
-
   const api = {
     type: "epub",
     view,
@@ -844,6 +701,8 @@ export async function createEpubRenderer({
       }
       return null;
     },
+    getReadingDirection: () => readingDirection,
+    isRtl: () => readingDirection === "rtl",
     getCurrentSection: () => currentSection,
     getTotalSections: () => totalSections,
     getSectionPageCount: (index) =>
@@ -869,26 +728,21 @@ export async function createEpubRenderer({
     goTo: (target) => view.goTo(target),
     getCfi: () => view.lastLocation?.cfi ?? null,
 
-    search: searchInBook,
-    clearSearch,
-    searchNext: () => stepSearch(1),
-    searchPrev: () => stepSearch(-1),
-    getSearchState,
-    getSearchMatches,
-    highlightSearchMatches: ({ color } = {}) =>
-      toggleSearchHighlight("highlight", color || "#ffff00"),
-    underlineSearchMatches: ({ color } = {}) =>
-      toggleSearchHighlight("underline", color || "#000000"),
+    search: epubSearch.searchInBook,
+    clearSearch: epubSearch.clearSearch,
+    searchNext: () => epubSearch.stepSearch(1),
+    searchPrev: () => epubSearch.stepSearch(-1),
+    getSearchState: epubSearch.getSearchState,
+    getSearchMatches: epubSearch.getSearchMatches,
+    highlightSearchMatches: epubSearch.highlightSearchMatches,
+    underlineSearchMatches: epubSearch.underlineSearchMatches,
 
     getAnnotations: () => epubAnnotations.getAnnotations(),
     deleteAnnotation: (target) => epubAnnotations.removeAnnotation(target),
     goToAnnotation: (target) => epubAnnotations.goToAnnotation(target),
     destroy: () => {
       destroyed = true;
-      searchRequestToken += 1;
-      searchMatches = [];
-      searchIndex = -1;
-      searchHighlight = null;
+      epubSearch.cancel();
       if (measurementTimer != null) clearTimeout(measurementTimer);
       if (settleTimer != null) clearTimeout(settleTimer);
       if (resizeTimer != null) clearTimeout(resizeTimer);
@@ -898,6 +752,11 @@ export async function createEpubRenderer({
       stopMeasurement();
       resizeObserver?.disconnect?.();
       resizeObserver = null;
+      try {
+        view.removeEventListener?.("load", handleDirectionalLoad);
+      } catch {
+        // La vista puede no exponer removeEventListener en entornos de prueba.
+      }
       destroyMeasurer();
       epubAnnotations.destroy();
       try {

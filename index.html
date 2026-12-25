@@ -960,9 +960,7 @@
           <header class="library-view__header">
             <div class="library-view__heading">
               <span class="library-view__eyebrow" data-i18n="library.eyebrow">Tu colección</span>
-              <h2 class="library-view__title" id="library-title" data-i18n="library.title">
-                Mi biblioteca
-              </h2>
+              <h2 class="library-view__title" id="library-title">Mi biblioteca</h2>
               <p class="library-view__summary" id="library-summary">
                 <span data-i18n="library.loading">Cargando biblioteca…</span>
               </p>
@@ -1003,6 +1001,18 @@
               >
                 <span class="library-button__icon" data-icon="opds" aria-hidden="true"></span>
                 <span data-i18n="library.opds">Catálogos OPDS</span>
+              </button>
+              <button
+                type="button"
+                class="library-button"
+                id="library-settings-btn"
+                aria-haspopup="dialog"
+                aria-controls="settings-panel"
+                data-i18n-aria-label="library.settingsAria"
+                aria-label="Abrir ajustes de la biblioteca"
+              >
+                <span class="library-button__icon" data-icon="settings" aria-hidden="true"></span>
+                <span data-i18n="library.settings">Ajustes</span>
               </button>
               <button
                 type="button"
@@ -1393,6 +1403,52 @@
         </header>
 
         <div class="settings-panel__layout">
+          <section class="settings-card" aria-labelledby="settings-library-title">
+            <h2
+              class="settings-card__title"
+              id="settings-library-title"
+              data-i18n="settings.library"
+            >
+              Biblioteca
+            </h2>
+            <div class="settings-field">
+              <label
+                class="settings-field__label"
+                for="settings-library-name"
+                data-i18n="settings.libraryName"
+                >Nombre de la biblioteca</label
+              >
+              <div class="settings-inline-field">
+                <input
+                  type="text"
+                  class="settings-input"
+                  id="settings-library-name"
+                  maxlength="80"
+                  autocomplete="off"
+                  data-i18n-placeholder="settings.libraryNamePlaceholder"
+                  placeholder="Mi biblioteca"
+                  data-i18n-aria-label="settings.libraryName"
+                  aria-label="Nombre de la biblioteca"
+                />
+                <button
+                  type="button"
+                  class="settings-button settings-button--small"
+                  id="settings-library-name-reset"
+                  data-i18n-title="settings.libraryNameReset"
+                  data-i18n-aria-label="settings.libraryNameReset"
+                  title="Restablecer nombre de la biblioteca"
+                  aria-label="Restablecer nombre de la biblioteca"
+                >
+                  <span data-i18n="settings.reset">Restablecer</span>
+                </button>
+              </div>
+              <p class="settings-field__hint" data-i18n="settings.libraryNameHint">
+                Se usa como título de la biblioteca en este navegador. Déjalo vacío para usar el
+                nombre predeterminado.
+              </p>
+            </div>
+          </section>
+
           <section class="settings-card" aria-labelledby="settings-appearance-title">
             <h2
               class="settings-card__title"

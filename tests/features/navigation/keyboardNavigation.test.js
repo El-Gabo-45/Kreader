@@ -136,6 +136,32 @@ describe("initKeyboardNavigation", () => {
     expect(pdf.prev).toHaveBeenCalledTimes(1);
   });
 
+
+  it("invierte flechas horizontales en EPUB RTL y deja igual espacio y verticales", () => {
+    controller.destroy();
+    const pdf = {
+      type: "epub",
+      totalPages: 3,
+      isRtl: () => true,
+      next: vi.fn(),
+      prev: vi.fn(),
+    };
+    controller = initKeyboardNavigation({ pdf });
+
+    press("ArrowLeft");
+    expect(pdf.next).toHaveBeenCalledTimes(1);
+    press("ArrowRight");
+    expect(pdf.prev).toHaveBeenCalledTimes(1);
+    press(" ");
+    expect(pdf.next).toHaveBeenCalledTimes(2);
+    press("PageDown");
+    expect(pdf.next).toHaveBeenCalledTimes(3);
+    press("ArrowDown");
+    expect(pdf.next).toHaveBeenCalledTimes(4);
+    press("ArrowUp");
+    expect(pdf.prev).toHaveBeenCalledTimes(2);
+  });
+
   it("no pasa página con Space si hay un botón enfocado", () => {
     const button = document.createElement("button");
     document.body.appendChild(button);

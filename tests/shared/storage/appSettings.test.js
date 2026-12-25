@@ -8,10 +8,12 @@ import {
   clampPdfScale,
   getAccentVariables,
   hexToRgba,
+  LIBRARY_NAME_MAX_LENGTH,
   loadAppSettings,
   normalizeAccentColor,
   normalizeAppSettings,
   normalizeHexColor,
+  normalizeLibraryName,
   saveAppSettings,
   updateAppSettings,
 } from "../../../shared/storage/appSettings.js";
@@ -105,6 +107,7 @@ describe("appSettings", () => {
       epubFontSize: 50,
       syncEnabled: false,
       locale: "es",
+      libraryName: "",
     });
     expect(loadAppSettings(storage)).toEqual(saved);
 
@@ -112,6 +115,23 @@ describe("appSettings", () => {
       theme: "system",
       syncEnabled: false,
     });
+  });
+
+  it("normaliza y guarda el nombre personalizado de la biblioteca", () => {
+    expect(normalizeLibraryName("  Mi   biblioteca  ")).toBe("Mi biblioteca");
+    expect(normalizeLibraryName(null)).toBe("");
+    expect(normalizeLibraryName("x".repeat(LIBRARY_NAME_MAX_LENGTH + 20))).toHaveLength(
+      LIBRARY_NAME_MAX_LENGTH,
+    );
+
+    const storage = createMemoryStorage();
+    const saved = saveAppSettings({ libraryName: "  Estantería   principal " }, storage);
+    expect(saved.libraryName).toBe("Estantería principal");
+    expect(loadAppSettings(storage).libraryName).toBe("Estantería principal");
+
+    const cleared = saveAppSettings({ ...saved, libraryName: "   " }, storage);
+    expect(cleared.libraryName).toBe("");
+    expect(loadAppSettings(storage).libraryName).toBe("");
   });
 
   it("actualiza ajustes parcialmente y notifica el cambio sin romper si falla el evento", () => {

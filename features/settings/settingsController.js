@@ -84,6 +84,8 @@ export function createSettingsController({
     pdfScaleOutput: byId("settings-pdf-scale-output"),
     epubFont: byId("settings-epub-font"),
     epubFontOutput: byId("settings-epub-font-output"),
+    libraryName: byId("settings-library-name"),
+    libraryNameReset: byId("settings-library-name-reset"),
     backupExport: byId("settings-backup-export"),
     backupImportBtn: byId("settings-backup-import-btn"),
     backupFileInput: byId("settings-backup-file-input"),
@@ -213,6 +215,7 @@ export function createSettingsController({
     if (elements.epubFontOutput) {
       elements.epubFontOutput.textContent = `${state.settings.epubFontSize} %`;
     }
+    if (elements.libraryName) elements.libraryName.value = state.settings.libraryName;
     if (elements.syncEnabled) {
       elements.syncEnabled.checked = state.settings.syncEnabled !== false;
     }
@@ -443,6 +446,19 @@ export function createSettingsController({
     }
   }
 
+  function onLibraryNameChange() {
+    const next = updateAppSettings(
+      { libraryName: elements.libraryName?.value ?? "" },
+      { storage, source: "local" },
+    );
+    if (elements.libraryName) elements.libraryName.value = next.libraryName;
+  }
+
+  function onLibraryNameReset() {
+    const next = updateAppSettings({ libraryName: "" }, { storage, source: "local" });
+    if (elements.libraryName) elements.libraryName.value = next.libraryName;
+  }
+
   function onCloseClick() {
     close();
   }
@@ -464,6 +480,8 @@ export function createSettingsController({
   elements.accentReset?.addEventListener("click", onAccentReset);
   elements.pdfScale?.addEventListener("input", onPdfScaleInput);
   elements.epubFont?.addEventListener("input", onEpubFontInput);
+  elements.libraryName?.addEventListener("change", onLibraryNameChange);
+  elements.libraryNameReset?.addEventListener("click", onLibraryNameReset);
   elements.backupExport?.addEventListener("click", onBackupExport);
   elements.backupImportBtn?.addEventListener("click", onBackupImportClick);
   elements.backupFileInput?.addEventListener("change", onBackupFileChange);
@@ -518,6 +536,8 @@ export function createSettingsController({
       elements.accentReset?.removeEventListener("click", onAccentReset);
       elements.pdfScale?.removeEventListener("input", onPdfScaleInput);
       elements.epubFont?.removeEventListener("input", onEpubFontInput);
+      elements.libraryName?.removeEventListener("change", onLibraryNameChange);
+      elements.libraryNameReset?.removeEventListener("click", onLibraryNameReset);
       elements.backupExport?.removeEventListener("click", onBackupExport);
       elements.backupImportBtn?.removeEventListener("click", onBackupImportClick);
       elements.backupFileInput?.removeEventListener("change", onBackupFileChange);

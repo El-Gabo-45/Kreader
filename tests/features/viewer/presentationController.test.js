@@ -80,6 +80,42 @@ describe("presentationController", () => {
     expect(document.getElementById("presentation-overlay").style.display).toBe("none");
   });
 
+
+  it("en presentación EPUB RTL invierte las flechas horizontales", async () => {
+    document.body.innerHTML = `
+      <nav class="toolbar">
+        <button class="toolbar__button toolbar__button--presentation"></button>
+      </nav>
+      <main class="pdfviewer pdfviewer--epub">
+        <div id="epub-viewer"></div>
+      </main>
+    `;
+    const button = document.querySelector(".toolbar__button--presentation");
+    const pdf = {
+      type: "epub",
+      totalPages: 3,
+      getCurrentPage: vi.fn(() => 1),
+      isRtl: () => true,
+      next: vi.fn(async () => {}),
+      prev: vi.fn(async () => {}),
+    };
+    controller = initPresentation({ pdf });
+
+    button.click();
+    await flush();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    await flush();
+    expect(pdf.next).toHaveBeenCalledTimes(1);
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    await flush();
+    expect(pdf.prev).toHaveBeenCalledTimes(1);
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true }));
+    await flush();
+    expect(pdf.next).toHaveBeenCalledTimes(2);
+  });
+
   it("activa presentación en EPUB, oculta la barra y navega con el teclado", async () => {
     document.body.innerHTML = `
       <nav class="toolbar">

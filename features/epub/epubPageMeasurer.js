@@ -226,7 +226,7 @@ export function writeSectionMarkup(doc, markup) {
   doc.close();
 }
 
-export function createEpubPageMeasurer({ width, height, fontSize = 100 } = {}) {
+export function createEpubPageMeasurer({ width, height, fontSize = 100, rtl = false } = {}) {
   let host = null;
   let root = null;
   let top = null;
@@ -235,6 +235,7 @@ export function createEpubPageMeasurer({ width, height, fontSize = 100 } = {}) {
   let layoutWidth = Math.max(1, Number(width) || 1);
   let layoutHeight = Math.max(1, Number(height) || 1);
   let currentFontSize = Math.max(1, Number(fontSize) || 100);
+  let readingRtl = Boolean(rtl);
   let heldSection = null;
   let destroyed = false;
 
@@ -281,11 +282,17 @@ export function createEpubPageMeasurer({ width, height, fontSize = 100 } = {}) {
     return host;
   }
 
-  function setLayout({ width: nextWidth, height: nextHeight, fontSize: nextFontSize } = {}) {
+  function setLayout({
+    width: nextWidth,
+    height: nextHeight,
+    fontSize: nextFontSize,
+    rtl: nextRtl,
+  } = {}) {
     if (destroyed) return;
     const parsedWidth = Number(nextWidth);
     const parsedHeight = Number(nextHeight);
     const parsedFontSize = Number(nextFontSize);
+    if (typeof nextRtl === "boolean") readingRtl = nextRtl;
     if (Number.isFinite(parsedWidth) && parsedWidth > 0) layoutWidth = parsedWidth;
     if (Number.isFinite(parsedHeight) && parsedHeight > 0) layoutHeight = parsedHeight;
     if (Number.isFinite(parsedFontSize) && parsedFontSize > 0) currentFontSize = parsedFontSize;
@@ -335,6 +342,10 @@ export function createEpubPageMeasurer({ width, height, fontSize = 100 } = {}) {
     if (destroyed) return null;
 
     addFontStyle(doc, currentFontSize);
+    if (readingRtl) {
+      doc.documentElement?.setAttribute("dir", "rtl");
+      doc.body?.setAttribute("dir", "rtl");
+    }
     const { vertical, rtl } = getWritingMode(doc);
     top.classList.toggle("vertical", vertical);
 

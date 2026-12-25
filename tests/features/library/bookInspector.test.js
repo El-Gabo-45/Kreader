@@ -44,6 +44,59 @@ describe("bookInspector", () => {
     });
   });
 
+
+  it("mide con el tamaño de letra guardado y detecta dirección RTL japonesa", async () => {
+    const sections = [makeSection(100)];
+    const measurer = makeMeasurer(async () => 3);
+    const createMeasurer = vi.fn(() => measurer);
+    const book = {
+      metadata: { title: "薬屋のひとりごと ２", language: ["ja"] },
+      sections,
+    };
+
+    const result = await inspectEpubFile(new File(["epub"], "kusuriya.epub"), {
+      makeBookImpl: vi.fn(async () => book),
+      createMeasurer,
+      measureLayout: { width: 900, height: 1200 },
+      fontSize: 160,
+    });
+
+    expect(createMeasurer).toHaveBeenCalledWith({
+      width: 900,
+      height: 1200,
+      fontSize: 160,
+      rtl: true,
+    });
+    expect(result.totalPages).toBe(3);
+  });
+
+  it("reenvía tamaño de letra y layout al inspeccionar un EPUB", async () => {
+    const inspectEpub = vi.fn(async () => ({
+      title: "Libro",
+      author: "Autora",
+      totalPages: 55,
+      coverBlob: null,
+      coverFailed: false,
+    }));
+
+    await inspectBookFile(new File(["epub"], "libro.epub"), {
+      inspectPdf: vi.fn(),
+      inspectEpub,
+      measureLayout: { width: 800, height: 1100 },
+      fontSize: 140,
+    });
+
+    expect(inspectEpub).toHaveBeenCalledWith(
+      expect.any(File),
+      expect.objectContaining({
+        format: "epub",
+        docType: "epub",
+        measureLayout: { width: 800, height: 1100 },
+        fontSize: 140,
+      }),
+    );
+  });
+
   it("estima las secciones no medidas a partir de las medidas y su tamaño", async () => {
     const sections = [makeSection(100), makeSection(200), makeSection(300)];
     const measurer = makeMeasurer(async (section) => {
