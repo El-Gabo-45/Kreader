@@ -17,17 +17,16 @@ import {
   getVisibleBooks,
   progressFileFromBook,
 } from "./libraryModel.js";
-import { captureDroppedItems, getFileListRootName, hasDraggedFiles } from "./librarySources.js";
 import { createLibraryBookActions } from "./libraryBookActions.js";
 import { createLibraryFeedback } from "./libraryFeedback.js";
+import { createLibraryFeedbackMessages } from "./libraryFeedbackMessages.js";
+import { createLibraryNavigation } from "./libraryNavigation.js";
 import { createLibraryCoverManager } from "./libraryCoverManager.js";
+import { createLibraryDragDrop } from "./libraryDragDrop.js";
 import { createLibraryOperations } from "./libraryOperations.js";
 import { createLibraryRenderer } from "./libraryRenderer.js";
 import { el, formatScanDate, isAbortError, plural } from "./libraryUiHelpers.js";
 import { getLocale, onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
-
-const FILTERS = ["all", "reading", "favorites", "collections"];
-const SORT_OPTIONS = ["recent", "title", "author", "progress", "added"];
 
 export function createLibraryController({
   service,
@@ -109,6 +108,13 @@ export function createLibraryController({
     getBannerActionHandler,
   } = feedback;
 
+  const feedbackMessages = createLibraryFeedbackMessages({
+    setStatus,
+    setBanner,
+    openSourcesPanel: (...args) => navigation.openSourcesPanel(...args),
+  });
+  const { handleError, summarizeChanges, handleProgress, showScanSummary } = feedbackMessages;
+
   const operations = createLibraryOperations({
     service,
     view,
@@ -137,6 +143,12 @@ export function createLibraryController({
     refresh,
   } = operations;
 
+  const dragDrop = createLibraryDragDrop({
+    view,
+    elements,
+    processDroppedItems,
+  });
+
   const ui = createLibraryRenderer({
     root,
     elements,
@@ -157,6 +169,23 @@ export function createLibraryController({
       deleteCollection: (...args) => deleteCollection(...args),
     },
   });
+
+  const navigation = createLibraryNavigation({
+    view,
+    elements,
+    ui,
+    renderAll,
+    refreshIcons,
+  });
+  const {
+    openSourcesPanel,
+    toggleSourcesPanel,
+    setFilter,
+    selectCollection,
+    setSearch,
+    setSort,
+    clearFilters,
+  } = navigation;
 
   const bookActions = createLibraryBookActions({
     service,
@@ -188,7 +217,6 @@ export function createLibraryController({
     syncDocumentTotalPages,
   } = bookActions;
 
-  let dragDepth = 0;
   let lastAutoRefreshAt = 0;
 
   function refreshIcons() {
@@ -248,141 +276,7 @@ export function createLibraryController({
     return state;
   }
 
-  function handleError(error, fallbackMessage = t("library.operationFailed")) {
-    console.error(fallbackMessage, error);
-    setStatus("", false);
-    const message = error?.message ? `${fallbackMessage} ${error.message}` : fallbackMessage;
-    setBanner("error", message);
-  }
-
-  function summarizeChanges(totals) {
-    const parts = [];
-    if (totals.added) parts.push(tCount("library.newBook", totals.added));
-    if (totals.updated) parts.push(tCount("library.summaryUpdated", totals.updated));
-    if (totals.removed) parts.push(tCount("library.summaryRemoved", totals.removed));
-    return parts.join(" · ");
-  }
-
-  function handleProgress(progress) {
-    if (!progress) return;
-    if (progress.phase === "discover") {
-      const count = Number(progress.count) || 0;
-      const sourceName = progress.sourceName || t("library.folderDefault");
-      setStatus(
-        count
-          ? t("library.searchingFound", {
-              name: sourceName,
-              found: tCount("library.found", count),
-            })
-          : t("library.searchingNamed", { name: sourceName }),
-        true,
-      );
-    } else if (progress.phase === "inspect") {
-      const current = Number(progress.current) || 0;
-      const total = Number(progress.total) || 0;
-      const step = total ? `${current}/${total}` : `${current}`;
-      setStatus(
-        t("library.preparingCount", {
-          step,
-          relative: progress.relativePath ? `: «${progress.relativePath}»` : "…",
-        }),
-        true,
-      );
-    }
-  }
-
-  function showScanSummary(totals, { prefix = "", ignored = 0, anySource = true } = {}) {
-    if (totals.needsPermission) {
-      setBanner("warning", t("library.reconnectSome"), {
-        label: t("library.viewSources"),
-        handler: openSourcesPanel,
-      });
-      return;
-    }
-    const changed = summarizeChanges(totals);
-    if (changed) {
-      setBanner("success", `${prefix ? `${prefix}: ` : ""}${changed}.`);
-      return;
-    }
-    if (!anySource || !totals.skipped) {
-      setBanner(
-        "warning",
-        ignored > 0 ? t("library.compatibleNotFound") : t("library.compatibleNotFoundShort"),
-      );
-      return;
-    }
-    if (ignored > 0) {
-      setBanner(
-        "info",
-        t("library.noSupportedChanges", { ignored: tCount("library.ignoredFiles", ignored) }),
-      );
-    } else {
-      setBanner("info", t("library.alreadyInLibrary"));
-    }
-  }
-
   // --- Paneles, filtros y navegación -------------------------------------
-
-  function openSourcesPanel() {
-    view.sourcesOpen = true;
-    ui.renderPanels();
-    refreshIcons();
-    if (elements.sourcesPanel && typeof elements.sourcesPanel.scrollIntoView === "function") {
-      try {
-        elements.sourcesPanel.scrollIntoView({ block: "nearest" });
-      } catch {
-        // ignorar
-      }
-    }
-  }
-
-  function toggleSourcesPanel() {
-    view.sourcesOpen = !view.sourcesOpen;
-    ui.renderPanels();
-    refreshIcons();
-  }
-
-  function setFilter(filter) {
-    if (!FILTERS.includes(filter)) return;
-    view.filter = filter;
-    if (filter !== "collections") view.collectionId = null;
-    ui.closeMenu();
-    renderAll();
-  }
-
-  function selectCollection(collectionId) {
-    if (view.filter === "collections" && view.collectionId === collectionId) {
-      view.collectionId = null;
-    } else {
-      view.filter = "collections";
-      view.collectionId = collectionId;
-    }
-    ui.closeMenu();
-    renderAll();
-  }
-
-  function setSearch(value) {
-    view.search = String(value ?? "");
-    ui.renderFilters();
-    ui.renderContinue();
-    ui.renderGrid();
-    refreshIcons();
-  }
-
-  function setSort(sort) {
-    if (SORT_OPTIONS.includes(sort)) view.sort = sort;
-    if (elements.sortSelect) elements.sortSelect.value = view.sort;
-    ui.renderGrid();
-    refreshIcons();
-  }
-
-  function clearFilters() {
-    view.filter = "all";
-    view.search = "";
-    view.collectionId = null;
-    if (elements.searchInput) elements.searchInput.value = "";
-    renderAll();
-  }
 
   async function open() {
     if (view.open) return;
@@ -435,8 +329,7 @@ export function createLibraryController({
     toggleButton?.setAttribute("aria-expanded", "false");
     ui.closeMenu();
     view.sourcesOpen = false;
-    dragDepth = 0;
-    elements.dropOverlay?.classList.remove("library-drop-overlay--visible");
+    dragDrop.reset();
     try {
       onClose?.();
     } catch (error) {
@@ -447,10 +340,6 @@ export function createLibraryController({
   function toggle() {
     if (view.open) close();
     else void open();
-  }
-
-  function updateDropOverlay() {
-    elements.dropOverlay?.classList.toggle("library-drop-overlay--visible", dragDepth > 0);
   }
 
   // --- Eventos ------------------------------------------------------------
@@ -477,35 +366,6 @@ export function createLibraryController({
       return;
     }
     ui.closeMenu();
-  }
-
-  function onRootDragEnter(event) {
-    if (!view.open || !hasDraggedFiles(event.dataTransfer)) return;
-    event.preventDefault();
-    dragDepth += 1;
-    updateDropOverlay();
-  }
-
-  function onRootDragOver(event) {
-    if (!view.open || !hasDraggedFiles(event.dataTransfer)) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-  }
-
-  function onRootDragLeave(event) {
-    if (!view.open || dragDepth <= 0) return;
-    event.preventDefault?.();
-    dragDepth = Math.max(0, dragDepth - 1);
-    updateDropOverlay();
-  }
-
-  function onRootDrop(event) {
-    if (!view.open || !hasDraggedFiles(event.dataTransfer)) return;
-    event.preventDefault();
-    dragDepth = 0;
-    updateDropOverlay();
-    const captured = captureDroppedItems(event.dataTransfer);
-    void processDroppedItems(captured);
   }
 
   toggleButton?.addEventListener("click", () => {
@@ -549,10 +409,7 @@ export function createLibraryController({
       ui.closeMenu();
     }
   });
-  root.addEventListener("dragenter", onRootDragEnter);
-  root.addEventListener("dragover", onRootDragOver);
-  root.addEventListener("dragleave", onRootDragLeave);
-  root.addEventListener("drop", onRootDrop);
+  dragDrop.attach(root);
 
   for (const button of elements.filters) {
     button.addEventListener("click", () => setFilter(button.dataset.filter));

@@ -2,186 +2,27 @@ import { viewerState, getColor } from "../../shared/state/viewerState.js";
 import {
   ANNOTATION_TOOLS,
   createAnnotationId,
-  getAnnotationBar,
 } from "../../shared/annotations/geometry.js";
 import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry.js";
 import { t } from "../../shared/i18n/index.js";
 import { getSelectionPopup, hideSelectionPopup } from "../annotations/selectionPopup.js";
 import { searchTextInPopup } from "./epubSearch.js";
+import {
+  drawHighlight,
+  drawUnderline,
+  getThickness,
+  paintFixedAnnotations,
+} from "./epubAnnotationPainting.js";
+import {
+  normalizeInitialAnnotation,
+  resolveChapterLabel,
+  resolveDocumentIndex,
+} from "./epubAnnotationModel.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+export { drawHighlight, drawUnderline };
+
 const MAX_EXCERPT_LENGTH = 200;
 const SELECTION_SYNC_DELAY = 130;
-
-function createSvgElement(tag) {
-  return document.createElementNS(SVG_NS, tag);
-}
-
-function getThickness(tool) {
-  return viewerState.thickness?.[tool] ?? (tool === "underline" ? 2 : 10);
-}
-
-function createSvgBarRect(tool, rect, thickness, color) {
-  const bar = getAnnotationBar(rect, { tool, thickness });
-  if (!bar) return null;
-  const el = createSvgElement("rect");
-  el.setAttribute("x", bar.left);
-  el.setAttribute("y", bar.top);
-  el.setAttribute("width", bar.width);
-  el.setAttribute("height", bar.height);
-  el.setAttribute("fill", color);
-  return el;
-}
-
-export function drawHighlight(rects, options = {}) {
-  const { color = "#ffff00", thickness = 10 } = options;
-  const group = createSvgElement("g");
-  group.style.opacity = "0.45";
-
-  for (const rect of rects || []) {
-    if (!rect || rect.width < 1 || rect.height < 1) continue;
-    const el = createSvgBarRect("highlight", rect, thickness, color);
-    if (el) group.append(el);
-  }
-  return group;
-}
-
-export function drawUnderline(rects, options = {}) {
-  const { color = "#000000", thickness = 2 } = options;
-  const group = createSvgElement("g");
-
-  for (const rect of rects || []) {
-    if (!rect || rect.width < 1 || rect.height < 1) continue;
-    const el = createSvgBarRect("underline", rect, thickness, color);
-    if (el) group.append(el);
-  }
-  return group;
-}
-
-function resolveDocumentIndex(doc, view) {
-  const contents = view.renderer?.getContents?.() ?? [];
-  const match = contents.find((entry) => entry?.doc === doc && typeof entry.index === "number");
-  if (match) return match.index;
-  return null;
-}
-
-function createFixedOverlay(doc) {
-  const existing = doc.getElementById?.("kreader-epub-annotations");
-  if (existing) return existing;
-  const overlay = doc.createElement("div");
-  overlay.id = "kreader-epub-annotations";
-  Object.assign(overlay.style, {
-    position: "absolute",
-    top: "0",
-    left: "0",
-    width: "100%",
-    height: "100%",
-    overflow: "hidden",
-    pointerEvents: "none",
-    zIndex: "2147483647",
-  });
-  (doc.body || doc.documentElement).appendChild(overlay);
-  return overlay;
-}
-
-function buildFixedRectStyle(rect, annotation, doc) {
-  const scrollX = doc?.defaultView?.scrollX ?? doc?.documentElement?.scrollLeft ?? 0;
-  const scrollY = doc?.defaultView?.scrollY ?? doc?.documentElement?.scrollTop ?? 0;
-  const bar = getAnnotationBar(rect, annotation);
-  if (!bar) return null;
-
-  const style = {
-    left: bar.left + scrollX,
-    top: bar.top + scrollY,
-    width: bar.width,
-    height: bar.height,
-    backgroundColor: annotation.color,
-  };
-
-  if (bar.tool === "highlight") {
-    style.mixBlendMode = "multiply";
-    style.opacity = "0.45";
-  }
-  return style;
-}
-
-function resolveRangeForAnnotation(view, annotation, doc) {
-  try {
-    const resolved = view.resolveNavigation(annotation.cfi);
-    const anchor = resolved?.anchor;
-    const range = typeof anchor === "function" ? anchor(doc) : anchor;
-    if (range && typeof range.getClientRects === "function") return range;
-  } catch {
-    // Una anotación con CFI inválido simplemente no se dibuja.
-  }
-  return null;
-}
-
-function paintFixedAnnotations(doc, index, annotations, view) {
-  if (!doc || !doc.createElement) return;
-  const overlay = createFixedOverlay(doc);
-  overlay.replaceChildren();
-
-  for (const annotation of annotations.values()) {
-    if (annotation.index !== index) continue;
-    const range = resolveRangeForAnnotation(view, annotation, doc);
-    if (!range) continue;
-    for (const rect of range.getClientRects()) {
-      if (!rect || rect.width < 1 || rect.height < 1) continue;
-      const style = buildFixedRectStyle(rect, annotation, doc);
-      if (!style) continue;
-      const el = doc.createElement("div");
-      Object.assign(el.style, {
-        position: "absolute",
-        left: `${style.left}px`,
-        top: `${style.top}px`,
-        width: `${style.width}px`,
-        height: `${style.height}px`,
-        backgroundColor: style.backgroundColor,
-        mixBlendMode: style.mixBlendMode || "normal",
-        opacity: style.opacity || "1",
-        pointerEvents: "none",
-      });
-      overlay.appendChild(el);
-    }
-  }
-}
-
-function normalizeInitialAnnotation(raw) {
-  if (!raw || typeof raw !== "object") return null;
-  if (!ANNOTATION_TOOLS.has(raw.tool)) return null;
-  const cfi = typeof raw.cfi === "string" ? raw.cfi.trim() : "";
-  if (!cfi) return null;
-  const index = Number(raw.index);
-  const annotation = {
-    id: typeof raw.id === "string" && raw.id.trim() ? raw.id.trim() : createAnnotationId(),
-    source: typeof raw.source === "string" && raw.source ? raw.source : "book",
-    tool: raw.tool,
-    color: typeof raw.color === "string" && raw.color ? raw.color : "#ffff00",
-    thickness: Number.isFinite(Number(raw.thickness))
-      ? Number(raw.thickness)
-      : raw.tool === "underline"
-        ? 2
-        : 10,
-    cfi,
-    index: Number.isFinite(index) && index >= 0 ? Math.round(index) : 0,
-    excerpt: typeof raw.excerpt === "string" ? raw.excerpt.slice(0, MAX_EXCERPT_LENGTH) : "",
-    createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
-  };
-  if (typeof raw.chapter === "string" && raw.chapter.trim()) {
-    annotation.chapter = raw.chapter.trim().slice(0, 200);
-  }
-  return annotation;
-}
-
-function resolveChapterLabel(view, index) {
-  const label = view.getProgressOf?.(index)?.tocItem?.label;
-  if (typeof label === "string" && label.trim()) return label.trim();
-  if (typeof index === "number" && Number.isFinite(index)) {
-    return t("annotations.sectionGroup", { section: index + 1 });
-  }
-  return t("annotations.book");
-}
 
 /**
  * Gestiona las anotaciones (resaltado/subrayado) de libros renderizados con

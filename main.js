@@ -6,7 +6,6 @@ import { replacePdfAnnotations } from "./features/annotations/pdfAnnotationActio
 import { renderSearchAnnotations } from "./features/search/engine.js";
 import { initApp } from "./app.js";
 import { loadIcons } from "./shared/dom/iconLoader.js";
-import { setScrollMode } from "./shared/state/scrollModeState.js";
 import {
   clearLastDocument,
   loadLastDocument,
@@ -39,6 +38,17 @@ import {
 } from "./features/pdf/pageRenderer.js";
 import { initI18n, t } from "./shared/i18n/index.js";
 import { resolveInitialView } from "./shared/startup/initialViewController.js";
+import { createRendererProxy } from "./features/viewer/rendererProxy.js";
+import {
+  cleanupScrollMode,
+  clampPage,
+  isEpubFile,
+  resetViewerDom,
+  showEpubMode,
+  showPdfMode,
+  syncPerDocUi,
+  updatePageUI,
+} from "./features/viewer/documentViewUi.js";
 
 initI18n();
 
@@ -103,67 +113,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     void ttsController.speakTerm?.(text);
   }
 
-  // Stable proxy so controllers bound once keep working after doc switches.
-  const rendererProxy = {
-    type: "pdf",
-    _impl: null,
-    renderPage: (...args) => rendererProxy._impl?.renderPage?.(...args),
-    zoomIn: (...args) => {
-      const result = rendererProxy._impl?.zoomIn?.(...args);
-      persistZoomPreference();
-      return result;
-    },
-    zoomOut: (...args) => {
-      const result = rendererProxy._impl?.zoomOut?.(...args);
-      persistZoomPreference();
-      return result;
-    },
-    getScale: () =>
-      rendererProxy.type === "epub"
-        ? (rendererProxy._impl?.getFontSize?.() ?? 100)
-        : getPdfPageScale(),
-    getFontSize: () => rendererProxy._impl?.getFontSize?.() ?? null,
-    rotateLeft: (...args) => rendererProxy._impl?.rotateLeft?.(...args),
-    rotateRight: (...args) => rendererProxy._impl?.rotateRight?.(...args),
-    flip: (...args) => rendererProxy._impl?.flip?.(...args),
-    get totalPages() {
-      return rendererProxy._impl?.totalPages ?? 0;
-    },
-    getCurrentPage: () => rendererProxy._impl?.getCurrentPage?.() ?? 1,
-    setCurrentPage: (...args) => rendererProxy._impl?.setCurrentPage?.(...args),
-    getVisibleRange: () => rendererProxy._impl?.getVisibleRange?.() ?? null,
-    getCurrentRotation: () => rendererProxy._impl?.getCurrentRotation?.() ?? 0,
-    getPdfDoc: () => rendererProxy._impl?.getPdfDoc?.() ?? null,
-    getPdfUrl: () => rendererProxy._impl?.getPdfUrl?.() ?? null,
-    isLoaded: () => rendererProxy._impl?.isLoaded?.() ?? false,
-    getAnnotations: () => rendererProxy._impl?.getAnnotations?.() ?? [],
-    deleteAnnotation: (...args) => rendererProxy._impl?.deleteAnnotation?.(...args),
-    goToAnnotation: (...args) => rendererProxy._impl?.goToAnnotation?.(...args),
-    runOCR: (...args) => rendererProxy._impl?.runOCR?.(...args),
-    next: (...args) => rendererProxy._impl?.next?.(...args),
-    prev: (...args) => rendererProxy._impl?.prev?.(...args),
-    goToNextSection: (...args) => rendererProxy._impl?.goToNextSection?.(...args),
-    getCurrentSection: () => rendererProxy._impl?.getCurrentSection?.() ?? 0,
-    getTotalSections: () => rendererProxy._impl?.getTotalSections?.() ?? 0,
-    getSectionPageCount: (...args) => rendererProxy._impl?.getSectionPageCount?.(...args) ?? 1,
-    getSectionStartPage: (...args) => rendererProxy._impl?.getSectionStartPage?.(...args) ?? 1,
-    getPageLocation: (...args) => rendererProxy._impl?.getPageLocation?.(...args) ?? null,
-    getNarrationLabel: () => rendererProxy._impl?.getNarrationLabel?.() ?? "",
-    getBook: () => rendererProxy._impl?.getBook?.() ?? null,
-    getView: () => rendererProxy._impl?.getView?.() ?? null,
-    goTo: (...args) => rendererProxy._impl?.goTo?.(...args),
-    getCfi: () => rendererProxy._impl?.getCfi?.() ?? null,
-    getReadingDirection: () => rendererProxy._impl?.getReadingDirection?.() ?? "ltr",
-    isRtl: () => rendererProxy._impl?.isRtl?.() ?? false,
-    search: (...args) => rendererProxy._impl?.search?.(...args),
-    clearSearch: (...args) => rendererProxy._impl?.clearSearch?.(...args),
-    searchNext: (...args) => rendererProxy._impl?.searchNext?.(...args),
-    searchPrev: (...args) => rendererProxy._impl?.searchPrev?.(...args),
-    getSearchState: () => rendererProxy._impl?.getSearchState?.() ?? null,
-    getSearchMatches: () => rendererProxy._impl?.getSearchMatches?.() ?? [],
-    highlightSearchMatches: (...args) => rendererProxy._impl?.highlightSearchMatches?.(...args),
-    underlineSearchMatches: (...args) => rendererProxy._impl?.underlineSearchMatches?.(...args),
-  };
+  const rendererProxy = createRendererProxy({
+    persistZoomPreference,
+    getPdfScale: getPdfPageScale,
+  });
 
   async function loadDocument(file, { silent = false, persist = true } = {}) {
     if (!file) return false;
@@ -444,119 +397,3 @@ document.addEventListener("DOMContentLoaded", async () => {
     isManualOpen: () => manualOpenRequested,
   });
 });
-
-function isEpubFile(file) {
-  const name = (file.name || "").toLowerCase();
-  if (file.type === "application/epub+zip") return true;
-  return [".epub", ".mobi", ".azw", ".azw3", ".fb2", ".fbz", ".cbz"].some((ext) =>
-    name.endsWith(ext),
-  );
-}
-
-function clampPage(page, totalPages) {
-  const total = Number.isFinite(totalPages) && totalPages > 0 ? totalPages : 1;
-  const value = Number.isFinite(page) && page > 0 ? Math.round(page) : 1;
-  return Math.min(Math.max(value, 1), total);
-}
-
-function showEpubMode(dom) {
-  const pdfViewer = document.querySelector(".pdfviewer");
-  const epubViewer = document.getElementById("epub-viewer");
-  if (pdfViewer) pdfViewer.classList.add("pdfviewer--epub");
-  if (dom.viewer) dom.viewer.style.display = "none";
-  if (epubViewer) {
-    epubViewer.hidden = false;
-    epubViewer.style.display = "block";
-  }
-  togglePdfOnlyControls(false);
-  document.dispatchEvent(new CustomEvent("kreader:view-mode", { detail: { type: "epub" } }));
-}
-
-function showPdfMode(dom) {
-  const pdfViewer = document.querySelector(".pdfviewer");
-  const epubViewer = document.getElementById("epub-viewer");
-  if (pdfViewer) pdfViewer.classList.remove("pdfviewer--epub");
-  if (dom.viewer) dom.viewer.style.display = "";
-  if (epubViewer) {
-    epubViewer.hidden = true;
-    epubViewer.style.display = "none";
-    epubViewer.innerHTML = "";
-  }
-  togglePdfOnlyControls(true);
-  document.dispatchEvent(new CustomEvent("kreader:view-mode", { detail: { type: "pdf" } }));
-}
-
-const PDF_ONLY_CONTROLS = [
-  [".toolbar__button--rotateleft", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--rotateright", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--flip", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--scroll-mode", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--ocr", "toolbar.disabledOcr"],
-  [".toolbar__button--squiggly", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--strikeout", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--add-image", "toolbar.disabledPdfOnly"],
-  [".toolbar__button--signature", "toolbar.disabledPdfOnly"],
-];
-
-function togglePdfOnlyControls(enabled) {
-  // Controls that only make sense for PDF canvas rendering.
-  for (const [selector, disabledTitleKey] of PDF_ONLY_CONTROLS) {
-    const el = document.querySelector(selector);
-    if (!el) continue;
-    if (!el.hasAttribute("data-enabled-title")) {
-      el.dataset.enabledTitle = el.title || "";
-    }
-    el.disabled = !enabled;
-    el.style.opacity = enabled ? "" : "0.45";
-    el.title = enabled ? el.dataset.enabledTitle : t(disabledTitleKey);
-  }
-}
-
-function resetViewerDom(dom) {
-  // Reset PDF canvas/text layer for a fresh load.
-  if (dom.textLayer) dom.textLayer.innerHTML = "";
-  if (dom.canvas) {
-    const ctx = dom.canvas.getContext("2d");
-    ctx?.clearRect(0, 0, dom.canvas.width, dom.canvas.height);
-    // Reset canvas pixel size so old PDF dimensions don't linger.
-    dom.canvas.width = 0;
-    dom.canvas.height = 0;
-  }
-}
-
-function cleanupScrollMode() {
-  const container = document.getElementById("scroll-container");
-  if (container) container.remove();
-  const viewerEl = document.getElementById("viewer");
-  if (viewerEl) viewerEl.style.display = "";
-  const scrollBtn = document.querySelector(".toolbar__button--scroll-mode");
-  if (scrollBtn) scrollBtn.classList.remove("toolbar__button--active");
-  setScrollMode(null);
-}
-
-function updatePageUI(page, total) {
-  const pageInput = document.querySelector(".toolbar__input--page");
-  const totalLabel = document.querySelector(".toolbar__input__label");
-  if (pageInput && typeof page === "number") {
-    pageInput.value = page;
-    if (typeof total === "number") pageInput.max = String(total);
-  }
-  if (totalLabel && typeof total === "number") {
-    totalLabel.textContent = `/ ${total}`;
-  }
-}
-
-function syncPerDocUi({ fileName, totalPages, page = 1 }) {
-  const input = document.querySelector(".toolbar__input--filename");
-  if (input && fileName) {
-    input.value = stripBookExtension(fileName).replaceAll("-", " ").trim();
-  }
-  updatePageUI(page, totalPages);
-  document.dispatchEvent(
-    new CustomEvent("kreader:page-sync", { detail: { page, total: totalPages } }),
-  );
-}
-
-function stripBookExtension(name) {
-  return name.replace(/\.(pdf|epub|mobi|azw3?|fb2|fbz|cbz)$/i, "");
-}

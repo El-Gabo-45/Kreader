@@ -6,24 +6,12 @@
 
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { getFormatLabel } from "./dictionaryModel.js";
+import { el, escapeHtml } from "./dictionaryDom.js";
+import { createDictionaryFloatingPopup } from "./dictionaryFloatingPopup.js";
+import { createDictionaryResultRenderer } from "./dictionaryResultRenderer.js";
 import { onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
 
 const DEBOUNCE_MS = 180;
-
-function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
-}
-
-function el(tag, className = "", text = null) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== null && text !== undefined) node.textContent = text;
-  return node;
-}
 
 export function createDictionaryController({
   service,
@@ -112,6 +100,30 @@ export function createDictionaryController({
       query ? t("dictionary.listenQueryAria", { query }) : t("dictionary.listenQuery"),
     );
   }
+
+  const resultView = createDictionaryResultRenderer({
+    elements,
+    refreshIcons,
+    renderListenUi,
+  });
+  const {
+    emptyState,
+    renderIdle,
+    renderLoading,
+    formatMatchSummary,
+    renderEntry,
+    renderKanji,
+    renderLookupResult,
+  } = resultView;
+
+  const floating = createDictionaryFloatingPopup({
+    service,
+    onSpeak,
+    speakQuery,
+    refreshIcons,
+    resultView,
+  });
+  const { lookupPopup } = floating;
 
   function setNotice(type, text) {
     state.notice = text ? { type: type || "info", text: String(text) } : null;
@@ -240,212 +252,6 @@ export function createDictionaryController({
     if (elements.searchInput) elements.searchInput.disabled = state.importing;
   }
 
-  function emptyState(title, text, extra = null) {
-    const box = el("div", "dictionary-empty");
-    const icon = el("span", "dictionary-empty__icon");
-    icon.dataset.icon = "dictionary";
-    icon.setAttribute("aria-hidden", "true");
-    box.append(
-      icon,
-      el("h2", "dictionary-empty__title", title),
-      el("p", "dictionary-empty__text", text),
-    );
-    if (extra) box.append(el("p", "dictionary-empty__hint", extra));
-    return box;
-  }
-
-  function renderIdle() {
-    const container = elements.results;
-    if (!container) return;
-    container.replaceChildren(
-      emptyState(
-        t("dictionary.promptTitle"),
-        t("dictionary.promptText"),
-        t("dictionary.formatsHint"),
-      ),
-    );
-    renderListenUi();
-    refreshIcons();
-  }
-
-  function renderLoading(text) {
-    const container = elements.results;
-    if (!container) return;
-    container.replaceChildren(
-      el("p", "dictionary-results__status", t("dictionary.searching", { text })),
-    );
-  }
-
-  function formatMatchSummary(result) {
-    const shown = result.matchedQuery || result.query;
-    const searched = result.query;
-    if (shown && searched && shown !== searched) {
-      return tCount("dictionary.matchesWithQuery", result.total, {
-        shown,
-        searched,
-      });
-    }
-    return tCount("dictionary.matchesBase", result.total, { shown });
-  }
-
-  function tagTitle(tag, tagMeta) {
-    const notes = tagMeta?.[tag]?.notes;
-    return typeof notes === "string" && notes ? notes : undefined;
-  }
-
-  function renderEntry(entry, tagMeta) {
-    const article = el("article", "dictionary-entry");
-    article.dataset.dictionaryId = entry.dictionaryId;
-    article.dataset.entryId = entry.id;
-
-    const head = el("header", "dictionary-entry__head");
-    head.append(el("h3", "dictionary-entry__term", entry.term));
-    if (entry.reading) head.append(el("span", "dictionary-entry__reading", entry.reading));
-    article.append(head);
-
-    const source = t("dictionary.entrySource", {
-      title: entry.dictionaryTitle || t("dictionary.defaultTitle"),
-      format: getFormatLabel(entry.dictionaryFormat),
-    });
-    article.append(el("p", "dictionary-entry__source", source));
-
-    const definitions = el("div", "dictionary-entry__definitions");
-    for (const definition of entry.definitions || []) {
-      definitions.append(el("p", "dictionary-entry__definition", definition));
-    }
-    article.append(definitions);
-
-    const meta = el("div", "dictionary-entry__meta");
-    if (entry.frequency) {
-      meta.append(
-        el(
-          "span",
-          "dictionary-entry__meta-item",
-          t("dictionary.frequency", { value: entry.frequency }),
-        ),
-      );
-    }
-    if (entry.pitch) {
-      meta.append(
-        el("span", "dictionary-entry__meta-item", t("dictionary.accent", { value: entry.pitch })),
-      );
-    }
-    if (entry.ipa) {
-      meta.append(
-        el("span", "dictionary-entry__meta-item", t("dictionary.ipa", { value: entry.ipa })),
-      );
-    }
-    const tags = Array.from(
-      new Set([...(entry.definitionTags || []), ...(entry.tags || [])].filter(Boolean)),
-    );
-    if (tags.length) {
-      const tagList = el("div", "dictionary-entry__tags");
-      for (const tag of tags) {
-        const chip = el("span", "dictionary-entry__tag", tag);
-        const title = tagTitle(tag, entry.tagMeta || tagMeta);
-        if (title) chip.title = title;
-        tagList.append(chip);
-      }
-      meta.append(tagList);
-    }
-    if (meta.childElementCount > 0) article.append(meta);
-    return article;
-  }
-
-  function renderKanji(kanjiList, tagMeta) {
-    const section = el("section", "dictionary-kanji");
-    section.append(el("h3", "dictionary-kanji__title", "Kanji"));
-    const list = el("div", "dictionary-kanji__list");
-
-    for (const kanji of kanjiList) {
-      const item = el("article", "dictionary-kanji__item");
-      const head = el("div", "dictionary-kanji__head");
-      head.append(el("span", "dictionary-kanji__char", kanji.character));
-      const readings = [];
-      if (kanji.onyomi?.length)
-        readings.push(t("dictionary.on", { value: kanji.onyomi.join("、") }));
-      if (kanji.kunyomi?.length)
-        readings.push(t("dictionary.kun", { value: kanji.kunyomi.join("、") }));
-      if (readings.length) {
-        head.append(el("span", "dictionary-kanji__readings", readings.join(" · ")));
-      }
-      item.append(head);
-      if (kanji.meanings?.length) {
-        item.append(el("p", "dictionary-kanji__meanings", kanji.meanings.join("; ")));
-      }
-      const metaBits = [];
-      if (kanji.frequency) metaBits.push(t("dictionary.frequency", { value: kanji.frequency }));
-      if (kanji.tags?.length) metaBits.push(kanji.tags.join(" · "));
-      metaBits.push(kanji.dictionaryTitle || t("dictionary.defaultTitle"));
-      item.append(el("p", "dictionary-kanji__meta", metaBits.filter(Boolean).join(" · ")));
-      if (kanji.tags?.length) {
-        const tagList = el("div", "dictionary-entry__tags");
-        for (const tag of kanji.tags) {
-          const chip = el("span", "dictionary-entry__tag", tag);
-          const title = tagTitle(tag, kanji.tagMeta || tagMeta);
-          if (title) chip.title = title;
-          tagList.append(chip);
-        }
-        item.append(tagList);
-      }
-      list.append(item);
-    }
-
-    section.append(list);
-    return section;
-  }
-
-  function renderLookupResult(result) {
-    renderListenUi();
-    const container = elements.results;
-    if (!container) return;
-    container.replaceChildren();
-    if (!result) {
-      renderIdle();
-      return;
-    }
-
-    const hasEntries = (result.results?.length || 0) > 0;
-    const hasKanji = (result.kanji?.length || 0) > 0;
-
-    if (!hasEntries && !hasKanji) {
-      if (!result.dictionaryCount) {
-        container.append(
-          emptyState(
-            t("dictionary.noActive"),
-            t("dictionary.noActiveText"),
-            t("dictionary.formatsHint"),
-          ),
-        );
-      } else {
-        container.append(
-          emptyState(
-            t("dictionary.noResults", { query: result.query }),
-            t("dictionary.noResultsHint"),
-            tCount("dictionary.searchedCount", result.dictionaryCount),
-          ),
-        );
-      }
-      refreshIcons();
-      return;
-    }
-
-    container.append(el("p", "dictionary-results__summary", formatMatchSummary(result)));
-
-    if (hasEntries) {
-      const list = el("div", "dictionary-results__list");
-      for (const entry of result.results) {
-        list.append(renderEntry(entry));
-      }
-      container.append(list);
-    }
-
-    if (hasKanji) {
-      container.append(renderKanji(result.kanji, result.tagMeta));
-    }
-    refreshIcons();
-  }
-
   async function refreshDictionaries() {
     try {
       state.dictionaries = await service.listDictionaries();
@@ -456,174 +262,6 @@ export function createDictionaryController({
     renderSummary();
     renderInstalled();
     return state.dictionaries;
-  }
-
-  let floatingPopup = null;
-  let floatingSeq = 0;
-  let floatingTerm = "";
-
-  function renderFloatingListenUi(query = floatingTerm) {
-    if (!floatingPopup) return;
-    const button = floatingPopup.querySelector(".dictionary-float__listen");
-    if (!button) return;
-    const available = typeof onSpeak === "function";
-    button.hidden = !available;
-    if (!available) {
-      button.disabled = true;
-      return;
-    }
-    const term = String(query ?? "").trim();
-    button.disabled = !term;
-    button.title = term ? t("dictionary.listenTermAria", { term }) : t("dictionary.noTextToListen");
-    button.setAttribute(
-      "aria-label",
-      term ? t("dictionary.listenTermTitle", { term }) : t("dictionary.listenQueryTitle"),
-    );
-  }
-
-  function ensureFloatingPopup() {
-    if (floatingPopup && floatingPopup.isConnected) return floatingPopup;
-    const root = document.createElement("div");
-    root.className = "dictionary-float";
-    root.setAttribute("role", "dialog");
-    root.setAttribute("aria-label", t("dictionary.definition"));
-    root.hidden = true;
-    root.innerHTML = `
-      <div class="dictionary-float__header">
-        <span class="dictionary-float__title">${escapeHtml(t("dictionary.title"))}</span>
-        <div class="dictionary-float__actions">
-          <button type="button" class="dictionary-float__listen" aria-label="${escapeHtml(t("dictionary.listenQueryTitle"))}" title="${escapeHtml(t("dictionary.listenQueryTitle"))}" hidden>
-            <span class="dictionary-float__icon" data-icon="listen" aria-hidden="true"></span>
-            <span class="dictionary-float__listen-label">${escapeHtml(t("dictionary.listenShort"))}</span>
-          </button>
-          <button type="button" class="dictionary-float__close" aria-label="${escapeHtml(t("dictionary.closeDefinition"))}" title="${escapeHtml(t("dictionary.closeDefinition"))}">
-            <span class="dictionary-float__icon" data-icon="close" aria-hidden="true"></span>
-          </button>
-        </div>
-      </div>
-      <div class="dictionary-float__body"></div>
-    `;
-    root.querySelector(".dictionary-float__close")?.addEventListener("click", hideFloatingPopup);
-    root.querySelector(".dictionary-float__listen")?.addEventListener("click", () => {
-      speakQuery(floatingTerm);
-    });
-    document.body.appendChild(root);
-    floatingPopup = root;
-    try {
-      Promise.resolve(applyIcons(root)).catch(() => {});
-    } catch {
-      // Los iconos del popup son decorativos.
-    }
-    renderFloatingListenUi();
-    return root;
-  }
-
-  function positionFloatingPopup(anchorRect) {
-    const popup = ensureFloatingPopup();
-    const margin = 8;
-    const gap = 10;
-    const vw = window.innerWidth || 1024;
-    const vh = window.innerHeight || 768;
-    popup.style.visibility = "hidden";
-    popup.hidden = false;
-    popup.style.display = "block";
-    const rect = popup.getBoundingClientRect();
-    const width = rect.width || 320;
-    const height = rect.height || 120;
-    const anchor = anchorRect && typeof anchorRect === "object" ? anchorRect : null;
-    let left = anchor
-      ? anchor.left + (anchor.right - anchor.left) / 2 - width / 2
-      : (vw - width) / 2;
-    left = Math.max(margin, Math.min(left, vw - width - margin));
-    let top = anchor ? anchor.bottom + gap : (vh - height) / 2;
-    if (anchor && top + height > vh - margin && anchor.top - gap - height >= margin) {
-      top = anchor.top - gap - height;
-    }
-    top = Math.max(margin, Math.min(top, vh - height - margin));
-    popup.style.left = `${Math.round(left)}px`;
-    popup.style.top = `${Math.round(top)}px`;
-    popup.style.visibility = "";
-  }
-
-  function hideFloatingPopup() {
-    if (!floatingPopup) return;
-    floatingPopup.hidden = true;
-    floatingPopup.style.display = "none";
-  }
-
-  function renderFloatingResult(result, anchorRect) {
-    floatingTerm = String(floatingTerm || result?.query || "").trim();
-    const popup = ensureFloatingPopup();
-    renderFloatingListenUi(floatingTerm);
-    const body = popup.querySelector(".dictionary-float__body");
-    if (!body) return;
-    body.replaceChildren();
-    if (!result) {
-      body.append(emptyState(t("dictionary.noQuery"), t("dictionary.selectWord")));
-    } else {
-      const hasEntries = (result.results?.length || 0) > 0;
-      const hasKanji = (result.kanji?.length || 0) > 0;
-      if (!hasEntries && !hasKanji) {
-        body.append(
-          emptyState(
-            t("dictionary.noResultsShort", { query: result.query }),
-            t("dictionary.tryAnotherWord"),
-          ),
-        );
-      } else {
-        body.append(el("p", "dictionary-results__summary", formatMatchSummary(result)));
-        if (hasEntries) {
-          const list = el("div", "dictionary-results__list");
-          for (const entry of result.results) list.append(renderEntry(entry));
-          body.append(list);
-        }
-        if (hasKanji) body.append(renderKanji(result.kanji, result.tagMeta));
-      }
-    }
-    refreshIcons();
-    positionFloatingPopup(anchorRect);
-  }
-
-  function showFloatingLoading(query, anchorRect) {
-    floatingTerm = String(query ?? "").trim();
-    const popup = ensureFloatingPopup();
-    renderFloatingListenUi(floatingTerm);
-    const body = popup.querySelector(".dictionary-float__body");
-    if (!body) return;
-    body.replaceChildren();
-    const loading = el("div", "dictionary-results__status");
-    loading.append(el("p", "dictionary-results__status-title", t("dictionary.busy", { query })));
-    body.append(loading);
-    positionFloatingPopup(anchorRect);
-  }
-
-  async function lookupPopup(text, { anchorRect = null } = {}) {
-    const raw = String(text ?? "");
-    const query = raw.trim();
-    const seq = ++floatingSeq;
-    if (!query) {
-      hideFloatingPopup();
-      return null;
-    }
-    showFloatingLoading(query, anchorRect);
-    try {
-      const result = await service.lookup(raw);
-      if (seq !== floatingSeq) return result;
-      renderFloatingResult(result, anchorRect);
-      return result;
-    } catch (error) {
-      if (seq !== floatingSeq) return null;
-      const popup = ensureFloatingPopup();
-      const body = popup.querySelector(".dictionary-float__body");
-      if (body) {
-        body.replaceChildren();
-        body.append(
-          emptyState(t("dictionary.lookupFailed"), error?.message || t("dictionary.unknownError")),
-        );
-      }
-      positionFloatingPopup(anchorRect);
-      return null;
-    }
   }
 
   async function lookup(text, { open: shouldOpen = true, focus = false } = {}) {
@@ -823,15 +461,15 @@ export function createDictionaryController({
   }
 
   function onDocumentPointerDown(event) {
-    if (!floatingPopup || floatingPopup.hidden) return;
-    if (floatingPopup.contains(event.target)) return;
-    hideFloatingPopup();
+    if (!floating.isOpen()) return;
+    if (floating.contains(event.target)) return;
+    floating.hide();
   }
 
   function onDocumentKeyDown(event) {
     if (event.key === "Escape") {
-      if (floatingPopup && !floatingPopup.hidden) {
-        hideFloatingPopup();
+      if (floating.isOpen()) {
+        floating.hide();
         return;
       }
       if (state.open) close();
@@ -852,27 +490,12 @@ export function createDictionaryController({
   document.addEventListener("keydown", onDocumentKeyDown);
   document.addEventListener("pointerdown", onDocumentPointerDown, true);
 
-  function refreshFloatingLabels() {
-    if (!floatingPopup) return;
-    floatingPopup.setAttribute("aria-label", t("dictionary.definition"));
-    const title = floatingPopup.querySelector(".dictionary-float__title");
-    if (title) title.textContent = t("dictionary.title");
-    const label = floatingPopup.querySelector(".dictionary-float__listen-label");
-    if (label) label.textContent = t("dictionary.listenShort");
-    const close = floatingPopup.querySelector(".dictionary-float__close");
-    if (close) {
-      close.setAttribute("aria-label", t("dictionary.closeDefinition"));
-      close.title = t("dictionary.closeDefinition");
-    }
-    renderFloatingListenUi(floatingTerm);
-  }
-
   function refreshLocale() {
     renderSummary();
     renderInstalled();
     renderListenUi();
     updateImportUi();
-    refreshFloatingLabels();
+    floating.refreshLabels();
     if (state.open) {
       if (state.result) renderLookupResult(state.result);
       else renderIdle();
@@ -920,9 +543,7 @@ export function createDictionaryController({
       elements.listen?.removeEventListener("click", onListenClick);
       document.removeEventListener("keydown", onDocumentKeyDown);
       document.removeEventListener("pointerdown", onDocumentPointerDown, true);
-      hideFloatingPopup();
-      floatingPopup?.remove?.();
-      floatingPopup = null;
+      floating.destroy();
     },
   };
 }
