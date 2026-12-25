@@ -235,6 +235,7 @@ describe("sidebarMenu", () => {
 
   it("muestra vistas previas de las secciones de un EPUB y las libera al cerrar", async () => {
     const originalObserver = globalThis.IntersectionObserver;
+    const originalFetch = globalThis.fetch;
     globalThis.IntersectionObserver = class ImmediateIntersectionObserver {
       constructor(callback) {
         this.callback = callback;
@@ -245,6 +246,7 @@ describe("sidebarMenu", () => {
       unobserve() {}
       disconnect() {}
     };
+    globalThis.fetch = vi.fn(async () => ({ ok: false, text: async () => "" }));
 
     try {
       const sections = [
@@ -279,6 +281,7 @@ describe("sidebarMenu", () => {
       expect(sections[1].unload).toHaveBeenCalledTimes(1);
       expect(dom.pagesGrid.querySelectorAll(".toolbar__popup__page-frame")).toHaveLength(0);
     } finally {
+      globalThis.fetch = originalFetch;
       globalThis.IntersectionObserver = originalObserver;
     }
   });

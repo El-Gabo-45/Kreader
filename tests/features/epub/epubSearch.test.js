@@ -100,7 +100,10 @@ describe("epubSearch", () => {
       .spyOn(searchEngine, "resetActiveSearch")
       .mockImplementation(() => {});
     setup();
-    controller = initDocumentSearch({ pdf: { type: "pdf" }, textLayer: document.createElement("div") });
+    controller = initDocumentSearch({
+      pdf: { type: "pdf" },
+      textLayer: document.createElement("div"),
+    });
 
     document.dispatchEvent(new CustomEvent("kreader:view-mode", { detail: { type: "epub" } }));
     expect(clearMatches).toHaveBeenCalledTimes(1);

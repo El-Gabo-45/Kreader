@@ -119,9 +119,10 @@ export async function clearLastDocument() {
   }
 }
 
-
 export async function saveLastView(view) {
-  const normalized = String(view || "").trim().toLowerCase();
+  const normalized = String(view || "")
+    .trim()
+    .toLowerCase();
   if (!LAST_VIEW_VALUES.has(normalized)) return false;
   try {
     await runRequest("readwrite", (store) =>
@@ -146,7 +147,9 @@ export async function loadLastView() {
     const record = await runRequest("readonly", (store) => store.get(LAST_VIEW_KEY));
     if (!record) return null;
     const value = typeof record === "string" ? record : record.view;
-    const normalized = String(value || "").trim().toLowerCase();
+    const normalized = String(value || "")
+      .trim()
+      .toLowerCase();
     return LAST_VIEW_VALUES.has(normalized) ? normalized : null;
   } catch (error) {
     console.warn(t("documents.loadFailed"), error);

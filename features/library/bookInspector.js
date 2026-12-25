@@ -52,13 +52,13 @@ async function measureEpubSectionPages(
       let count = null;
       try {
         count = await measurer.measure(section);
-      } catch (error) {
+      } catch {
         count = null;
       }
       counts.push(Number.isFinite(count) && count > 0 ? Math.round(count) : null);
     }
     return getTotalPageCount(counts, sections, sections.length);
-  } catch (error) {
+  } catch {
     return fallback ?? sections.length;
   } finally {
     try {

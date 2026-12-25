@@ -380,9 +380,7 @@ describe("ttsController", () => {
 
     applyLocale("en", { persist: false });
 
-    expect(dom.language.querySelector('option[value="es-ES"]').textContent).toBe(
-      "Spanish (Spain)",
-    );
+    expect(dom.language.querySelector('option[value="es-ES"]').textContent).toBe("Spanish (Spain)");
     expect(dom.language.querySelector('option[value="es-MX"]').textContent).toBe(
       "Spanish (Mexico)",
     );

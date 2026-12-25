@@ -115,7 +115,6 @@ export function initDocumentSearch({ pdf, textLayer } = {}) {
   };
 }
 
-
 /**
  * Rellena el popup de búsqueda con un texto (por ejemplo, una selección del
  * libro) y lanza la búsqueda como si se pulsara Enter en el campo.

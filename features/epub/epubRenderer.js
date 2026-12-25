@@ -777,9 +777,7 @@ export async function createEpubRenderer({
       excerpt: match.excerpt,
     }));
     const added = epubAnnotations.addAnnotations(records, { notify: false });
-    searchHighlight = added.length
-      ? { tool: normalizedTool, color, query: searchQuery }
-      : null;
+    searchHighlight = added.length ? { tool: normalizedTool, color, query: searchQuery } : null;
     try {
       view.clearSearch?.();
     } catch {
@@ -877,8 +875,10 @@ export async function createEpubRenderer({
     searchPrev: () => stepSearch(-1),
     getSearchState,
     getSearchMatches,
-    highlightSearchMatches: ({ color } = {}) => toggleSearchHighlight("highlight", color || "#ffff00"),
-    underlineSearchMatches: ({ color } = {}) => toggleSearchHighlight("underline", color || "#000000"),
+    highlightSearchMatches: ({ color } = {}) =>
+      toggleSearchHighlight("highlight", color || "#ffff00"),
+    underlineSearchMatches: ({ color } = {}) =>
+      toggleSearchHighlight("underline", color || "#000000"),
 
     getAnnotations: () => epubAnnotations.getAnnotations(),
     deleteAnnotation: (target) => epubAnnotations.removeAnnotation(target),

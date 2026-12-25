@@ -1,8 +1,5 @@
 import { describe, it, expect, vi } from "vite-plus/test";
-import {
-  inspectBookFile,
-  inspectEpubFile,
-} from "../../../features/library/bookInspector.js";
+import { inspectBookFile, inspectEpubFile } from "../../../features/library/bookInspector.js";
 
 function makeSection(size) {
   return { size, load: vi.fn(), unload: vi.fn() };
@@ -19,9 +16,7 @@ function makeMeasurer(measure) {
 describe("bookInspector", () => {
   it("mide las páginas reales de un EPUB reflowable por sección", async () => {
     const sections = [makeSection(100), makeSection(300)];
-    const measurer = makeMeasurer(async (section) =>
-      section === sections[0] ? 2 : 5,
-    );
+    const measurer = makeMeasurer(async (section) => (section === sections[0] ? 2 : 5));
     const createMeasurer = vi.fn(() => measurer);
     const book = {
       metadata: { title: "Mi libro", author: "Ana" },
