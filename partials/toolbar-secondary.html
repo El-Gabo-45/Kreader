@@ -1,0 +1,405 @@
+      <section class="toolbar__tools toolbar__tools--secondary">
+        <button
+          type="button"
+          class="toolbar__button toolbar__button--open"
+          id="pdf-open-btn"
+          data-i18n-aria-label="toolbar.open"
+          aria-label="Abrir archivo"
+          data-icon="upload"
+        ></button>
+        <input
+          type="file"
+          id="pdf-file-input"
+          accept="application/pdf,application/epub+zip,.epub,.mobi,.azw,.azw3,.fb2,.cbz"
+          hidden
+        />
+        <button
+          class="toolbar__button toolbar__button--library"
+          id="library-btn"
+          type="button"
+          data-i18n-aria-label="toolbar.library"
+          aria-label="Biblioteca"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="library-view"
+          data-icon="library"
+          data-i18n-title="toolbar.library"
+          title="Biblioteca"
+        ></button>
+        <div class="toolbar__button-wrapper">
+          <button
+            class="toolbar__button toolbar__button--dictionary"
+            id="dictionary-btn"
+            type="button"
+            data-i18n-aria-label="toolbar.dictionary"
+            aria-label="Diccionario"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="dictionary-panel"
+            data-icon="dictionary"
+            data-i18n-title="toolbar.dictionary"
+            title="Diccionario"
+          ></button>
+          <section
+            id="dictionary-panel"
+            class="toolbar__popup toolbar__popup--dictionary dictionary-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="dictionary-title"
+            hidden
+          >
+            <div class="dictionary-panel__inner">
+              <header class="dictionary-panel__header">
+                <div class="dictionary-panel__heading">
+                  <span class="dictionary-panel__eyebrow" data-i18n="dictionary.eyebrow"
+                    >Consulta rápida</span
+                  >
+                  <h2
+                    class="dictionary-panel__title"
+                    id="dictionary-title"
+                    data-i18n="dictionary.title"
+                  >
+                    Diccionario
+                  </h2>
+                  <p class="dictionary-panel__summary" id="dictionary-summary">
+                    <span data-i18n="dictionary.loading">Cargando diccionarios…</span>
+                  </p>
+                </div>
+                <div class="dictionary-panel__actions">
+                  <button
+                    type="button"
+                    class="dictionary-button dictionary-button--primary"
+                    id="dictionary-import-btn"
+                  >
+                    <span
+                      class="dictionary-button__icon"
+                      data-icon="upload"
+                      aria-hidden="true"
+                    ></span>
+                    <span data-i18n="dictionary.import">Importar diccionario</span>
+                  </button>
+                  <input
+                    type="file"
+                    id="dictionary-file-input"
+                    accept=".zip,.json,.csv,.tsv,.txt,.ifo,.idx,.dict,.dict.dz,application/zip,application/json,text/csv,text/plain"
+                    multiple
+                    hidden
+                  />
+                  <button
+                    type="button"
+                    class="dictionary-icon-button"
+                    id="dictionary-close"
+                    data-i18n-aria-label="dictionary.close"
+                    aria-label="Cerrar diccionario"
+                    data-icon="close"
+                  ></button>
+                </div>
+              </header>
+
+              <form class="dictionary-search" id="dictionary-search-form" role="search">
+                <label class="dictionary-search__field">
+                  <span
+                    class="dictionary-search__icon"
+                    data-icon="search"
+                    aria-hidden="true"
+                  ></span>
+                  <input
+                    type="search"
+                    class="dictionary-search__input"
+                    id="dictionary-search-input"
+                    data-i18n-placeholder="dictionary.searchPlaceholder"
+                    placeholder="Escribe una palabra o frase…"
+                    data-i18n-aria-label="dictionary.searchAria"
+                    aria-label="Consultar en los diccionarios"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  class="dictionary-button dictionary-button--primary"
+                  data-i18n="dictionary.searchSubmit"
+                >
+                  Consultar
+                </button>
+                <button
+                  type="button"
+                  class="dictionary-icon-button dictionary-listen-button"
+                  id="dictionary-listen-btn"
+                  data-i18n-aria-label="dictionary.listenQuery"
+                  aria-label="Escuchar solo la consulta"
+                  data-i18n-title="dictionary.listenQueryTitle"
+                  title="Escuchar solo la palabra consultada"
+                  data-icon="listen"
+                ></button>
+              </form>
+
+              <p
+                class="dictionary-status"
+                id="dictionary-status"
+                role="status"
+                aria-live="polite"
+                hidden
+              ></p>
+
+              <div class="dictionary-panel__layout">
+                <section
+                  class="dictionary-results"
+                  id="dictionary-results"
+                  data-i18n-aria-label="dictionary.definitionsAria"
+                  aria-label="Definiciones"
+                  aria-live="polite"
+                ></section>
+                <aside
+                  class="dictionary-installed"
+                  data-i18n-aria-label="dictionary.installedAria"
+                  aria-label="Diccionarios instalados"
+                >
+                  <header class="dictionary-installed__header">
+                    <h2 class="dictionary-installed__title" data-i18n="dictionary.installed">
+                      Instalados
+                    </h2>
+                    <p class="dictionary-installed__hint" data-i18n="dictionary.installedHint">
+                      Se consultan todos los diccionarios activos a la vez.
+                    </p>
+                  </header>
+                  <div
+                    class="dictionary-installed__list"
+                    id="dictionary-installed"
+                    role="list"
+                  ></div>
+                </aside>
+              </div>
+            </div>
+          </section>
+        </div>
+        <input
+          type="text"
+          class="toolbar__input toolbar__input--filename"
+          data-i18n-placeholder="toolbar.filenamePlaceholder"
+          placeholder="Nombre del archivo"
+          data-i18n-aria-label="toolbar.filenameAria"
+          aria-label="Nombre del archivo"
+        />
+        <button
+          type="button"
+          class="toolbar__button toolbar__button--presentation"
+          data-i18n-aria-label="toolbar.presentation"
+          aria-label="Modo presentación"
+          data-icon="presentation"
+        ></button>
+        <button
+          type="button"
+          class="toolbar__button toolbar__button--grab"
+          data-i18n-aria-label="toolbar.grab"
+          aria-label="Modo de arrastre"
+          data-icon="grab"
+        ></button>
+        <div class="toolbar__button-wrapper">
+          <button
+            class="toolbar__button toolbar__button--tts"
+            id="tts-btn"
+            type="button"
+            data-i18n-aria-label="toolbar.tts"
+            aria-label="Leer en voz alta"
+            aria-haspopup="dialog"
+            aria-controls="tts-panel"
+            aria-expanded="false"
+            data-icon="speaker"
+            data-i18n-title="toolbar.tts"
+            title="Leer en voz alta"
+          ></button>
+          <section
+            id="tts-panel"
+            class="toolbar__popup toolbar__popup--tts tts-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="tts-title"
+            hidden
+          >
+            <div class="tts-panel__inner">
+              <header class="tts-panel__header">
+                <div class="tts-panel__heading">
+                  <h2 class="tts-panel__title" id="tts-title" data-i18n="tts.title">
+                    Leer en voz alta
+                  </h2>
+                  <p class="tts-panel__summary" id="tts-source-label" data-i18n="tts.noDocument">
+                    Sin documento
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="tts-icon-button"
+                  id="tts-close"
+                  data-i18n-aria-label="tts.close"
+                  aria-label="Cerrar lectura en voz alta"
+                  data-icon="close"
+                ></button>
+              </header>
+
+              <div class="tts-panel__layout">
+                <section
+                  class="tts-card tts-controls-card"
+                  data-i18n-aria-label="tts.playbackControls"
+                  aria-label="Controles de reproducción"
+                >
+                  <div class="tts-controls tts-controls--primary">
+                    <button
+                      type="button"
+                      class="tts-button tts-button--primary tts-button--play"
+                      id="tts-play-btn"
+                      data-i18n="tts.playPage"
+                    >
+                      Leer página
+                    </button>
+                    <button
+                      type="button"
+                      class="tts-button"
+                      id="tts-pause-btn"
+                      data-i18n="tts.pause"
+                    >
+                      Pausar
+                    </button>
+                    <button
+                      type="button"
+                      class="tts-button"
+                      id="tts-resume-btn"
+                      data-i18n="tts.resume"
+                    >
+                      Continuar
+                    </button>
+                    <button type="button" class="tts-button" id="tts-stop-btn" data-i18n="tts.stop">
+                      Detener
+                    </button>
+                  </div>
+                  <div class="tts-progress" id="tts-progress-wrap" hidden>
+                    <progress id="tts-progress" max="1" value="0"></progress>
+                    <span class="tts-progress__label" id="tts-progress-label"></span>
+                  </div>
+                  <p class="tts-current-fragment" id="tts-current-fragment" hidden></p>
+                  <p class="tts-status" id="tts-status" role="status" aria-live="polite" hidden></p>
+                </section>
+
+                <section
+                  class="tts-card tts-options-card"
+                  data-i18n-aria-label="tts.voiceOptions"
+                  aria-label="Opciones de voz"
+                >
+                  <h2 class="tts-card__title" data-i18n="tts.options">Opciones</h2>
+                  <div class="tts-field">
+                    <label
+                      class="tts-field__label"
+                      for="tts-language-select"
+                      data-i18n="tts.language"
+                      >Idioma</label
+                    >
+                    <select class="tts-select" id="tts-language-select"></select>
+                  </div>
+                  <div class="tts-field">
+                    <label class="tts-field__label" for="tts-voice-select" data-i18n="tts.voice"
+                      >Voz</label
+                    >
+                    <select class="tts-select" id="tts-voice-select"></select>
+                  </div>
+                  <div class="tts-field">
+                    <label class="tts-field__label" for="tts-engine-select" data-i18n="tts.engine"
+                      >Motor</label
+                    >
+                    <select class="tts-select" id="tts-engine-select"></select>
+                  </div>
+                  <p class="tts-hint" id="tts-engine-hint"></p>
+                  <div class="tts-field tts-field--speed">
+                    <label class="tts-field__label" for="tts-speed-input" data-i18n="tts.speed"
+                      >Velocidad</label
+                    >
+                    <input
+                      class="tts-range"
+                      id="tts-speed-input"
+                      type="range"
+                      min="0.5"
+                      max="2"
+                      step="0.1"
+                      value="1"
+                    />
+                    <output class="tts-speed-output" id="tts-speed-output" for="tts-speed-input">
+                      1.0×
+                    </output>
+                  </div>
+                  <p class="tts-meta" id="tts-voice-meta"></p>
+                  <div class="tts-cache-actions">
+                    <button
+                      type="button"
+                      class="tts-button"
+                      id="tts-download-btn"
+                      data-i18n="tts.downloadVoice"
+                    >
+                      Descargar voz
+                    </button>
+                    <button
+                      type="button"
+                      class="tts-button"
+                      id="tts-clear-cache-btn"
+                      data-i18n="tts.clearCache"
+                      hidden
+                    >
+                      Eliminar de la caché
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="toolbar__ocr-controls">
+          <button
+            class="toolbar__button toolbar__button--ocr"
+            id="pdf-ocr-btn"
+            type="button"
+            data-i18n-aria-label="ocr.aria"
+            aria-label="Reconstruir el texto de esta página con OCR"
+            data-i18n-title="ocr.title"
+            title="Reconocer el texto con OCR (japonés, chino, inglés y 46 idiomas latinos)"
+          >
+            OCR
+          </button>
+          <span
+            class="toolbar__ocr-language"
+            data-i18n-aria-label="ocr.languagesAria"
+            aria-label="Idiomas de reconocimiento OCR"
+            data-i18n-title="ocr.languagesTitle"
+            title="Reconoce japonés, chino, inglés y 46 idiomas latinos"
+            hidden
+          >
+            <span data-i18n="ocr.languages">Japonés, chino, inglés y 46 idiomas latinos</span>
+          </span>
+          <span
+            id="pdf-ocr-status"
+            class="toolbar__ocr-status"
+            role="status"
+            aria-live="polite"
+          ></span>
+        </div>
+        <button
+          class="toolbar__button toolbar__button--settings"
+          id="settings-btn"
+          type="button"
+          data-i18n-aria-label="toolbar.settings"
+          aria-label="Ajustes y personalización"
+          aria-haspopup="dialog"
+          aria-expanded="false"
+          aria-controls="settings-panel"
+          data-icon="settings"
+          data-i18n-title="settings.title"
+          title="Ajustes"
+        ></button>
+        <div class="toolbar__popup"></div>
+        <button
+          type="button"
+          class="toolbar__button toolbar__button--themeswitch"
+          data-i18n-aria-label="toolbar.themeToggle"
+          aria-label="Cambiar tema"
+        >
+          <span data-icon="moon"></span>
+          <span data-icon="sun" hidden></span>
+        </button>
+      </section>

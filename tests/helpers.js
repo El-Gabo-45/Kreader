@@ -1,3 +1,19 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { inlineHtmlPartials } from "../scripts/htmlPartials.js";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/** Devuelve index.html con sus parciales HTML ya expandidos. */
+export function readIndexHtml(root = ROOT) {
+  const filePath = path.join(root, "index.html");
+  return inlineHtmlPartials(readFileSync(filePath, "utf8"), {
+    baseDir: path.dirname(filePath),
+    rootDir: root,
+  });
+}
+
 /* Helpers para construir fixtures de DOM reutilizables en los tests */
 
 export function makeDocument(html) {
@@ -62,4 +78,23 @@ export function makeInput(value = "") {
 export function cleanup() {
   document.body.innerHTML = "";
   // Reset de estados globales importados
+}
+
+const CSS_IMPORT_RE = /@import\s+["']([^"']+)["'];?/g;
+
+/** Devuelve un archivo CSS con sus @import locales expandidos. */
+export function readCssWithImports(relativePath, root = ROOT) {
+  const expand = (filePath, depth = 0) => {
+    if (depth > 12) throw new Error("Demasiados niveles de @import CSS.");
+    const source = readFileSync(filePath, "utf8");
+    const baseDir = path.dirname(filePath);
+    return source.replace(CSS_IMPORT_RE, (match, reference) => {
+      if (!reference.startsWith(".")) return match;
+      return expand(path.resolve(baseDir, reference), depth + 1);
+    });
+  };
+  const filePath = path.isAbsolute(relativePath)
+    ? relativePath
+    : path.join(root, relativePath);
+  return expand(filePath);
 }

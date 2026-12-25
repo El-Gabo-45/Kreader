@@ -1,0 +1,249 @@
+    <section
+      id="settings-panel"
+      class="settings-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="settings-title"
+      hidden
+    >
+      <div class="settings-panel__inner">
+        <header class="settings-panel__header">
+          <div class="settings-panel__heading">
+            <span class="settings-panel__eyebrow" data-i18n="settings.eyebrow"
+              >Personalización local</span
+            >
+            <h2 class="settings-panel__title" id="settings-title" data-i18n="settings.title">
+              Ajustes
+            </h2>
+            <p class="settings-panel__summary" data-i18n="settings.summary">
+              Todo se guarda en este navegador: tema, color de acento, zoom y copias de seguridad.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="settings-icon-button"
+            id="settings-close"
+            data-i18n-aria-label="settings.close"
+            aria-label="Cerrar ajustes"
+            data-icon="close"
+          ></button>
+        </header>
+
+        <div class="settings-panel__layout">
+          <section class="settings-card" aria-labelledby="settings-library-title">
+            <h2
+              class="settings-card__title"
+              id="settings-library-title"
+              data-i18n="settings.library"
+            >
+              Biblioteca
+            </h2>
+            <div class="settings-field">
+              <label
+                class="settings-field__label"
+                for="settings-library-name"
+                data-i18n="settings.libraryName"
+                >Nombre de la biblioteca</label
+              >
+              <div class="settings-inline-field">
+                <input
+                  type="text"
+                  class="settings-input"
+                  id="settings-library-name"
+                  maxlength="80"
+                  autocomplete="off"
+                  data-i18n-placeholder="settings.libraryNamePlaceholder"
+                  placeholder="Mi biblioteca"
+                  data-i18n-aria-label="settings.libraryName"
+                  aria-label="Nombre de la biblioteca"
+                />
+                <button
+                  type="button"
+                  class="settings-button settings-button--small"
+                  id="settings-library-name-reset"
+                  data-i18n-title="settings.libraryNameReset"
+                  data-i18n-aria-label="settings.libraryNameReset"
+                  title="Restablecer nombre de la biblioteca"
+                  aria-label="Restablecer nombre de la biblioteca"
+                >
+                  <span data-i18n="settings.reset">Restablecer</span>
+                </button>
+              </div>
+              <p class="settings-field__hint" data-i18n="settings.libraryNameHint">
+                Se usa como título de la biblioteca en este navegador. Déjalo vacío para usar el
+                nombre predeterminado.
+              </p>
+            </div>
+          </section>
+
+          <section class="settings-card" aria-labelledby="settings-appearance-title">
+            <h2
+              class="settings-card__title"
+              id="settings-appearance-title"
+              data-i18n="settings.appearance"
+            >
+              Apariencia
+            </h2>
+            <div class="settings-field">
+              <label
+                class="settings-field__label"
+                for="settings-theme-select"
+                data-i18n="settings.theme"
+                >Tema</label
+              >
+              <select class="settings-select" id="settings-theme-select">
+                <option value="system" data-i18n="settings.themeSystem">Según el sistema</option>
+                <option value="light" data-i18n="settings.themeLight">Claro</option>
+                <option value="dark" data-i18n="settings.themeDark">Oscuro</option>
+              </select>
+            </div>
+            <div class="settings-field">
+              <label
+                class="settings-field__label"
+                for="settings-locale-select"
+                data-i18n="settings.language"
+                >Idioma</label
+              >
+              <select class="settings-select" id="settings-locale-select">
+                <option value="es">Español</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="settings-field">
+              <span
+                class="settings-field__label"
+                id="settings-accent-label"
+                data-i18n="settings.accent"
+                >Color de acento</span
+              >
+              <div
+                class="settings-swatches"
+                id="settings-accent-swatches"
+                role="group"
+                aria-labelledby="settings-accent-label"
+              ></div>
+              <div class="settings-accent-custom">
+                <label class="settings-field__sublabel" for="settings-accent-input">
+                  <span data-i18n="settings.customColor">Color personalizado</span>
+                </label>
+                <input
+                  type="color"
+                  class="settings-color-input"
+                  id="settings-accent-input"
+                  value="#2f6feb"
+                />
+                <button
+                  type="button"
+                  class="settings-button settings-button--small"
+                  id="settings-accent-reset"
+                  aria-pressed="true"
+                >
+                  <span data-i18n="settings.reset">Restablecer</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section class="settings-card" aria-labelledby="settings-reading-title">
+            <h2
+              class="settings-card__title"
+              id="settings-reading-title"
+              data-i18n="settings.reading"
+            >
+              Lectura
+            </h2>
+            <div class="settings-field">
+              <label class="settings-field__label" for="settings-pdf-scale">
+                <span data-i18n="settings.pdfZoom">Zoom de documentos PDF</span>
+                <output class="settings-field__value" id="settings-pdf-scale-output">1.5×</output>
+              </label>
+              <input
+                type="range"
+                class="settings-range"
+                id="settings-pdf-scale"
+                min="0.5"
+                max="4"
+                step="0.25"
+                value="1.5"
+              />
+              <p class="settings-field__hint" data-i18n="settings.pdfZoomHint">
+                Se restaura automáticamente al volver a abrir un PDF.
+              </p>
+            </div>
+            <div class="settings-field">
+              <label class="settings-field__label" for="settings-epub-font">
+                <span data-i18n="settings.epubFont">Tamaño de texto en EPUB</span>
+                <output class="settings-field__value" id="settings-epub-font-output">100 %</output>
+              </label>
+              <input
+                type="range"
+                class="settings-range"
+                id="settings-epub-font"
+                min="50"
+                max="300"
+                step="10"
+                value="100"
+              />
+              <p class="settings-field__hint" data-i18n="settings.epubFontHint">
+                Se conserva entre recargas y se aplica al abrir tus libros EPUB.
+              </p>
+            </div>
+          </section>
+
+          <section class="settings-card" aria-labelledby="settings-backup-title">
+            <h2 class="settings-card__title" id="settings-backup-title" data-i18n="settings.backup">
+              Copia de seguridad y sincronización
+            </h2>
+            <p class="settings-card__text" data-i18n="settings.backupText">
+              Exporta ajustes, progreso de lectura, anotaciones y catálogos OPDS a un archivo JSON
+              local. La sincronización comparte ajustes entre pestañas de este navegador.
+            </p>
+            <div class="settings-actions">
+              <button
+                type="button"
+                class="settings-button settings-button--primary"
+                id="settings-backup-export"
+              >
+                <span class="settings-button__icon" data-icon="download" aria-hidden="true"></span>
+                <span data-i18n="settings.export">Exportar copia</span>
+              </button>
+              <button type="button" class="settings-button" id="settings-backup-import-btn">
+                <span class="settings-button__icon" data-icon="upload" aria-hidden="true"></span>
+                <span data-i18n="settings.import">Importar copia</span>
+              </button>
+              <input
+                type="file"
+                id="settings-backup-file-input"
+                accept=".json,application/json"
+                hidden
+              />
+            </div>
+            <p
+              class="settings-status"
+              id="settings-backup-status"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+
+            <div class="settings-sync">
+              <label class="settings-toggle">
+                <input type="checkbox" id="settings-sync-enabled" checked />
+                <span data-i18n="settings.syncBetweenTabs">Sincronizar ajustes entre pestañas</span>
+              </label>
+              <button
+                type="button"
+                class="settings-button settings-button--small"
+                id="settings-sync-now"
+              >
+                <span class="settings-button__icon" data-icon="refresh" aria-hidden="true"></span>
+                <span data-i18n="settings.syncNow">Sincronizar ahora</span>
+              </button>
+              <p class="settings-status settings-sync__status" id="settings-sync-status">
+                <span data-i18n="settings.syncActive">Sincronización local activa.</span>
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>

@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import { createOpdsController } from "../../../features/opds/opdsController.js";
 import { loadOpdsCatalogs } from "../../../features/opds/opdsStore.js";
 
+import { readIndexHtml } from "../../helpers.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const INDEX_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
+const INDEX_HTML = readIndexHtml(ROOT);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function createMemoryStorage() {

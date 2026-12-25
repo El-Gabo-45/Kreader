@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite-plus";
+import { inlineHtmlPartials } from "./scripts/htmlPartials.js";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PADDLE_ASSETS_DIR = path.join(
@@ -118,9 +119,26 @@ function patchPaddleOcrWorker() {
   };
 }
 
+function inlineHtmlPartialsPlugin() {
+  return {
+    name: "inline-html-partials",
+    transformIndexHtml: {
+      order: "pre",
+      handler(html, ctx) {
+        const rawFilename = ctx.filename || ctx.path || path.join(ROOT, "index.html");
+        const filename = path.isAbsolute(rawFilename)
+          ? rawFilename
+          : path.resolve(ROOT, rawFilename.replace(/^\//, ""));
+        const baseDir = path.dirname(filename);
+        return inlineHtmlPartials(html, { baseDir, rootDir: ROOT });
+      },
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
-  plugins: [patchPaddleOcrWorker()],
+  plugins: [inlineHtmlPartialsPlugin(), patchPaddleOcrWorker()],
   // Configuración del servidor de desarrollo (Vite)
   server: {
     port: 5173,

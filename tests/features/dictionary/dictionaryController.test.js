@@ -6,8 +6,9 @@ import { createDictionaryStore } from "../../../features/dictionary/dictionarySt
 import { createDictionaryService } from "../../../features/dictionary/dictionaryService.js";
 import { createDictionaryController } from "../../../features/dictionary/dictionaryController.js";
 
+import { readIndexHtml } from "../../helpers.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const INDEX_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
+const INDEX_HTML = readIndexHtml(ROOT);
 
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));

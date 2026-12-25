@@ -4,7 +4,7 @@
  */
 
 export function createRendererProxy({ persistZoomPreference, getPdfScale }) {
-const rendererProxy = {
+  const rendererProxy = {
   type: "pdf",
   _impl: null,
   renderPage: (...args) => rendererProxy._impl?.renderPage?.(...args),
@@ -63,6 +63,8 @@ const rendererProxy = {
   getSearchMatches: () => rendererProxy._impl?.getSearchMatches?.() ?? [],
   highlightSearchMatches: (...args) => rendererProxy._impl?.highlightSearchMatches?.(...args),
   underlineSearchMatches: (...args) => rendererProxy._impl?.underlineSearchMatches?.(...args),
+
+  };
 
   return rendererProxy;
 }

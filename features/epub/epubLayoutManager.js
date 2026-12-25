@@ -5,6 +5,12 @@
  */
 
 import { t } from "../../shared/i18n/index.js";
+import {
+  clamp,
+  createEpubFontStyle,
+  normalizeEpubFontSize,
+  resolveSectionPageTarget,
+} from "./epubLayoutGeometry.js";
 import { createEpubPageMeasurer } from "./epubPageMeasurer.js";
 import {
   createSectionPageIndex,
@@ -13,10 +19,6 @@ import {
 } from "./epubPagination.js";
 
 const LAYOUT_CACHE_LIMIT = 16;
-
-function clamp(n, min, max) {
-  return Math.min(Math.max(n, min), max);
-}
 
 export function createEpubLayoutManager({
   view,
@@ -31,7 +33,7 @@ export function createEpubLayoutManager({
   onFontSizeChange,
 }) {
   let currentSection = 0;
-  let fontSize = normalizeFontSize(initialFontSize);
+  let fontSize = normalizeEpubFontSize(initialFontSize);
   let layoutKey = "";
   let layoutPending = false;
   let lastRelocateDetail = null;
@@ -70,29 +72,6 @@ export function createEpubLayoutManager({
     return pageIndex;
   }
 
-  function resolvePageTarget(page) {
-    const index = getPageIndex();
-    const total = Math.max(1, index.totalPages);
-    const requested = Math.round(Number(page) || 1);
-    const target = Math.min(Math.max(1, requested), total);
-    let low = 0;
-    let high = index.starts.length - 1;
-    let section = 0;
-    while (low <= high) {
-      const mid = Math.floor((low + high) / 2);
-      if (index.starts[mid] <= target) {
-        section = mid;
-        low = mid + 1;
-      } else {
-        high = mid - 1;
-      }
-    }
-    const start = index.starts[section] ?? 1;
-    const sectionPages = index.resolved[section] ?? 1;
-    const localPage = Math.min(Math.max(1, target - start + 1), sectionPages);
-    return { section, localPage, sectionPages, page: target, totalPages: total };
-  }
-
   function setSectionCount(index, value) {
     const next = Number.isFinite(value) && value > 0 ? Math.round(value) : 1;
     if (counts[index] === next) return next;
@@ -101,22 +80,15 @@ export function createEpubLayoutManager({
     return next;
   }
 
-  function styleForFontSize(size) {
-    return `
-        @namespace epub "http://www.idpf.org/2007/ops";
-        html { font-size: ${size}% !important; }
-      `;
-  }
-
   function applyFontSize() {
     // Works for reflowable (paginator) renderers; fixed-layout ignores it.
     if (view.renderer?.setStyles) {
-      view.renderer.setStyles(styleForFontSize(fontSize));
+      view.renderer.setStyles(createEpubFontStyle(fontSize));
     }
   }
 
   function changeFontSize(value, { notify = false } = {}) {
-    const next = normalizeFontSize(value);
+    const next = normalizeEpubFontSize(value);
     if (next === fontSize) return fontSize;
     fontSize = next;
     const key = getLayoutKey();
@@ -464,13 +436,6 @@ export function createEpubLayoutManager({
     notifyCurrentLocation(detail);
   }
 
-  function normalizeFontSize(value) {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric)) return 100;
-    const stepped = Math.round(numeric / 10) * 10;
-    return Math.min(Math.max(stepped, 50), 300);
-  }
-
   function setCurrentSection(index) {
     currentSection = clamp(Math.round(Number(index) || 0), 0, Math.max(totalSections - 1, 0));
   }
@@ -480,7 +445,7 @@ export function createEpubLayoutManager({
   }
 
   function getLivePageTarget(pageNumber) {
-    const target = resolvePageTarget(pageNumber);
+    const target = resolveSectionPageTarget(getPageIndex(), pageNumber);
     const section = target.section;
     const liveCount = Math.max(1, Number(counts[section]) || target.sectionPages);
     return { ...target, liveCount };
@@ -503,10 +468,10 @@ export function createEpubLayoutManager({
     getCurrentPageNow,
     getTotalPagesNow,
     getPageIndex,
-    resolvePageTarget,
+    resolvePageTarget: (page) => resolveSectionPageTarget(getPageIndex(), page),
     getLivePageTarget,
     getPageLocation: (page) => {
-      const target = resolvePageTarget(page);
+      const target = resolveSectionPageTarget(getPageIndex(), page);
       return { ...target, sectionPage: target.localPage };
     },
     getCurrentSection: () => currentSection,

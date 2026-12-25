@@ -7,8 +7,9 @@ import { TTS_SETTINGS_KEY } from "../../../features/tts/ttsModel.js";
 import { splitTtsText } from "../../../features/tts/ttsText.js";
 import { applyLocale, resetLocaleForTests } from "../../../shared/i18n/index.js";
 
+import { readIndexHtml } from "../../helpers.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const INDEX_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
+const INDEX_HTML = readIndexHtml(ROOT);
 
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));

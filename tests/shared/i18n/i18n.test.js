@@ -29,8 +29,9 @@ import {
   updateAppSettings,
 } from "../../../shared/storage/appSettings.js";
 
+import { readIndexHtml } from "../../helpers.js";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const INDEX_HTML = readFileSync(path.join(ROOT, "index.html"), "utf8");
+const INDEX_HTML = readIndexHtml(ROOT);
 
 function createMemoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));

@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vite-plus/test";
 import { readFileSync } from "node:fs";
+import { readCssWithImports, readIndexHtml } from "../helpers.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const html = readFileSync(path.join(ROOT, "index.html"), "utf8");
+const html = readIndexHtml(ROOT);
 
 describe("index.html", () => {
   it("muestra el idioma OCR oculto hasta activar OCR y aclara que no es solo español", () => {
@@ -74,7 +74,7 @@ describe("index.html", () => {
   it("carga los estilos del diccionario desde main.css", () => {
     const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
     expect(css).toContain('@import "./components/dictionary.css";');
-    const dictionaryCss = readFileSync(path.join(ROOT, "styles/components/dictionary.css"), "utf8");
+    const dictionaryCss = readCssWithImports("styles/components/dictionary.css", ROOT);
     expect(dictionaryCss).toContain(".dictionary-panel");
     expect(dictionaryCss).toContain(".dictionary-entry");
     expect(dictionaryCss).toContain(".dictionary-installed");
@@ -118,7 +118,7 @@ describe("index.html", () => {
   it("carga los estilos de la biblioteca desde main.css", () => {
     const css = readFileSync(path.join(ROOT, "styles/main.css"), "utf8");
     expect(css).toContain('@import "./components/library.css";');
-    const libraryCss = readFileSync(path.join(ROOT, "styles/components/library.css"), "utf8");
+    const libraryCss = readCssWithImports("styles/components/library.css", ROOT);
     expect(libraryCss).toContain(".library-view");
     expect(libraryCss).toContain(".library-grid");
     expect(libraryCss).toContain(".library-card");
