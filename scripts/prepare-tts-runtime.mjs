@@ -1,12 +1,4 @@
-import {
-  copyFile,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,7 +19,11 @@ import {
   listTar,
 } from "./tts-runtime-fs.js";
 
-export { injectOnnxMetadata, readOnnxMetadata, tokensFromPhonemeIdMap } from "./tts-runtime-onnx.js";
+export {
+  injectOnnxMetadata,
+  readOnnxMetadata,
+  tokensFromPhonemeIdMap,
+} from "./tts-runtime-onnx.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PUBLIC_DIR = path.join(ROOT, "public");

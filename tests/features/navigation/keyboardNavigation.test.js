@@ -136,7 +136,6 @@ describe("initKeyboardNavigation", () => {
     expect(pdf.prev).toHaveBeenCalledTimes(1);
   });
 
-
   it("invierte flechas horizontales en EPUB RTL y deja igual espacio y verticales", () => {
     controller.destroy();
     const pdf = {

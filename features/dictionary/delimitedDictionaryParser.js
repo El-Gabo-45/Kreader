@@ -321,4 +321,3 @@ export function parseTextDictionary(text, { fileName = "", sourceName = "" } = {
     tagMeta: {},
   };
 }
-

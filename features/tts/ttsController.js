@@ -5,47 +5,18 @@
  */
 
 import {
-  TTS_LANGUAGES,
-  formatVoiceSize,
-  getDefaultTtsVoiceForLanguage,
-  getTtsVoice,
-  getTtsVoicesForLanguage,
-} from "./ttsCatalog.js";
-import {
-  TTS_ENGINE_PREFERENCES,
   TTS_SPEED_MAX,
   TTS_SPEED_MIN,
-  clampTtsSpeed,
   detectLocalTtsSupport,
-  formatBytes,
   formatSpeedLabel,
   loadTtsSettings,
-  pickSystemVoice,
-  resolveTtsEngineMode,
   saveTtsSettings,
-  selectPiperVoice,
 } from "./ttsModel.js";
-import { captureTtsSource, isEpubRenderer } from "./ttsExtractor.js";
+import { splitTtsText } from "./ttsText.js";
 import { createTtsHighlighter } from "./ttsHighlighter.js";
-import {
-  advanceRendererPage,
-  createNarrationChunk,
-  getNarrationPage,
-  getNarrationTotalPages,
-} from "./ttsNarration.js";
-import { createDomRangesForSpan, createPlainTextMap, findFragmentRange } from "./ttsTextMap.js";
-import { getPreviewText, splitTtsText } from "./ttsText.js";
 import { createTtsVoiceCache } from "./ttsVoiceCache.js";
 import { createTtsWorkerClient } from "./ttsWorkerClient.js";
 import { createTtsPlayer } from "./ttsPlayer.js";
-import {
-  formatCacheProgress,
-  formatLanguageLabel,
-  formatLicenseName,
-  formatQualityLabel,
-  formatVoiceName,
-  systemVoiceValue,
-} from "./ttsFormatters.js";
 import { createTtsViewController } from "./ttsViewController.js";
 import { createTtsPlaybackSession } from "./ttsPlaybackSession.js";
 import { createTtsVoiceActions } from "./ttsVoiceActions.js";
@@ -54,8 +25,6 @@ import { createTtsChunkContext } from "./ttsChunkContext.js";
 import { createTtsSourcePreview } from "./ttsSourcePreview.js";
 import { createTtsVoiceContext } from "./ttsVoiceContext.js";
 import { createSystemSpeaker } from "./ttsSystemSpeaker.js";
-import { getSelectionRange, isSelectionVisibleForRenderer } from "./ttsVisibility.js";
-import { saveActiveReadingProgress } from "../../shared/storage/readingProgress.js";
 import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 export function createTtsController({
@@ -171,8 +140,6 @@ export function createTtsController({
     updateEngineOptionLabels,
     populateEngineOptions,
     renderVoiceOptions,
-    resetCacheState,
-    scheduleCacheCheck,
   } = view;
 
   const chunkContext = createTtsChunkContext({
@@ -199,14 +166,12 @@ export function createTtsController({
     getActiveSelectionRange,
     getRangeText,
     refreshSourcePreview,
-    schedulePreviewRefresh,
     onPageSync,
     onDocumentScroll,
   } = sourcePreview;
 
   const session = createTtsPlaybackSession({
     state,
-    elements,
     player,
     systemSpeaker,
     workerClient,
@@ -230,7 +195,6 @@ export function createTtsController({
     renderVoiceOptions,
   });
   const {
-    clearResumeGate,
     haltPlayback,
     failSession,
     runSession,

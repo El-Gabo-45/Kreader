@@ -62,4 +62,3 @@ export function formatCacheProgress(voice, progress) {
   }
   return t("tts.downloadingVoiceSimple", { name: formatVoiceName(voice) });
 }
-

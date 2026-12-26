@@ -3,7 +3,7 @@
  */
 
 export const TTS_CATALOG_PART_1 = [
-{
+  {
     id: "es-ES-davefx-medium",
     name: "David",
     language: "es-ES",
@@ -21,7 +21,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/es-ES-davefx-medium/model.onnx",
     tokensPath: "tts-models/es-ES-davefx-medium/tokens.txt",
   },
-{
+  {
     id: "es-ES-carlfm-x-low",
     name: "CarlFM (rápida)",
     language: "es-ES",
@@ -42,7 +42,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/es-ES-carlfm-x-low/model.onnx",
     tokensPath: "tts-models/es-ES-carlfm-x-low/tokens.txt",
   },
-{
+  {
     id: "es-MX-ald-medium",
     name: "Ald",
     language: "es-MX",
@@ -63,7 +63,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/es-MX-ald-medium/model.onnx",
     tokensPath: "tts-models/es-MX-ald-medium/tokens.txt",
   },
-{
+  {
     id: "en-US-libritts-r-medium",
     name: "LibriTTS-R (904 voces)",
     language: "en-US",
@@ -82,7 +82,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/en-US-libritts-r-medium/model.onnx",
     tokensPath: "tts-models/en-US-libritts-r-medium/tokens.txt",
   },
-{
+  {
     id: "de-DE-thorsten-medium",
     name: "Thorsten",
     language: "de-DE",
@@ -100,7 +100,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/de-DE-thorsten-medium/model.onnx",
     tokensPath: "tts-models/de-DE-thorsten-medium/tokens.txt",
   },
-{
+  {
     id: "fr-FR-siwis-medium",
     name: "Siwis",
     language: "fr-FR",
@@ -121,7 +121,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/fr-FR-siwis-medium/model.onnx",
     tokensPath: "tts-models/fr-FR-siwis-medium/tokens.txt",
   },
-{
+  {
     id: "ar-JO-kareem-medium",
     name: "Kareem",
     language: "ar-JO",
@@ -142,7 +142,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/ar-JO-kareem-medium/model.onnx",
     tokensPath: "tts-models/ar-JO-kareem-medium/tokens.txt",
   },
-{
+  {
     id: "ca-ES-upc_ona-medium",
     name: "UPC Ona",
     language: "ca-ES",
@@ -160,7 +160,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/ca-ES-upc_ona-medium/model.onnx",
     tokensPath: "tts-models/ca-ES-upc_ona-medium/tokens.txt",
   },
-{
+  {
     id: "cs-CZ-jirka-medium",
     name: "Jirka",
     language: "cs-CZ",
@@ -178,7 +178,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/cs-CZ-jirka-medium/model.onnx",
     tokensPath: "tts-models/cs-CZ-jirka-medium/tokens.txt",
   },
-{
+  {
     id: "da-DK-talesyntese-medium",
     name: "Talesyntese",
     language: "da-DK",
@@ -196,7 +196,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/da-DK-talesyntese-medium/model.onnx",
     tokensPath: "tts-models/da-DK-talesyntese-medium/tokens.txt",
   },
-{
+  {
     id: "el-GR-rapunzelina-low",
     name: "Rapunzelina",
     language: "el-GR",
@@ -214,7 +214,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/el-GR-rapunzelina-low/model.onnx",
     tokensPath: "tts-models/el-GR-rapunzelina-low/tokens.txt",
   },
-{
+  {
     id: "en-GB-cori-medium",
     name: "Cori",
     language: "en-GB",
@@ -232,7 +232,7 @@ export const TTS_CATALOG_PART_1 = [
     modelPath: "tts-models/en-GB-cori-medium/model.onnx",
     tokensPath: "tts-models/en-GB-cori-medium/tokens.txt",
   },
-{
+  {
     id: "fa-IR-amir-medium",
     name: "Amir",
     language: "fa-IR",

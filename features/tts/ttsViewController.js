@@ -5,16 +5,11 @@ import {
   TTS_SPEED_MIN,
   formatSpeedLabel,
 } from "./ttsModel.js";
-import {
-  TTS_LANGUAGES,
-  formatVoiceSize,
-  getTtsVoicesForLanguage,
-} from "./ttsCatalog.js";
+import { TTS_LANGUAGES, formatVoiceSize, getTtsVoicesForLanguage } from "./ttsCatalog.js";
 import {
   formatLanguageLabel,
   formatLicenseName,
   formatQualityLabel,
-  formatVoiceName,
   systemVoiceValue,
 } from "./ttsFormatters.js";
 import { getPreviewText } from "./ttsText.js";
@@ -365,7 +360,6 @@ export function createTtsViewController({
     }
     syncUi();
   }
-
 
   return {
     renderStatus,

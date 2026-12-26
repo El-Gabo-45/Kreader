@@ -13,7 +13,8 @@ export default {
   "dictionary.installedAria": "Diccionarios instalados",
   "dictionary.installed": "Instalados",
   "dictionary.installedHint": "Se consultan todos los diccionarios activos a la vez.",
-  "dictionary.formatsHint": "Formatos admitidos: Yomitan (.zip), StarDict (.ifo + .idx + .dict o .dict.dz), JSON, CSV, TSV y texto plano.",
+  "dictionary.formatsHint":
+    "Formatos admitidos: Yomitan (.zip), StarDict (.ifo + .idx + .dict o .dict.dz), JSON, CSV, TSV y texto plano.",
   "dictionary.needContainer": "El diccionario necesita servicio y contenedor",
   "dictionary.readQueryError": "No se pudo leer la consulta del diccionario:",
   "dictionary.listenQueryAria": "Escuchar solo «{query}»",
@@ -26,7 +27,8 @@ export default {
   "dictionary.entryCount.other": "{count} entradas",
   "dictionary.active.one": "activo",
   "dictionary.active.other": "activos",
-  "dictionary.installedEmpty": "Aún no has importado diccionarios. Usa «Importar diccionario» para añadir un ZIP de Yomitan, StarDict, JSON, CSV/TSV o TXT.",
+  "dictionary.installedEmpty":
+    "Aún no has importado diccionarios. Usa «Importar diccionario» para añadir un ZIP de Yomitan, StarDict, JSON, CSV/TSV o TXT.",
   "dictionary.enable": "Activar «{title}»",
   "dictionary.disable": "Desactivar «{title}»",
   "dictionary.remove": "Eliminar «{title}»",
@@ -37,12 +39,15 @@ export default {
   "dictionary.defaultTitleLower": "diccionario",
   "dictionary.listenShort": "Escuchar",
   "dictionary.promptTitle": "Consulta tus diccionarios",
-  "dictionary.promptText": "Escribe una palabra arriba o selecciona texto en el lector y pulsa «Definir» para ver su significado.",
+  "dictionary.promptText":
+    "Escribe una palabra arriba o selecciona texto en el lector y pulsa «Definir» para ver su significado.",
   "dictionary.searching": "Consultando «{text}»…",
   "dictionary.matches.one": "{count} coincidencia para «{shown}»",
   "dictionary.matches.other": "{count} coincidencias para «{shown}»",
-  "dictionary.matchesWithQuery.one": "{count} coincidencia para «{shown}» (consulta: «{searched}»).",
-  "dictionary.matchesWithQuery.other": "{count} coincidencias para «{shown}» (consulta: «{searched}»).",
+  "dictionary.matchesWithQuery.one":
+    "{count} coincidencia para «{shown}» (consulta: «{searched}»).",
+  "dictionary.matchesWithQuery.other":
+    "{count} coincidencias para «{shown}» (consulta: «{searched}»).",
   "dictionary.matchesBase.one": "{count} coincidencia para «{shown}».",
   "dictionary.matchesBase.other": "{count} coincidencias para «{shown}».",
   "dictionary.entrySource": "{title} · {format}",
@@ -52,9 +57,11 @@ export default {
   "dictionary.on": "On: {value}",
   "dictionary.kun": "Kun: {value}",
   "dictionary.noActive": "No hay diccionarios activos",
-  "dictionary.noActiveText": "Importa un diccionario o activa alguno en la lista de instalados para consultar definiciones.",
+  "dictionary.noActiveText":
+    "Importa un diccionario o activa alguno en la lista de instalados para consultar definiciones.",
   "dictionary.noResults": "Sin resultados para «{query}»",
-  "dictionary.noResultsHint": "Prueba con otra forma, sin acentos o con una palabra individual de la frase.",
+  "dictionary.noResultsHint":
+    "Prueba con otra forma, sin acentos o con una palabra individual de la frase.",
   "dictionary.searchedCount.one": "Se consultó {count} diccionario.",
   "dictionary.searchedCount.other": "Se consultaron {count} diccionarios.",
   "dictionary.loadError": "No se pudieron cargar los diccionarios:",
@@ -91,30 +98,44 @@ export default {
   "dictionary.invalidJson": "El archivo JSON «{fileName}» no es válido.",
   "dictionary.emptyJsonBank": "El banco de términos JSON no contiene entradas válidas.",
   "dictionary.jsonTitle": "Diccionario JSON",
-  "dictionary.noJsonEntries": "No se encontraron entradas válidas en el diccionario JSON. Usa una lista de objetos, un mapa palabra→definición o un banco de términos de Yomitan.",
+  "dictionary.noJsonEntries":
+    "No se encontraron entradas válidas en el diccionario JSON. Usa una lista de objetos, un mapa palabra→definición o un banco de términos de Yomitan.",
   "dictionary.emptyCsv": "El archivo CSV/TSV está vacío.",
   "dictionary.noCsvEntries": "No se encontraron entradas válidas en el archivo CSV/TSV.",
-  "dictionary.noTextEntries": "No se encontraron entradas en el archivo de texto. Usa líneas «término: definición».",
+  "dictionary.noTextEntries":
+    "No se encontraron entradas en el archivo de texto. Usa líneas «término: definición».",
   "dictionary.textTitle": "Diccionario de texto",
   "dictionary.readFileFailed": "No se pudo leer el archivo.",
-  "dictionary.zipUnzipFailed": "No se pudo descomprimir el archivo ZIP. Comprueba que no esté dañado.",
+  "dictionary.zipUnzipFailed":
+    "No se pudo descomprimir el archivo ZIP. Comprueba que no esté dañado.",
   "dictionary.zipEmpty": "El archivo ZIP está vacío.",
-  "dictionary.zipNoDictionary": "El ZIP no contiene un diccionario reconocible. Se admite el formato Yomitan, StarDict (.ifo/.idx/.dict) o un JSON/CSV/TSV/TXT.",
-  "dictionary.stardictNeedsCompanions": "Para StarDict selecciona juntos los archivos .ifo, .idx y .dict (o .dict.dz), o impórtalos dentro de un ZIP.",
+  "dictionary.zipNoDictionary":
+    "El ZIP no contiene un diccionario reconocible. Se admite el formato Yomitan, StarDict (.ifo/.idx/.dict) o un JSON/CSV/TSV/TXT.",
+  "dictionary.stardictNeedsCompanions":
+    "Para StarDict selecciona juntos los archivos .ifo, .idx y .dict (o .dict.dz), o impórtalos dentro de un ZIP.",
   "dictionary.emptyFile": "El archivo «{fileName}» está vacío.",
-  "dictionary.unsupportedFormat": "Formato de diccionario no admitido (.{extension}). Usa ZIP de Yomitan, JSON, CSV, TSV, TXT o StarDict.",
-  "dictionary.stardictMissingIfo": "No se encontró el archivo .ifo necesario para importar un diccionario StarDict.",
-  "dictionary.stardictMissingFiles": "Un diccionario StarDict necesita los archivos .ifo, .idx y .dict (o .dict.dz). Selecciónalos todos juntos o impórtalos dentro de un ZIP.",
+  "dictionary.unsupportedFormat":
+    "Formato de diccionario no admitido (.{extension}). Usa ZIP de Yomitan, JSON, CSV, TSV, TXT o StarDict.",
+  "dictionary.stardictMissingIfo":
+    "No se encontró el archivo .ifo necesario para importar un diccionario StarDict.",
+  "dictionary.stardictMissingFiles":
+    "Un diccionario StarDict necesita los archivos .ifo, .idx y .dict (o .dict.dz). Selecciónalos todos juntos o impórtalos dentro de un ZIP.",
   "dictionary.stardictIdxGzFailed": "No se pudo descomprimir el archivo .idx.gz de StarDict.",
   "dictionary.stardictDictDzFailed": "No se pudo descomprimir el archivo .dict.dz de StarDict.",
-  "dictionary.stardictEmptyIdx": "El índice .idx del diccionario StarDict está vacío o no es válido.",
-  "dictionary.stardictNoDefinitions": "El diccionario StarDict no contiene definiciones de texto legibles.",
+  "dictionary.stardictEmptyIdx":
+    "El índice .idx del diccionario StarDict está vacío o no es válido.",
+  "dictionary.stardictNoDefinitions":
+    "El diccionario StarDict no contiene definiciones de texto legibles.",
   "dictionary.stardictTitle": "Diccionario StarDict",
-  "dictionary.yomitanInvalidJson": "El archivo «{fileName}» del diccionario Yomitan no contiene JSON válido.",
-  "dictionary.yomitanMissingIndex": "El ZIP no contiene index.json; no parece un diccionario Yomitan.",
+  "dictionary.yomitanInvalidJson":
+    "El archivo «{fileName}» del diccionario Yomitan no contiene JSON válido.",
+  "dictionary.yomitanMissingIndex":
+    "El ZIP no contiene index.json; no parece un diccionario Yomitan.",
   "dictionary.yomitanInvalidIndexFile": "El index.json del diccionario Yomitan no es válido.",
-  "dictionary.yomitanUnsupportedFormat": "Formato de diccionario Yomitan no reconocido. Se admite format/version 1, 2 o 3.",
-  "dictionary.yomitanMissingFields": "El index.json de Yomitan debe incluir título (title) y revisión (revision).",
+  "dictionary.yomitanUnsupportedFormat":
+    "Formato de diccionario Yomitan no reconocido. Se admite format/version 1, 2 o 3.",
+  "dictionary.yomitanMissingFields":
+    "El index.json de Yomitan debe incluir título (title) y revisión (revision).",
   "dictionary.yomitanTitle": "Diccionario Yomitan",
   "dictionary.yomitanMissingTermBanks": "El ZIP de Yomitan no contiene archivos term_bank_*.json.",
   "dictionary.yomitanTermFileNotList": "El archivo «{fileName}» no contiene una lista de términos.",
@@ -124,8 +145,10 @@ export default {
   "dictionary.selectFiles": "Selecciona al menos un archivo de diccionario.",
   "dictionary.readFailedDetail": "No se pudo leer el diccionario: {detail}.",
   "dictionary.unrecognizedFormat": "formato no reconocido",
-  "dictionary.noValidDictionaries": "No se encontraron diccionarios válidos en los archivos seleccionados.",
-  "dictionary.duplicateTitle": "Ya existe un diccionario titulado «{title}». Elimínalo antes de importarlo de nuevo.",
+  "dictionary.noValidDictionaries":
+    "No se encontraron diccionarios válidos en los archivos seleccionados.",
+  "dictionary.duplicateTitle":
+    "Ya existe un diccionario titulado «{title}». Elimínalo antes de importarlo de nuevo.",
   "dictionary.noUsableEntries": "El diccionario «{title}» no contiene entradas utilizables.",
   "dictionary.notInstalled": "El diccionario ya no está instalado.",
   "dictionary.indexedDbUnavailable": "IndexedDB no disponible para diccionarios; usando memoria:",

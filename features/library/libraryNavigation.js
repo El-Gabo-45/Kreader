@@ -6,13 +6,7 @@
 const FILTERS = ["all", "reading", "favorites", "collections"];
 const SORT_OPTIONS = ["recent", "title", "author", "progress", "added"];
 
-export function createLibraryNavigation({
-  view,
-  elements,
-  ui,
-  renderAll,
-  refreshIcons,
-}) {
+export function createLibraryNavigation({ view, elements, ui, renderAll, refreshIcons }) {
   function openSourcesPanel() {
     view.sourcesOpen = true;
     ui.renderPanels();

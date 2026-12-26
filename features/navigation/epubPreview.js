@@ -192,4 +192,3 @@ export function getEpubPreviewPromise(entry) {
   }
   return entry.promise;
 }
-

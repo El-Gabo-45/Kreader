@@ -306,7 +306,10 @@ export async function createEpubRenderer({
     getPageLocation: (page) => layoutManager.getPageLocation(page),
     getNarrationLabel: () =>
       totalSections > 1
-        ? t("tts.sectionPage", { page: layoutManager.getCurrentSection() + 1, total: totalSections })
+        ? t("tts.sectionPage", {
+            page: layoutManager.getCurrentSection() + 1,
+            total: totalSections,
+          })
         : t("tts.sectionCurrent"),
 
     getPdfDoc: () => null,

@@ -176,4 +176,3 @@ export function shareText(text, win) {
     // Compartir es opcional: si falla o se cancela, no afecta a la lectura.
   }
 }
-

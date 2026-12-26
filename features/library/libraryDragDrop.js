@@ -3,10 +3,7 @@
  * capa visual y captura de elementos soltados.
  */
 
-import {
-  captureDroppedItems,
-  hasDraggedFiles,
-} from "./librarySources.js";
+import { captureDroppedItems, hasDraggedFiles } from "./librarySources.js";
 
 export function createLibraryDragDrop({ view, elements, processDroppedItems }) {
   let dragDepth = 0;

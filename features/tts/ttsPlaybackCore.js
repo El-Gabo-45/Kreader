@@ -3,11 +3,6 @@
  * avance continuo entre páginas/secciones y control de sesión.
  */
 
-import {
-  formatSpeedLabel,
-  resolveTtsEngineMode,
-  selectPiperVoice,
-} from "./ttsModel.js";
 import { isEpubRenderer } from "./ttsExtractor.js";
 import {
   advanceRendererPage,
@@ -20,9 +15,7 @@ import { formatCacheProgress, formatVoiceName } from "./ttsFormatters.js";
 import { t } from "../../shared/i18n/index.js";
 
 export function createTtsPlaybackCore({
-
   state,
-  elements,
   player,
   systemSpeaker,
   workerClient,
@@ -38,13 +31,10 @@ export function createTtsPlaybackCore({
   clearNarrationHighlight,
   showFragmentHighlight,
   syncNarrationPosition,
-  getActiveSelectionRange,
-  getRangeText,
   setStatus,
   syncUi,
   renderSource,
   renderVoiceOptions,
-  persistSettings,
 }) {
   function plainChunk(
     text,

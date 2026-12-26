@@ -7,14 +7,8 @@ import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { loadReadingProgress } from "../../shared/storage/readingProgress.js";
 import { loadAppSettings, SETTINGS_CHANGED_EVENT } from "../../shared/storage/appSettings.js";
 import {
-  countLibraryFilters,
   getBookProgressInfo,
-  getContinueReadingBook,
-  getCoverPalette,
-  getFormatLabel,
   getLibraryDisplayName,
-  getStatusLabel,
-  getVisibleBooks,
   progressFileFromBook,
 } from "./libraryModel.js";
 import { createLibraryBookActions } from "./libraryBookActions.js";
@@ -25,8 +19,7 @@ import { createLibraryCoverManager } from "./libraryCoverManager.js";
 import { createLibraryDragDrop } from "./libraryDragDrop.js";
 import { createLibraryOperations } from "./libraryOperations.js";
 import { createLibraryRenderer } from "./libraryRenderer.js";
-import { el, formatScanDate, isAbortError, plural } from "./libraryUiHelpers.js";
-import { getLocale, onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 export function createLibraryController({
   service,

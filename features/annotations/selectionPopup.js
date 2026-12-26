@@ -17,7 +17,6 @@ import {
   EDGE_MARGIN,
   INTERACTION_GRACE_MS,
   POPUP_CLASS,
-  SELECTION_COLORS,
   VISIBLE_CLASS,
   buildPopupElement,
   clamp,

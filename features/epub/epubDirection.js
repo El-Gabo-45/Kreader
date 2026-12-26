@@ -121,9 +121,7 @@ export function getDocumentWritingMode(doc) {
   try {
     const view = doc.defaultView || globalThis;
     const bodyStyle = doc.body ? view.getComputedStyle?.(doc.body) : null;
-    const rootStyle = doc.documentElement
-      ? view.getComputedStyle?.(doc.documentElement)
-      : null;
+    const rootStyle = doc.documentElement ? view.getComputedStyle?.(doc.documentElement) : null;
     const mode = bodyStyle?.writingMode || rootStyle?.writingMode || "";
     return String(mode).trim().toLowerCase();
   } catch {

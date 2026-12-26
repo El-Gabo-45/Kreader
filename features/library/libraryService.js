@@ -4,31 +4,15 @@
  */
 
 import { inspectBookFile } from "./bookInspector.js";
-import {
-  LibraryError,
-  defaultCreateId,
-  makeFileFromStored,
-} from "./libraryEntryUtils.js";
+import { LibraryError, defaultCreateId, makeFileFromStored } from "./libraryEntryUtils.js";
 import { createLibraryImportOperations } from "./libraryImportOperations.js";
 
 export { LibraryError };
 import { getLocale, t } from "../../shared/i18n/index.js";
-import {
-  cleanDisplayText,
-  extractBookMetadata,
-  getDocTypeForFormat,
-  getFormatForFileName,
-  getMimeTypeForFormat,
-  isSupportedBookName,
-  makeBookId,
-  normalizeRelativePath,
-  sanitizeCollectionName,
-} from "./libraryModel.js";
+import { sanitizeCollectionName } from "./libraryModel.js";
 import {
   collectDirectoryBookFiles,
   ensureReadPermission,
-  getFileListRootName,
-  getRelativePathForFile,
   isSameDirectoryHandle,
   queryReadPermission,
   resolveHandlePath,
@@ -55,13 +39,11 @@ export function createLibraryService({
     collectDirectoryFiles,
     queryPermission,
     ensurePermission,
-    resolveFile,
     sameDirectory,
     now,
     createId,
   });
-  const { scanSource, addDirectoryHandle, importFiles, deleteBookCascade } =
-    importOperations;
+  const { scanSource, addDirectoryHandle, importFiles, deleteBookCascade } = importOperations;
 
   return {
     async loadState() {

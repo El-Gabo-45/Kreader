@@ -24,7 +24,7 @@ import {
 } from "../../shared/storage/appSettings.js";
 import { createLocalSettingsSync } from "../../shared/storage/localSettingsSync.js";
 import { createSettingsBackup, formatScale } from "./settingsBackup.js";
-import { applyLocale, getLocale, onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
+import { applyLocale, getLocale, onLocaleChanged, t } from "../../shared/i18n/index.js";
 
 function getDefaultStorage() {
   try {
@@ -102,13 +102,7 @@ export function createSettingsController({
     downloadBackupFn,
     readBackupFileFn,
   });
-  const {
-    renderBackupStatus,
-    onBackupExport,
-    onBackupFileSelected,
-    onBackupImportClick,
-    onBackupFileChange,
-  } = backup;
+  const { renderBackupStatus, onBackupExport, onBackupImportClick, onBackupFileChange } = backup;
 
   let destroyed = false;
   let swatchButtons = [];

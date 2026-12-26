@@ -3,7 +3,7 @@
  * libros, escaneo de carpetas e importación de archivos.
  */
 
-import { getLocale, t } from "../../shared/i18n/index.js";
+import { t } from "../../shared/i18n/index.js";
 import {
   cleanDisplayText,
   extractBookMetadata,
@@ -14,14 +14,7 @@ import {
   makeBookId,
   normalizeRelativePath,
 } from "./libraryModel.js";
-import {
-  ensureReadPermission,
-  getFileListRootName,
-  getRelativePathForFile,
-  isSameDirectoryHandle,
-  queryReadPermission,
-  resolveHandlePath,
-} from "./librarySources.js";
+import { getFileListRootName, getRelativePathForFile } from "./librarySources.js";
 import { LibraryError, toStorableBlob } from "./libraryEntryUtils.js";
 
 export function createLibraryImportOperations({
@@ -31,7 +24,6 @@ export function createLibraryImportOperations({
   collectDirectoryFiles,
   queryPermission,
   ensurePermission,
-  resolveFile,
   sameDirectory,
   now,
   createId,
@@ -352,8 +344,7 @@ export function createLibraryImportOperations({
     let source = null;
     if (sourceId) source = sources.find((item) => item.id === sourceId) || null;
     if (!source && createSource && effectiveRoot) {
-      source =
-        sources.find((item) => item.kind === "files" && item.name === effectiveRoot) || null;
+      source = sources.find((item) => item.kind === "files" && item.name === effectiveRoot) || null;
     }
     if (!source) {
       source = {
@@ -367,9 +358,7 @@ export function createLibraryImportOperations({
     }
     await store.putSource(source);
 
-    const existingBooks = (await store.getAllBooks()).filter(
-      (book) => book.sourceId === source.id,
-    );
+    const existingBooks = (await store.getAllBooks()).filter((book) => book.sourceId === source.id);
     const existingById = new Map(existingBooks.map((book) => [book.id, book]));
     let added = 0;
     let updatedCount = 0;

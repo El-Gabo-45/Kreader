@@ -10,7 +10,6 @@ import { t } from "../../shared/i18n/index.js";
 
 export function createTtsPlaybackSession({
   state,
-  elements,
   player,
   systemSpeaker,
   workerClient,
@@ -32,11 +31,9 @@ export function createTtsPlaybackSession({
   syncUi,
   renderSource,
   renderVoiceOptions,
-  persistSettings,
 }) {
   const core = createTtsPlaybackCore({
     state,
-    elements,
     player,
     systemSpeaker,
     workerClient,
@@ -52,26 +49,18 @@ export function createTtsPlaybackSession({
     clearNarrationHighlight,
     showFragmentHighlight,
     syncNarrationPosition,
-    getActiveSelectionRange,
-    getRangeText,
     setStatus,
     syncUi,
     renderSource,
     renderVoiceOptions,
-    persistSettings,
   });
   const {
     plainChunk,
     clearResumeGate,
-    waitForPauseGate,
     haltPlayback,
     failSession,
-    ensurePiperReady,
-    loadNextChunk,
     runSession,
     buildInitialChunk,
-    launchSession,
-    prepareNarrationEngine,
     startPreparedChunk,
   } = core;
 

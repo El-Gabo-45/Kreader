@@ -100,7 +100,6 @@ async function clearGeneratedDir(dir, preserve = []) {
   }
 }
 
-
 export {
   assertInside,
   clearGeneratedDir,

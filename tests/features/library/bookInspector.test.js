@@ -44,7 +44,6 @@ describe("bookInspector", () => {
     });
   });
 
-
   it("mide con el tamaño de letra guardado y detecta dirección RTL japonesa", async () => {
     const sections = [makeSection(100)];
     const measurer = makeMeasurer(async () => 3);

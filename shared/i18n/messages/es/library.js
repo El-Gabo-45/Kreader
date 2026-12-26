@@ -28,9 +28,11 @@ export default {
   "library.viewSources": "Ver fuentes",
   "library.dismissBanner": "Cerrar aviso",
   "library.sourcesAria": "Fuentes de la biblioteca",
-  "library.sourcesHint": "Carpetas y archivos que alimentan tu biblioteca. Reconecta una carpeta si el navegador pide permiso de nuevo.",
+  "library.sourcesHint":
+    "Carpetas y archivos que alimentan tu biblioteca. Reconecta una carpeta si el navegador pide permiso de nuevo.",
   "library.opdsAria": "Catálogos OPDS",
-  "library.opdsHint": "Añade un catálogo por URL o abre un archivo OPDS local; después podrás navegar por sus secciones e importar libros a tu biblioteca.",
+  "library.opdsHint":
+    "Añade un catálogo por URL o abre un archivo OPDS local; después podrás navegar por sus secciones e importar libros a tu biblioteca.",
   "library.opdsClose": "Cerrar catálogos OPDS",
   "library.opdsNamePlaceholder": "Nombre del catálogo (opcional)",
   "library.opdsNameAria": "Nombre del catálogo OPDS",
@@ -52,9 +54,11 @@ export default {
   "library.continueAria": "Continuar leyendo",
   "library.gridAria": "Libros",
   "library.emptyTitle": "Tu biblioteca está vacía",
-  "library.emptyText": "Añade una carpeta o selecciona libros PDF, EPUB, MOBI, FB2 o CBZ para empezar.",
+  "library.emptyText":
+    "Añade una carpeta o selecciona libros PDF, EPUB, MOBI, FB2 o CBZ para empezar.",
   "library.emptyFilteredTitle": "Sin resultados",
-  "library.emptyFilteredText": "Prueba con otra búsqueda o cambia los filtros para encontrar tus libros.",
+  "library.emptyFilteredText":
+    "Prueba con otra búsqueda o cambia los filtros para encontrar tus libros.",
   "library.clearFilters": "Mostrar todos los libros",
   "library.menuAria": "Acciones del libro",
   "library.dropOverlay": "Suelta libros o carpetas para añadirlos a tu biblioteca",
@@ -80,8 +84,10 @@ export default {
   "library.preparingDropped": "Preparando los libros soltados…",
   "library.dropFolderFailed": "No se pudo añadir una carpeta soltada:",
   "library.dropFileReadFailed": "No se pudo leer un archivo soltado:",
-  "library.permissionReconnectNamed": "Kreader necesita permiso para leer «{name}». Reconéctala desde Fuentes.",
-  "library.permissionReconnectMany": "Kreader necesita permiso para leer {names}. Reconéctalas desde Fuentes.",
+  "library.permissionReconnectNamed":
+    "Kreader necesita permiso para leer «{name}». Reconéctala desde Fuentes.",
+  "library.permissionReconnectMany":
+    "Kreader necesita permiso para leer {names}. Reconéctalas desde Fuentes.",
   "library.emptyShelf": "Añade carpetas o libros para crear tu estantería digital.",
   "library.readingCount": "{count} leyendo",
   "library.continueReading": "Continuar leyendo",
@@ -121,20 +127,27 @@ export default {
   "library.analyzingNamed": "Analizando «{name}»…",
   "library.updatingNamed": "Actualizando «{name}»…",
   "library.folderDefault": "carpeta",
-  "library.reconnectSome": "Kreader necesita permiso para leer alguna carpeta. Reconéctala desde Fuentes.",
-  "library.compatibleNotFound": "No se encontraron libros compatibles. Se ignoraron archivos que no son PDF, EPUB, MOBI, AZW, FB2, FBZ o CBZ.",
-  "library.compatibleNotFoundShort": "No se encontraron libros compatibles con los formatos admitidos.",
+  "library.reconnectSome":
+    "Kreader necesita permiso para leer alguna carpeta. Reconéctala desde Fuentes.",
+  "library.compatibleNotFound":
+    "No se encontraron libros compatibles. Se ignoraron archivos que no son PDF, EPUB, MOBI, AZW, FB2, FBZ o CBZ.",
+  "library.compatibleNotFoundShort":
+    "No se encontraron libros compatibles con los formatos admitidos.",
   "library.noSupportedChanges": "Sin cambios en los libros compatibles. Se ignoraron {ignored}.",
   "library.ignoredFiles.one": "{count} archivo",
   "library.ignoredFiles.other": "{count} archivos",
   "library.alreadyInLibrary": "Los libros ya estaban en la biblioteca y no han cambiado.",
   "library.localFiles": "Archivos locales",
-  "library.waitCurrentOperationFiles": "Espera a que termine la operación actual para añadir más libros.",
+  "library.waitCurrentOperationFiles":
+    "Espera a que termine la operación actual para añadir más libros.",
   "library.addBooksFailed": "No se pudieron añadir los libros.",
-  "library.waitCurrentOperationFolder": "Espera a que termine la operación actual para añadir otra carpeta.",
+  "library.waitCurrentOperationFolder":
+    "Espera a que termine la operación actual para añadir otra carpeta.",
   "library.addFolderFailed": "No se pudo añadir la carpeta.",
-  "library.folderPickerFailed": "No se pudo abrir el selector de carpetas. Prueba a seleccionar los libros como archivos.",
-  "library.waitCurrentOperationDrop": "Espera a que termine la operación actual para soltar más libros.",
+  "library.folderPickerFailed":
+    "No se pudo abrir el selector de carpetas. Prueba a seleccionar los libros como archivos.",
+  "library.waitCurrentOperationDrop":
+    "Espera a que termine la operación actual para soltar más libros.",
   "library.dropItemsFailed": "No se pudieron añadir los elementos soltados.",
   "library.updateFailedNamed": "No se pudo actualizar «{name}».",
   "library.updateFailedSourceNamed": "No se pudo actualizar la fuente «{name}»:",
@@ -170,9 +183,12 @@ export default {
   "library.bookStatus.unread": "Sin leer",
   "library.bookStatus.reading": "Leyendo",
   "library.bookStatus.finished": "Terminado",
-  "library.sourcePermission": "Kreader necesita permiso para leer la carpeta «{name}». Reconéctala desde Fuentes.",
-  "library.sourceFileMissing": "No se encontró «{file}» en la carpeta «{name}». Actualiza la biblioteca y vuelve a intentarlo.",
-  "library.sourceCopyMissing": "No se encontró una copia guardada de «{file}». Vuelve a añadir el archivo.",
+  "library.sourcePermission":
+    "Kreader necesita permiso para leer la carpeta «{name}». Reconéctala desde Fuentes.",
+  "library.sourceFileMissing":
+    "No se encontró «{file}» en la carpeta «{name}». Actualiza la biblioteca y vuelve a intentarlo.",
+  "library.sourceCopyMissing":
+    "No se encontró una copia guardada de «{file}». Vuelve a añadir el archivo.",
   "library.sourceUnsupported": "La fuente de este libro no es compatible.",
   "library.selectValidFolder": "Selecciona una carpeta válida.",
   "library.permissionDenied": "No se concedió permiso para leer «{name}».",

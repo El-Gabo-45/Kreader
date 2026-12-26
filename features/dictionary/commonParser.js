@@ -7,8 +7,5 @@ import { normalizeWhitespace } from "./dictionaryModel.js";
 import { decodeText } from "./dictionaryEntryFactory.js";
 
 export { parseJsonDictionary } from "./jsonDictionaryParser.js";
-export {
-  parseDelimitedDictionary,
-  parseTextDictionary,
-} from "./delimitedDictionaryParser.js";
+export { parseDelimitedDictionary, parseTextDictionary } from "./delimitedDictionaryParser.js";
 export { decodeText, normalizeWhitespace };

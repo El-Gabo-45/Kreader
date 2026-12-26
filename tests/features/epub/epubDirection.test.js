@@ -85,12 +85,16 @@ describe("epubDirection", () => {
   });
 
   it("usa el idioma japonés como RTL cuando no hay metadatos explícitos", () => {
-    expect(
-      resolveEpubDirection({ book: { metadata: { language: ["ja"] } } }),
-    ).toMatchObject({ direction: "rtl", rtl: true, source: "language" });
-    expect(
-      resolveEpubDirection({ book: { metadata: { language: ["en"] } } }),
-    ).toMatchObject({ direction: "ltr", rtl: false, source: "default" });
+    expect(resolveEpubDirection({ book: { metadata: { language: ["ja"] } } })).toMatchObject({
+      direction: "rtl",
+      rtl: true,
+      source: "language",
+    });
+    expect(resolveEpubDirection({ book: { metadata: { language: ["en"] } } })).toMatchObject({
+      direction: "ltr",
+      rtl: false,
+      source: "default",
+    });
   });
 
   it("aplica dir rtl al documento antes de paginar y respeta dir ltr explícito", () => {

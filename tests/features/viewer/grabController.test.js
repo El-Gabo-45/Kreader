@@ -33,7 +33,6 @@ describe("grabController", () => {
     expect(pdfviewer.style.cursor).toBe("");
   });
 
-
   it("respeta RTL en EPUB al arrastrar horizontalmente", () => {
     pdfviewer.classList.add("pdfviewer--epub");
     pdfviewer.appendChild(document.createElement("div"));

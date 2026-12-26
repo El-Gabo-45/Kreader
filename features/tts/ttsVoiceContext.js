@@ -4,11 +4,7 @@
  */
 
 import { TTS_LANGUAGES } from "./ttsCatalog.js";
-import {
-  pickSystemVoice,
-  resolveTtsEngineMode,
-  selectPiperVoice,
-} from "./ttsModel.js";
+import { pickSystemVoice, resolveTtsEngineMode, selectPiperVoice } from "./ttsModel.js";
 
 export function createTtsVoiceContext({ state, systemSpeaker, detectSupport }) {
   function currentVoice() {

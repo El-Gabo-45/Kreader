@@ -1,104 +1,102 @@
-      <div class="toolbar__button-wrapper toolbar__button-wrapper--navigation">
+<div class="toolbar__button-wrapper toolbar__button-wrapper--navigation">
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--sidebar"
+    data-i18n-aria-label="nav.menu"
+    aria-label="Menú de navegación"
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="navigation-popup"
+    data-icon="pagesview"
+  ></button>
+  <div
+    class="toolbar__popup toolbar__popup--navigation"
+    id="navigation-popup"
+    role="dialog"
+    data-i18n-aria-label="nav.dialog"
+    aria-label="Navegación"
+  >
+    <nav
+      class="toolbar__popup__navigation-menu"
+      data-i18n-aria-label="nav.sections"
+      aria-label="Secciones de navegación"
+    >
+      <button
+        type="button"
+        class="toolbar__button toolbar__popup__navigation-choice toolbar__button--pages"
+        data-view="pages"
+        aria-controls="navigation-pages"
+      >
+        <span
+          class="toolbar__popup__navigation-choice-icon"
+          data-icon="pages"
+          aria-hidden="true"
+        ></span>
+        <span class="toolbar__popup__navigation-choice-label" data-i18n="nav.pages">Páginas</span>
+        <span class="toolbar__popup__navigation-chevron" aria-hidden="true">›</span>
+      </button>
+      <button
+        type="button"
+        class="toolbar__button toolbar__popup__navigation-choice toolbar__button--chapters"
+        data-view="chapters"
+        aria-controls="navigation-chapters"
+      >
+        <span
+          class="toolbar__popup__navigation-choice-icon"
+          data-icon="list"
+          aria-hidden="true"
+        ></span>
+        <span class="toolbar__popup__navigation-choice-label" data-i18n="nav.chapters"
+          >Títulos de capítulos</span
+        >
+        <span class="toolbar__popup__navigation-chevron" aria-hidden="true">›</span>
+      </button>
+    </nav>
+
+    <section
+      class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--pages"
+      id="navigation-pages"
+      data-i18n-aria-label="nav.pages"
+      aria-label="Páginas"
+      hidden
+    >
+      <header class="toolbar__popup__navigation-header">
         <button
           type="button"
-          class="toolbar__button toolbar__button--sidebar"
-          data-i18n-aria-label="nav.menu"
-          aria-label="Menú de navegación"
-          aria-haspopup="dialog"
-          aria-expanded="false"
-          aria-controls="navigation-popup"
-          data-icon="pagesview"
-        ></button>
-        <div
-          class="toolbar__popup toolbar__popup--navigation"
-          id="navigation-popup"
-          role="dialog"
-          data-i18n-aria-label="nav.dialog"
-          aria-label="Navegación"
+          class="toolbar__popup__navigation-back"
+          data-i18n-aria-label="nav.back"
+          aria-label="Volver al menú"
         >
-          <nav
-            class="toolbar__popup__navigation-menu"
-            data-i18n-aria-label="nav.sections"
-            aria-label="Secciones de navegación"
-          >
-            <button
-              type="button"
-              class="toolbar__button toolbar__popup__navigation-choice toolbar__button--pages"
-              data-view="pages"
-              aria-controls="navigation-pages"
-            >
-              <span
-                class="toolbar__popup__navigation-choice-icon"
-                data-icon="pages"
-                aria-hidden="true"
-              ></span>
-              <span class="toolbar__popup__navigation-choice-label" data-i18n="nav.pages"
-                >Páginas</span
-              >
-              <span class="toolbar__popup__navigation-chevron" aria-hidden="true">›</span>
-            </button>
-            <button
-              type="button"
-              class="toolbar__button toolbar__popup__navigation-choice toolbar__button--chapters"
-              data-view="chapters"
-              aria-controls="navigation-chapters"
-            >
-              <span
-                class="toolbar__popup__navigation-choice-icon"
-                data-icon="list"
-                aria-hidden="true"
-              ></span>
-              <span class="toolbar__popup__navigation-choice-label" data-i18n="nav.chapters"
-                >Títulos de capítulos</span
-              >
-              <span class="toolbar__popup__navigation-chevron" aria-hidden="true">›</span>
-            </button>
-          </nav>
+          <span data-icon="previous" aria-hidden="true"></span>
+        </button>
+        <span class="toolbar__popup__navigation-title" data-i18n="nav.pages">Páginas</span>
+        <span class="toolbar__popup__navigation-count"></span>
+      </header>
+      <div class="toolbar__popup__pages-grid" role="list"></div>
+    </section>
 
-          <section
-            class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--pages"
-            id="navigation-pages"
-            data-i18n-aria-label="nav.pages"
-            aria-label="Páginas"
-            hidden
-          >
-            <header class="toolbar__popup__navigation-header">
-              <button
-                type="button"
-                class="toolbar__popup__navigation-back"
-                data-i18n-aria-label="nav.back"
-                aria-label="Volver al menú"
-              >
-                <span data-icon="previous" aria-hidden="true"></span>
-              </button>
-              <span class="toolbar__popup__navigation-title" data-i18n="nav.pages">Páginas</span>
-              <span class="toolbar__popup__navigation-count"></span>
-            </header>
-            <div class="toolbar__popup__pages-grid" role="list"></div>
-          </section>
-
-          <section
-            class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--chapters"
-            id="navigation-chapters"
-            data-i18n-aria-label="nav.chapters"
-            aria-label="Títulos de capítulos"
-            hidden
-          >
-            <header class="toolbar__popup__navigation-header">
-              <button
-                type="button"
-                class="toolbar__popup__navigation-back"
-                data-i18n-aria-label="nav.back"
-                aria-label="Volver al menú"
-              >
-                <span data-icon="previous" aria-hidden="true"></span>
-              </button>
-              <span class="toolbar__popup__navigation-title" data-i18n="nav.chapters"
-                >Títulos de capítulos</span
-              >
-              <span class="toolbar__popup__navigation-count"></span>
-            </header>
-            <div class="toolbar__popup__chapters-list" role="list"></div>
-          </section>
-        </div>
-      </div>
+    <section
+      class="toolbar__popup__navigation-submenu toolbar__popup__navigation-submenu--chapters"
+      id="navigation-chapters"
+      data-i18n-aria-label="nav.chapters"
+      aria-label="Títulos de capítulos"
+      hidden
+    >
+      <header class="toolbar__popup__navigation-header">
+        <button
+          type="button"
+          class="toolbar__popup__navigation-back"
+          data-i18n-aria-label="nav.back"
+          aria-label="Volver al menú"
+        >
+          <span data-icon="previous" aria-hidden="true"></span>
+        </button>
+        <span class="toolbar__popup__navigation-title" data-i18n="nav.chapters"
+          >Títulos de capítulos</span
+        >
+        <span class="toolbar__popup__navigation-count"></span>
+      </header>
+      <div class="toolbar__popup__chapters-list" role="list"></div>
+    </section>
+  </div>
+</div>

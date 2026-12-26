@@ -1,190 +1,190 @@
-      <section class="toolbar__tools toolbar__tools--navegation">
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--prev"
-          data-i18n-aria-label="nav.previousPage"
-          aria-label="Página anterior"
-          data-icon="previous"
-        ></button>
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--next"
-          data-i18n-aria-label="nav.nextPage"
-          aria-label="Página siguiente"
-          data-icon="next"
-        ></button>
-        <input
-          type="number"
-          class="toolbar__input toolbar__input--page"
-          data-i18n-aria-label="nav.currentPage"
-          aria-label="Página actual"
-        />
-        <span class="toolbar__input toolbar__input--total">
-          <label class="toolbar__input__label">/</label>
-        </span>
+<section class="toolbar__tools toolbar__tools--navegation">
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--prev"
+    data-i18n-aria-label="nav.previousPage"
+    aria-label="Página anterior"
+    data-icon="previous"
+  ></button>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--next"
+    data-i18n-aria-label="nav.nextPage"
+    aria-label="Página siguiente"
+    data-icon="next"
+  ></button>
+  <input
+    type="number"
+    class="toolbar__input toolbar__input--page"
+    data-i18n-aria-label="nav.currentPage"
+    aria-label="Página actual"
+  />
+  <span class="toolbar__input toolbar__input--total">
+    <label class="toolbar__input__label">/</label>
+  </span>
 
-        <div class="toolbar__button-wrapper">
+  <div class="toolbar__button-wrapper">
+    <button
+      type="button"
+      class="toolbar__button toolbar__button--search"
+      data-i18n-aria-label="search.label"
+      aria-label="Buscar"
+      data-icon="search"
+    ></button>
+    <div class="toolbar__popup toolbar__popup--search">
+      <input
+        type="text"
+        class="toolbar__popup__search-input"
+        data-i18n-aria-label="search.inputAria"
+        aria-label="Buscar texto"
+      />
+      <button
+        type="button"
+        class="toolbar__popup__search-button toolbar__popup__search-button--prev"
+        data-i18n-aria-label="search.prevMatch"
+        aria-label="Coincidencia anterior"
+        data-icon="previous"
+      ></button>
+      <button
+        type="button"
+        class="toolbar__popup__search-button toolbar__popup__search-button--next"
+        data-i18n-aria-label="search.nextMatch"
+        aria-label="Coincidencia siguiente"
+        data-icon="next"
+      ></button>
+      <button
+        type="button"
+        class="toolbar__popup__search-button toolbar__popup__search-button--highlight"
+        data-i18n-aria-label="search.highlightAria"
+        aria-label="Resaltar coincidencias"
+        data-i18n="search.highlight"
+      >
+        Resaltar
+      </button>
+      <button
+        type="button"
+        class="toolbar__popup__search-button toolbar__popup__search-button--underline"
+        data-i18n-aria-label="search.underlineAria"
+        aria-label="Subrayar coincidencias"
+        data-i18n="search.underline"
+      >
+        Subrayar
+      </button>
+    </div>
+  </div>
+
+  <div class="toolbar__button-wrapper">
+    <button
+      type="button"
+      class="toolbar__button toolbar__button--annotations"
+      data-i18n-aria-label="annotations.aria"
+      aria-label="Anotaciones"
+      aria-haspopup="dialog"
+      aria-expanded="false"
+      aria-controls="annotations-popup"
+      data-icon="annotations"
+    ></button>
+    <div
+      class="toolbar__popup toolbar__popup--annotations"
+      id="annotations-popup"
+      role="dialog"
+      data-i18n-aria-label="annotations.aria"
+      aria-label="Anotaciones"
+    >
+      <div class="toolbar__popup__annotations-header">
+        <span class="toolbar__popup__annotations-title" data-i18n="annotations.title"
+          >Anotaciones</span
+        >
+        <div
+          class="toolbar__popup__annotations-filters"
+          role="group"
+          data-i18n-aria-label="annotations.filterGroup"
+          aria-label="Filtrar anotaciones por tipo"
+        >
           <button
             type="button"
-            class="toolbar__button toolbar__button--search"
-            data-i18n-aria-label="search.label"
-            aria-label="Buscar"
-            data-icon="search"
-          ></button>
-          <div class="toolbar__popup toolbar__popup--search">
-            <input
-              type="text"
-              class="toolbar__popup__search-input"
-              data-i18n-aria-label="search.inputAria"
-              aria-label="Buscar texto"
-            />
-            <button
-              type="button"
-              class="toolbar__popup__search-button toolbar__popup__search-button--prev"
-              data-i18n-aria-label="search.prevMatch"
-              aria-label="Coincidencia anterior"
-              data-icon="previous"
-            ></button>
-            <button
-              type="button"
-              class="toolbar__popup__search-button toolbar__popup__search-button--next"
-              data-i18n-aria-label="search.nextMatch"
-              aria-label="Coincidencia siguiente"
-              data-icon="next"
-            ></button>
-            <button
-              type="button"
-              class="toolbar__popup__search-button toolbar__popup__search-button--highlight"
-              data-i18n-aria-label="search.highlightAria"
-              aria-label="Resaltar coincidencias"
-              data-i18n="search.highlight"
-            >
-              Resaltar
-            </button>
-            <button
-              type="button"
-              class="toolbar__popup__search-button toolbar__popup__search-button--underline"
-              data-i18n-aria-label="search.underlineAria"
-              aria-label="Subrayar coincidencias"
-              data-i18n="search.underline"
-            >
-              Subrayar
-            </button>
-          </div>
-        </div>
-
-        <div class="toolbar__button-wrapper">
-          <button
-            type="button"
-            class="toolbar__button toolbar__button--annotations"
-            data-i18n-aria-label="annotations.aria"
-            aria-label="Anotaciones"
-            aria-haspopup="dialog"
-            aria-expanded="false"
-            aria-controls="annotations-popup"
-            data-icon="annotations"
-          ></button>
-          <div
-            class="toolbar__popup toolbar__popup--annotations"
-            id="annotations-popup"
-            role="dialog"
-            data-i18n-aria-label="annotations.aria"
-            aria-label="Anotaciones"
+            class="toolbar__popup__annotations-filter toolbar__popup__annotations-filter--active"
+            data-filter="all"
+            aria-pressed="true"
+            data-i18n="annotations.all"
           >
-            <div class="toolbar__popup__annotations-header">
-              <span class="toolbar__popup__annotations-title" data-i18n="annotations.title"
-                >Anotaciones</span
-              >
-              <div
-                class="toolbar__popup__annotations-filters"
-                role="group"
-                data-i18n-aria-label="annotations.filterGroup"
-                aria-label="Filtrar anotaciones por tipo"
-              >
-                <button
-                  type="button"
-                  class="toolbar__popup__annotations-filter toolbar__popup__annotations-filter--active"
-                  data-filter="all"
-                  aria-pressed="true"
-                  data-i18n="annotations.all"
-                >
-                  Todas
-                </button>
-                <button
-                  type="button"
-                  class="toolbar__popup__annotations-filter"
-                  data-filter="highlight"
-                  aria-pressed="false"
-                  data-i18n="annotations.highlights"
-                >
-                  Resaltados
-                </button>
-                <button
-                  type="button"
-                  class="toolbar__popup__annotations-filter"
-                  data-filter="underline"
-                  aria-pressed="false"
-                  data-i18n="annotations.underlines"
-                >
-                  Subrayados
-                </button>
-              </div>
-            </div>
-            <input
-              type="search"
-              class="toolbar__popup__annotations-search"
-              data-i18n-placeholder="annotations.searchPlaceholder"
-              placeholder="Buscar anotaciones"
-              data-i18n-aria-label="annotations.searchAria"
-              aria-label="Buscar anotaciones"
-            />
-            <div class="toolbar__popup__annotations-list" role="list"></div>
-            <p class="toolbar__popup__annotations-empty" data-i18n="annotations.empty">
-              Aún no hay anotaciones. Selecciona texto con Resaltar o Subrayar para guardar una.
-            </p>
-          </div>
+            Todas
+          </button>
+          <button
+            type="button"
+            class="toolbar__popup__annotations-filter"
+            data-filter="highlight"
+            aria-pressed="false"
+            data-i18n="annotations.highlights"
+          >
+            Resaltados
+          </button>
+          <button
+            type="button"
+            class="toolbar__popup__annotations-filter"
+            data-filter="underline"
+            aria-pressed="false"
+            data-i18n="annotations.underlines"
+          >
+            Subrayados
+          </button>
         </div>
+      </div>
+      <input
+        type="search"
+        class="toolbar__popup__annotations-search"
+        data-i18n-placeholder="annotations.searchPlaceholder"
+        placeholder="Buscar anotaciones"
+        data-i18n-aria-label="annotations.searchAria"
+        aria-label="Buscar anotaciones"
+      />
+      <div class="toolbar__popup__annotations-list" role="list"></div>
+      <p class="toolbar__popup__annotations-empty" data-i18n="annotations.empty">
+        Aún no hay anotaciones. Selecciona texto con Resaltar o Subrayar para guardar una.
+      </p>
+    </div>
+  </div>
 
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--zoom-in"
-          data-i18n-aria-label="toolbar.zoomIn"
-          aria-label="Acercar"
-          data-icon="plus"
-        ></button>
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--zoom-out"
-          data-i18n-aria-label="toolbar.zoomOut"
-          aria-label="Alejar"
-          data-icon="minus"
-        ></button>
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--scroll-mode"
-          data-i18n-aria-label="toolbar.verticalView"
-          aria-label="Vista vertical"
-          data-icon="vertical-view"
-        ></button>
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--rotateleft"
-          data-i18n-aria-label="toolbar.rotateLeft"
-          aria-label="Girar a la izquierda"
-          data-icon="rotate-left"
-        ></button>
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--flip"
-          data-i18n-aria-label="toolbar.flip"
-          aria-label="Voltear 180°"
-          data-icon="rotate"
-        ></button>
-        <button
-          type="button"
-          class="toolbar__button toolbar__button--rotateright"
-          data-i18n-aria-label="toolbar.rotateRight"
-          aria-label="Girar a la derecha"
-          data-icon="rotate-right"
-        ></button>
-      </section>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--zoom-in"
+    data-i18n-aria-label="toolbar.zoomIn"
+    aria-label="Acercar"
+    data-icon="plus"
+  ></button>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--zoom-out"
+    data-i18n-aria-label="toolbar.zoomOut"
+    aria-label="Alejar"
+    data-icon="minus"
+  ></button>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--scroll-mode"
+    data-i18n-aria-label="toolbar.verticalView"
+    aria-label="Vista vertical"
+    data-icon="vertical-view"
+  ></button>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--rotateleft"
+    data-i18n-aria-label="toolbar.rotateLeft"
+    aria-label="Girar a la izquierda"
+    data-icon="rotate-left"
+  ></button>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--flip"
+    data-i18n-aria-label="toolbar.flip"
+    aria-label="Voltear 180°"
+    data-icon="rotate"
+  ></button>
+  <button
+    type="button"
+    class="toolbar__button toolbar__button--rotateright"
+    data-i18n-aria-label="toolbar.rotateRight"
+    aria-label="Girar a la derecha"
+    data-icon="rotate-right"
+  ></button>
+</section>

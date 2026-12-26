@@ -3,7 +3,7 @@
  */
 
 export const TTS_CATALOG_PART_3 = [
-{
+  {
     id: "ro-RO-mihai-medium",
     name: "Mihai",
     language: "ro-RO",
@@ -21,7 +21,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/ro-RO-mihai-medium/model.onnx",
     tokensPath: "tts-models/ro-RO-mihai-medium/tokens.txt",
   },
-{
+  {
     id: "ru-RU-dmitri-medium",
     name: "Dmitri",
     language: "ru-RU",
@@ -39,7 +39,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/ru-RU-dmitri-medium/model.onnx",
     tokensPath: "tts-models/ru-RU-dmitri-medium/tokens.txt",
   },
-{
+  {
     id: "sk-SK-lili-medium",
     name: "Lili",
     language: "sk-SK",
@@ -57,7 +57,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/sk-SK-lili-medium/model.onnx",
     tokensPath: "tts-models/sk-SK-lili-medium/tokens.txt",
   },
-{
+  {
     id: "sl-SI-artur-medium",
     name: "Artur",
     language: "sl-SI",
@@ -75,7 +75,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/sl-SI-artur-medium/model.onnx",
     tokensPath: "tts-models/sl-SI-artur-medium/tokens.txt",
   },
-{
+  {
     id: "sr-RS-serbski_institut-medium",
     name: "Serbski Institut",
     language: "sr-RS",
@@ -94,7 +94,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/sr-RS-serbski_institut-medium/model.onnx",
     tokensPath: "tts-models/sr-RS-serbski_institut-medium/tokens.txt",
   },
-{
+  {
     id: "sv-SE-nst-medium",
     name: "NST",
     language: "sv-SE",
@@ -112,7 +112,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/sv-SE-nst-medium/model.onnx",
     tokensPath: "tts-models/sv-SE-nst-medium/tokens.txt",
   },
-{
+  {
     id: "sw-CD-lanfrica-medium",
     name: "Lanfrica",
     language: "sw-CD",
@@ -133,7 +133,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/sw-CD-lanfrica-medium/model.onnx",
     tokensPath: "tts-models/sw-CD-lanfrica-medium/tokens.txt",
   },
-{
+  {
     id: "tr-TR-dfki-medium",
     name: "DFKI",
     language: "tr-TR",
@@ -151,7 +151,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/tr-TR-dfki-medium/model.onnx",
     tokensPath: "tts-models/tr-TR-dfki-medium/tokens.txt",
   },
-{
+  {
     id: "uk-UA-lada-x-low",
     name: "Lada",
     language: "uk-UA",
@@ -169,7 +169,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/uk-UA-lada-x-low/model.onnx",
     tokensPath: "tts-models/uk-UA-lada-x-low/tokens.txt",
   },
-{
+  {
     id: "vi-VN-vais1000-medium",
     name: "VAIS1000",
     language: "vi-VN",
@@ -187,7 +187,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/vi-VN-vais1000-medium/model.onnx",
     tokensPath: "tts-models/vi-VN-vais1000-medium/tokens.txt",
   },
-{
+  {
     id: "zh-CN-huayan-medium",
     name: "Huayan",
     language: "zh-CN",
@@ -205,7 +205,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/zh-CN-huayan-medium/model.onnx",
     tokensPath: "tts-models/zh-CN-huayan-medium/tokens.txt",
   },
-{
+  {
     id: "ja-JP-hi_fi_captain-medium",
     name: "Hi Fi Captain",
     language: "ja-JP",
@@ -231,7 +231,7 @@ export const TTS_CATALOG_PART_3 = [
     modelPath: "tts-models/ja-JP-hi_fi_captain-medium/model.onnx",
     tokensPath: "tts-models/ja-JP-hi_fi_captain-medium/tokens.txt",
   },
-{
+  {
     id: "ja-JP-kokoro-medium",
     name: "Kokoro",
     language: "ja-JP",

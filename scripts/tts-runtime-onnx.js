@@ -168,4 +168,3 @@ export function injectOnnxMetadata(input, metadata) {
   }
   return concatBytes(chunks);
 }
-

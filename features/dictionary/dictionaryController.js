@@ -5,7 +5,6 @@
  */
 
 import { applyIcons } from "../../shared/dom/iconLoader.js";
-import { escapeHtml } from "./dictionaryDom.js";
 import { createDictionaryManagement } from "./dictionaryManagement.js";
 import { createDictionaryFloatingPopup } from "./dictionaryFloatingPopup.js";
 import { createDictionaryResultRenderer } from "./dictionaryResultRenderer.js";
@@ -106,15 +105,7 @@ export function createDictionaryController({
     refreshIcons,
     renderListenUi,
   });
-  const {
-    emptyState,
-    renderIdle,
-    renderLoading,
-    formatMatchSummary,
-    renderEntry,
-    renderKanji,
-    renderLookupResult,
-  } = resultView;
+  const { renderIdle, renderLoading, renderLookupResult } = resultView;
 
   const floating = createDictionaryFloatingPopup({
     service,

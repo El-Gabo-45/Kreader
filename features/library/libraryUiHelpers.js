@@ -29,5 +29,3 @@ export function formatScanDate(timestamp) {
 export function isAbortError(error) {
   return error?.name === "AbortError";
 }
-
-

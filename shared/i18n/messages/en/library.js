@@ -28,9 +28,11 @@ export default {
   "library.viewSources": "View sources",
   "library.dismissBanner": "Dismiss notice",
   "library.sourcesAria": "Library sources",
-  "library.sourcesHint": "Folders and files that feed your library. Reconnect a folder if the browser asks for permission again.",
+  "library.sourcesHint":
+    "Folders and files that feed your library. Reconnect a folder if the browser asks for permission again.",
   "library.opdsAria": "OPDS catalogs",
-  "library.opdsHint": "Add a catalog by URL or open a local OPDS file; then you can browse its sections and import books into your library.",
+  "library.opdsHint":
+    "Add a catalog by URL or open a local OPDS file; then you can browse its sections and import books into your library.",
   "library.opdsClose": "Close OPDS catalogs",
   "library.opdsNamePlaceholder": "Catalog name (optional)",
   "library.opdsNameAria": "OPDS catalog name",
@@ -80,8 +82,10 @@ export default {
   "library.preparingDropped": "Preparing dropped books…",
   "library.dropFolderFailed": "Could not add a dropped folder:",
   "library.dropFileReadFailed": "Could not read a dropped file:",
-  "library.permissionReconnectNamed": "Kreader needs permission to read “{name}”. Reconnect it from Sources.",
-  "library.permissionReconnectMany": "Kreader needs permission to read {names}. Reconnect them from Sources.",
+  "library.permissionReconnectNamed":
+    "Kreader needs permission to read “{name}”. Reconnect it from Sources.",
+  "library.permissionReconnectMany":
+    "Kreader needs permission to read {names}. Reconnect them from Sources.",
   "library.emptyShelf": "Add folders or books to create your digital bookshelf.",
   "library.readingCount": "{count} reading",
   "library.continueReading": "Continue reading",
@@ -122,19 +126,24 @@ export default {
   "library.updatingNamed": "Updating “{name}”…",
   "library.folderDefault": "folder",
   "library.reconnectSome": "Kreader needs permission to read a folder. Reconnect it from Sources.",
-  "library.compatibleNotFound": "No compatible books found. Files that are not PDF, EPUB, MOBI, AZW, FB2, FBZ or CBZ were ignored.",
+  "library.compatibleNotFound":
+    "No compatible books found. Files that are not PDF, EPUB, MOBI, AZW, FB2, FBZ or CBZ were ignored.",
   "library.compatibleNotFoundShort": "No compatible books found in the supported formats.",
   "library.noSupportedChanges": "No changes in compatible books. Ignored {ignored}.",
   "library.ignoredFiles.one": "{count} file",
   "library.ignoredFiles.other": "{count} files",
   "library.alreadyInLibrary": "Books were already in the library and haven't changed.",
   "library.localFiles": "Local files",
-  "library.waitCurrentOperationFiles": "Wait for the current operation to finish before adding more books.",
+  "library.waitCurrentOperationFiles":
+    "Wait for the current operation to finish before adding more books.",
   "library.addBooksFailed": "Could not add the books.",
-  "library.waitCurrentOperationFolder": "Wait for the current operation to finish before adding another folder.",
+  "library.waitCurrentOperationFolder":
+    "Wait for the current operation to finish before adding another folder.",
   "library.addFolderFailed": "Could not add the folder.",
-  "library.folderPickerFailed": "Could not open the folder picker. Try selecting books as files instead.",
-  "library.waitCurrentOperationDrop": "Wait for the current operation to finish before dropping more books.",
+  "library.folderPickerFailed":
+    "Could not open the folder picker. Try selecting books as files instead.",
+  "library.waitCurrentOperationDrop":
+    "Wait for the current operation to finish before dropping more books.",
   "library.dropItemsFailed": "Could not add the dropped items.",
   "library.updateFailedNamed": "Could not update “{name}”.",
   "library.updateFailedSourceNamed": "Could not update source “{name}”:",
@@ -170,8 +179,10 @@ export default {
   "library.bookStatus.unread": "Unread",
   "library.bookStatus.reading": "Reading",
   "library.bookStatus.finished": "Finished",
-  "library.sourcePermission": "Kreader needs permission to read folder “{name}”. Reconnect it from Sources.",
-  "library.sourceFileMissing": "“{file}” was not found in folder “{name}”. Refresh the library and try again.",
+  "library.sourcePermission":
+    "Kreader needs permission to read folder “{name}”. Reconnect it from Sources.",
+  "library.sourceFileMissing":
+    "“{file}” was not found in folder “{name}”. Refresh the library and try again.",
   "library.sourceCopyMissing": "No saved copy of “{file}” was found. Add the file again.",
   "library.sourceUnsupported": "This book's source is not supported.",
   "library.selectValidFolder": "Select a valid folder.",

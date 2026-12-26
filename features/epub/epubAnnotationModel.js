@@ -14,7 +14,6 @@ export function resolveDocumentIndex(doc, view) {
   return null;
 }
 
-
 export function normalizeInitialAnnotation(raw) {
   if (!raw || typeof raw !== "object") return null;
   if (!ANNOTATION_TOOLS.has(raw.tool)) return null;
@@ -42,7 +41,6 @@ export function normalizeInitialAnnotation(raw) {
   return annotation;
 }
 
-
 export function resolveChapterLabel(view, index) {
   const label = view.getProgressOf?.(index)?.tocItem?.label;
   if (typeof label === "string" && label.trim()) return label.trim();
@@ -51,4 +49,3 @@ export function resolveChapterLabel(view, index) {
   }
   return t("annotations.book");
 }
-

@@ -18,15 +18,18 @@ export default {
   "tts.clearCache": "Eliminar de la caché",
   "tts.needContainer": "La lectura en voz alta necesita un contenedor",
   "tts.currentText": "Texto actual",
-  "tts.openDocumentHint": "Abre un PDF o EPUB. Se leerá la selección si existe o, si no, la página o sección visible.",
+  "tts.openDocumentHint":
+    "Abre un PDF o EPUB. Se leerá la selección si existe o, si no, la página o sección visible.",
   "tts.systemVoiceNamed": "Voz del sistema: {name}{lang}",
   "tts.systemVoiceDefault": "Voz del sistema: se usará la voz predeterminada del navegador.",
   "tts.noVoicesForLanguage": "No hay voces disponibles para este idioma.",
   "tts.license": "Licencia {name}",
   "tts.cached": "En caché",
   "tts.dataset": "Dataset: {name}{url}",
-  "tts.engineHintLocal": "Motor local: Piper + sherpa-onnx (WASM). Solo se descarga la voz elegida cuando se usa.",
-  "tts.engineHintUnavailable": "Piper no está disponible aquí: se usará la voz del sistema (SpeechSynthesis).",
+  "tts.engineHintLocal":
+    "Motor local: Piper + sherpa-onnx (WASM). Solo se descarga la voz elegida cuando se usa.",
+  "tts.engineHintUnavailable":
+    "Piper no está disponible aquí: se usará la voz del sistema (SpeechSynthesis).",
   "tts.engineHintSystem": "Motor: voz del sistema (SpeechSynthesis). Sin descargas.",
   "tts.unsupported": "Este navegador no permite leer en voz alta.",
   "tts.preparingVoice": "Preparando la voz…",
@@ -71,7 +74,8 @@ export default {
   "tts.preparingTerm": "Preparando lectura del término consultado…",
   "tts.preparingLabel": "Preparando lectura de {label}…",
   "tts.preparingReading": "Preparando lectura…",
-  "tts.noReadableSelectionOrPage": "No hay texto legible en la selección ni en la página o sección actual.",
+  "tts.noReadableSelectionOrPage":
+    "No hay texto legible en la selección ni en la página o sección actual.",
   "tts.paused": "Lectura en pausa.",
   "tts.stopped": "Lectura detenida.",
   "tts.speedChanged": "Velocidad {speed}. Pulsa «Continuar» para aplicarla.",
@@ -89,11 +93,13 @@ export default {
   "tts.qualityFastXLow": "Rápida (x_low)",
   "tts.qualityFastLow": "Rápida (low)",
   "tts.voicePathsMissing": "La voz no define las rutas de su modelo y tokens.",
-  "tts.assetHtmlError": "No se pudo descargar {asset} de «{name}»: el servidor devolvió HTML en lugar del archivo. Comprueba que la voz esté preparada en el servidor.",
+  "tts.assetHtmlError":
+    "No se pudo descargar {asset} de «{name}»: el servidor devolvió HTML en lugar del archivo. Comprueba que la voz esté preparada en el servidor.",
   "tts.fetchUnavailable": "No se pueden descargar voces: fetch no está disponible.",
   "tts.downloadCancelled": "Descarga cancelada",
   "tts.downloadAssetFailedDetail": "No se pudo descargar {asset} de «{name}»: {detail}",
-  "tts.downloadAssetFailedStatus": "No se pudo descargar {asset} de «{name}»{status}. Comprueba que la voz esté preparada en el servidor.",
+  "tts.downloadAssetFailedStatus":
+    "No se pudo descargar {asset} de «{name}»{status}. Comprueba que la voz esté preparada en el servidor.",
   "tts.cacheStorageUnavailable": "Cache Storage no disponible para las voces TTS:",
   "tts.cacheDeleteFailed": "No se pudo eliminar la voz de Cache Storage:",
   "tts.cacheReadFailed": "No se pudo leer la voz desde Cache Storage:",
@@ -108,7 +114,8 @@ export default {
   "tts.engineStopped": "Motor TTS detenido",
   "tts.webAudioUnavailable": "Web Audio no está disponible en este navegador.",
   "tts.runtimeLoadFailed": "No se pudo cargar el runtime TTS ({status}): {url}",
-  "tts.runtimeHtmlResponse": "El servidor devolvió HTML en lugar del recurso TTS: {url}. Comprueba que el runtime esté preparado con npm run prepare:tts-assets.",
+  "tts.runtimeHtmlResponse":
+    "El servidor devolvió HTML en lugar del recurso TTS: {url}. Comprueba que el runtime esté preparado con npm run prepare:tts-assets.",
   "tts.wasmAborted": "El módulo WASM se abortó: {reason} ({url})",
   "tts.unknownAbortReason": "motivo desconocido",
   "tts.piperPhonemizeInitFailed": "No se pudo inicializar piper-phonemize (espeak-ng).",
@@ -120,7 +127,8 @@ export default {
   "tts.piperVoiceNotLoaded": "La voz de Piper aún no está cargada.",
   "tts.jaPhonemizerNotLoaded": "El fonemizador japonés aún no está cargado.",
   "tts.unknownWorkerMessage": "Mensaje TTS desconocido: {type}",
-  "tts.jaHtmlAssetError": "El servidor devolvió HTML en lugar de un recurso del fonemizador japonés: {url}. Comprueba que los archivos existan en tts-runtime/ja/ (npm run prepare:tts-assets).",
+  "tts.jaHtmlAssetError":
+    "El servidor devolvió HTML en lugar de un recurso del fonemizador japonés: {url}. Comprueba que los archivos existan en tts-runtime/ja/ (npm run prepare:tts-assets).",
   "tts.jaLoadFailed": "No se pudo cargar el fonemizador japonés ({status}): {url}",
   "tts.jaFetchUnavailable": "No hay fetch disponible para cargar el fonemizador japonés.",
   "tts.jaPhonemizerDownloading": "Cargando fonemizador japonés (WASM)…",

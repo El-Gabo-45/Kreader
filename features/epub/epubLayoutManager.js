@@ -197,8 +197,7 @@ export function createEpubLayoutManager({
       : (index.starts[currentSection] ?? 1) + localPage - 1;
     const total = isFixedLayout ? totalSections : index.totalPages;
     const sectionTotal = isFixedLayout ? 1 : (index.resolved[currentSection] ?? 1);
-    const fraction =
-      total > 1 ? Math.min(1, Math.max(0, (page - 1) / (total - 1))) : 0;
+    const fraction = total > 1 ? Math.min(1, Math.max(0, (page - 1) / (total - 1))) : 0;
     const tocLabel = detail?.tocItem?.label ?? view.lastLocation?.tocItem?.label ?? "";
     const cfi = detail?.cfi ?? view.lastLocation?.cfi ?? null;
     const signature = [

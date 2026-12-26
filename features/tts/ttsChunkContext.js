@@ -3,7 +3,6 @@
  * el mapa de texto, estado del fragmento actual y sincronización visual.
  */
 
-import { getSelectionRange, isSelectionVisibleForRenderer } from "./ttsVisibility.js";
 import { isEpubRenderer } from "./ttsExtractor.js";
 import { createDomRangesForSpan, findFragmentRange } from "./ttsTextMap.js";
 import { saveActiveReadingProgress } from "../../shared/storage/readingProgress.js";

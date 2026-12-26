@@ -103,7 +103,9 @@ export function createLibraryRenderer({
     if (!section) return;
     section.replaceChildren();
     const book =
-      view.filter === "all" && !view.search.trim() ? getContinueReadingBook(getState().books) : null;
+      view.filter === "all" && !view.search.trim()
+        ? getContinueReadingBook(getState().books)
+        : null;
     section.hidden = !book;
     if (!book) return;
 

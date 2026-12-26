@@ -3,11 +3,7 @@
  * del sistema, motor y velocidad, reiniciando la síntesis si está activa.
  */
 
-import {
-  TTS_ENGINE_PREFERENCES,
-  clampTtsSpeed,
-  formatSpeedLabel,
-} from "./ttsModel.js";
+import { TTS_ENGINE_PREFERENCES, clampTtsSpeed, formatSpeedLabel } from "./ttsModel.js";
 import { getDefaultTtsVoiceForLanguage, getTtsVoice } from "./ttsCatalog.js";
 import { t } from "../../shared/i18n/index.js";
 

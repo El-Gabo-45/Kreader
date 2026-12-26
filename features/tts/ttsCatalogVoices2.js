@@ -3,7 +3,7 @@
  */
 
 export const TTS_CATALOG_PART_2 = [
-{
+  {
     id: "fi-FI-harri-medium",
     name: "Harri",
     language: "fi-FI",
@@ -21,7 +21,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/fi-FI-harri-medium/model.onnx",
     tokensPath: "tts-models/fi-FI-harri-medium/tokens.txt",
   },
-{
+  {
     id: "hi-IN-pratham-medium",
     name: "Pratham",
     language: "hi-IN",
@@ -39,7 +39,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/hi-IN-pratham-medium/model.onnx",
     tokensPath: "tts-models/hi-IN-pratham-medium/tokens.txt",
   },
-{
+  {
     id: "hu-HU-anna-medium",
     name: "Anna",
     language: "hu-HU",
@@ -57,7 +57,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/hu-HU-anna-medium/model.onnx",
     tokensPath: "tts-models/hu-HU-anna-medium/tokens.txt",
   },
-{
+  {
     id: "id-ID-news_tts-medium",
     name: "News TTS",
     language: "id-ID",
@@ -75,7 +75,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/id-ID-news_tts-medium/model.onnx",
     tokensPath: "tts-models/id-ID-news_tts-medium/tokens.txt",
   },
-{
+  {
     id: "is-IS-bui-medium",
     name: "Bui",
     language: "is-IS",
@@ -96,7 +96,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/is-IS-bui-medium/model.onnx",
     tokensPath: "tts-models/is-IS-bui-medium/tokens.txt",
   },
-{
+  {
     id: "it-IT-paola-medium",
     name: "Paola",
     language: "it-IT",
@@ -114,7 +114,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/it-IT-paola-medium/model.onnx",
     tokensPath: "tts-models/it-IT-paola-medium/tokens.txt",
   },
-{
+  {
     id: "ka-GE-natia-medium",
     name: "Natia",
     language: "ka-GE",
@@ -135,7 +135,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/ka-GE-natia-medium/model.onnx",
     tokensPath: "tts-models/ka-GE-natia-medium/tokens.txt",
   },
-{
+  {
     id: "kk-KZ-iseke-x-low",
     name: "Iseke",
     language: "kk-KZ",
@@ -153,7 +153,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/kk-KZ-iseke-x-low/model.onnx",
     tokensPath: "tts-models/kk-KZ-iseke-x-low/tokens.txt",
   },
-{
+  {
     id: "ne-NP-google-medium",
     name: "Google (multi-voz)",
     language: "ne-NP",
@@ -172,7 +172,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/ne-NP-google-medium/model.onnx",
     tokensPath: "tts-models/ne-NP-google-medium/tokens.txt",
   },
-{
+  {
     id: "nl-NL-mls-medium",
     name: "MLS (multi-voz)",
     language: "nl-NL",
@@ -194,7 +194,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/nl-NL-mls-medium/model.onnx",
     tokensPath: "tts-models/nl-NL-mls-medium/tokens.txt",
   },
-{
+  {
     id: "no-NO-talesyntese-medium",
     name: "Talesyntese",
     language: "no-NO",
@@ -212,7 +212,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/no-NO-talesyntese-medium/model.onnx",
     tokensPath: "tts-models/no-NO-talesyntese-medium/tokens.txt",
   },
-{
+  {
     id: "pl-PL-gosia-medium",
     name: "Gosia",
     language: "pl-PL",
@@ -230,7 +230,7 @@ export const TTS_CATALOG_PART_2 = [
     modelPath: "tts-models/pl-PL-gosia-medium/model.onnx",
     tokensPath: "tts-models/pl-PL-gosia-medium/tokens.txt",
   },
-{
+  {
     id: "pt-BR-faber-medium",
     name: "Faber",
     language: "pt-BR",

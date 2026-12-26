@@ -103,7 +103,6 @@ describe("libraryService: colecciones, favoritos y estado", () => {
     });
   });
 
-
   it("pasa el zoom y layout guardados al inspector y actualiza el total de páginas del libro", async () => {
     const inspectBook = vi.fn(defaultInspector);
     const store = createLibraryStore({ indexedDB: null });

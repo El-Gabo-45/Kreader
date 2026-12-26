@@ -71,7 +71,6 @@ export function createTtsSourcePreview({ state, getRenderer, renderSource }) {
     }
   }
 
-
   function schedulePreviewRefresh() {
     if (!state.open || state.phase !== "idle") return;
     if (previewRefreshTimer != null) clearTimeout(previewRefreshTimer);

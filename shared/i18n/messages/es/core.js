@@ -43,7 +43,8 @@ export default {
   "annotations.underlines": "Subrayados",
   "annotations.searchPlaceholder": "Buscar anotaciones",
   "annotations.searchAria": "Buscar anotaciones",
-  "annotations.empty": "Aún no hay anotaciones. Selecciona texto con Resaltar o Subrayar para guardar una.",
+  "annotations.empty":
+    "Aún no hay anotaciones. Selecciona texto con Resaltar o Subrayar para guardar una.",
   "annotations.delete": "Eliminar anotación",
   "annotations.deleteError": "No se pudo eliminar la anotación:",
   "annotations.navigateError": "No se pudo navegar a la anotación:",

@@ -16,7 +16,8 @@ export function initLibrary({
   ...controllerOptions
 } = {}) {
   const libraryStore = store;
-  const resolvedService = service || createLibraryService({ store: libraryStore, getInspectOptions });
+  const resolvedService =
+    service || createLibraryService({ store: libraryStore, getInspectOptions });
   const controller = createLibraryController({
     service: resolvedService,
     root,

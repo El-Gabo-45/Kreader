@@ -127,9 +127,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const rounded = Math.round(Number(total));
       if (!Number.isFinite(rounded) || rounded <= 0 || rounded === lastLibraryTotal) return;
       lastLibraryTotal = rounded;
-      void libraryController
-        ?.syncDocumentTotalPages?.(file, rounded)
-        .catch(() => {});
+      void libraryController?.syncDocumentTotalPages?.(file, rounded).catch(() => {});
     }
 
     // Tear down previous document.

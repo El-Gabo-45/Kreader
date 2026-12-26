@@ -3,7 +3,7 @@
  */
 
 import { t } from "../../shared/i18n/index.js";
-import { extractCommonDefinitions, normalizeDefinitionList } from "./definitionNormalizer.js";
+import { extractCommonDefinitions } from "./definitionNormalizer.js";
 import { getFileBaseName, sanitizeDictionaryTitle } from "./dictionaryModel.js";
 import { DictionaryError } from "./dictionaryError.js";
 import {

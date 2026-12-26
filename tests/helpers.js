@@ -93,8 +93,6 @@ export function readCssWithImports(relativePath, root = ROOT) {
       return expand(path.resolve(baseDir, reference), depth + 1);
     });
   };
-  const filePath = path.isAbsolute(relativePath)
-    ? relativePath
-    : path.join(root, relativePath);
+  const filePath = path.isAbsolute(relativePath) ? relativePath : path.join(root, relativePath);
   return expand(filePath);
 }

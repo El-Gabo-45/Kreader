@@ -80,7 +80,6 @@ describe("presentationController", () => {
     expect(document.getElementById("presentation-overlay").style.display).toBe("none");
   });
 
-
   it("en presentación EPUB RTL invierte las flechas horizontales", async () => {
     document.body.innerHTML = `
       <nav class="toolbar">

@@ -27,7 +27,8 @@ export default {
   "opds.importFailed": "«{title}» se descargó, pero no se pudo importar.",
   "opds.refreshLibraryFailed": "No se pudo actualizar la biblioteca tras importar OPDS:",
   "opds.downloadFailed": "No se pudo descargar el libro.",
-  "opds.emptyCatalogs": "Todavía no has añadido catálogos. Pega una URL OPDS o abre un archivo local.",
+  "opds.emptyCatalogs":
+    "Todavía no has añadido catálogos. Pega una URL OPDS o abre un archivo local.",
   "opds.noCatalogsTitle": "Catálogos OPDS",
   "opds.urlRequired": "Escribe la URL del catálogo OPDS.",
   "opds.invalidHttpUrl": "La URL del catálogo OPDS no es válida.",
@@ -41,12 +42,15 @@ export default {
   "opds.downloadUnsupported": "Este navegador no permite descargar catálogos OPDS.",
   "opds.readFileFailed": "No se puede leer el archivo seleccionado.",
   "opds.readFileError": "Error al leer el archivo.",
-  "opds.linkNotHttp": "El enlace del catálogo no es una URL http/https válida. Si abriste un archivo local, usa enlaces absolutos.",
+  "opds.linkNotHttp":
+    "El enlace del catálogo no es una URL http/https válida. Si abriste un archivo local, usa enlaces absolutos.",
   "opds.bookFileBase": "libro",
   "opds.noHttpClient": "No hay un cliente HTTP disponible.",
-  "opds.connectFailed": "No se pudo conectar con el catálogo. Revisa la URL, tu conexión o que el servidor permita CORS.",
+  "opds.connectFailed":
+    "No se pudo conectar con el catálogo. Revisa la URL, tu conexión o que el servidor permita CORS.",
   "opds.noResponse": "El servidor no devolvió respuesta.",
-  "opds.httpError": "El catálogo respondió con error {status}. Comprueba la URL o inténtalo más tarde.",
+  "opds.httpError":
+    "El catálogo respondió con error {status}. Comprueba la URL o inténtalo más tarde.",
   "opds.readContentFailed": "No se pudo leer el contenido del catálogo.",
   "opds.selectCatalogFile": "Selecciona un archivo de catálogo OPDS.",
   "opds.readOpdsFileFailed": "No se pudo leer el archivo OPDS.",

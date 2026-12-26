@@ -1,8 +1,5 @@
 import { viewerState, getColor } from "../../shared/state/viewerState.js";
-import {
-  ANNOTATION_TOOLS,
-  createAnnotationId,
-} from "../../shared/annotations/geometry.js";
+import { ANNOTATION_TOOLS, createAnnotationId } from "../../shared/annotations/geometry.js";
 import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry.js";
 import { t } from "../../shared/i18n/index.js";
 import { getSelectionPopup, hideSelectionPopup } from "../annotations/selectionPopup.js";

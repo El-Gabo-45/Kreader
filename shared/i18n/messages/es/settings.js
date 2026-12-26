@@ -1,12 +1,14 @@
 export default {
   "settings.eyebrow": "Personalización local",
   "settings.title": "Ajustes",
-  "settings.summary": "Todo se guarda en este navegador: tema, color de acento, zoom y copias de seguridad.",
+  "settings.summary":
+    "Todo se guarda en este navegador: tema, color de acento, zoom y copias de seguridad.",
   "settings.close": "Cerrar ajustes",
   "settings.library": "Biblioteca",
   "settings.libraryName": "Nombre de la biblioteca",
   "settings.libraryNamePlaceholder": "Mi biblioteca",
-  "settings.libraryNameHint": "Se usa como título de la biblioteca en este navegador. Déjalo vacío para usar el nombre predeterminado.",
+  "settings.libraryNameHint":
+    "Se usa como título de la biblioteca en este navegador. Déjalo vacío para usar el nombre predeterminado.",
   "settings.libraryNameReset": "Restablecer nombre de la biblioteca",
   "settings.appearance": "Apariencia",
   "settings.theme": "Tema",
@@ -24,7 +26,8 @@ export default {
   "settings.epubFont": "Tamaño de texto en EPUB",
   "settings.epubFontHint": "Se conserva entre recargas y se aplica al abrir tus libros EPUB.",
   "settings.backup": "Copia de seguridad y sincronización",
-  "settings.backupText": "Exporta ajustes, progreso de lectura, anotaciones y catálogos OPDS a un archivo JSON local. La sincronización comparte ajustes entre pestañas de este navegador.",
+  "settings.backupText":
+    "Exporta ajustes, progreso de lectura, anotaciones y catálogos OPDS a un archivo JSON local. La sincronización comparte ajustes entre pestañas de este navegador.",
   "settings.export": "Exportar copia",
   "settings.import": "Importar copia",
   "settings.syncBetweenTabs": "Sincronizar ajustes entre pestañas",
@@ -42,7 +45,8 @@ export default {
   "settings.backupRestored.one": "Copia restaurada: {count} elemento.",
   "settings.backupRestored.other": "Copia restaurada: {count} elementos.",
   "settings.backupRestoredSkipped.one": "Copia restaurada: {count} elemento ({skipped} omitidos).",
-  "settings.backupRestoredSkipped.other": "Copia restaurada: {count} elementos ({skipped} omitidos).",
+  "settings.backupRestoredSkipped.other":
+    "Copia restaurada: {count} elementos ({skipped} omitidos).",
   "settings.backupImportFailed": "No se pudo importar la copia.",
   "settings.accentNamed": "Color de acento {name}",
   "settings.accentPreset.blue": "Azul",

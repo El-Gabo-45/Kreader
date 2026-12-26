@@ -1,12 +1,14 @@
 export default {
   "settings.eyebrow": "Local customization",
   "settings.title": "Settings",
-  "settings.summary": "Everything is stored in this browser: theme, accent color, zoom and backups.",
+  "settings.summary":
+    "Everything is stored in this browser: theme, accent color, zoom and backups.",
   "settings.close": "Close settings",
   "settings.library": "Library",
   "settings.libraryName": "Library name",
   "settings.libraryNamePlaceholder": "My library",
-  "settings.libraryNameHint": "Used as the library title in this browser. Leave empty to use the default name.",
+  "settings.libraryNameHint":
+    "Used as the library title in this browser. Leave empty to use the default name.",
   "settings.libraryNameReset": "Reset library name",
   "settings.appearance": "Appearance",
   "settings.theme": "Theme",
@@ -24,7 +26,8 @@ export default {
   "settings.epubFont": "EPUB text size",
   "settings.epubFontHint": "Persists across reloads and applies when opening your EPUB books.",
   "settings.backup": "Backup and synchronization",
-  "settings.backupText": "Export settings, reading progress, annotations and OPDS catalogs to a local JSON file. Synchronization shares settings between tabs in this browser.",
+  "settings.backupText":
+    "Export settings, reading progress, annotations and OPDS catalogs to a local JSON file. Synchronization shares settings between tabs in this browser.",
   "settings.export": "Export backup",
   "settings.import": "Import backup",
   "settings.syncBetweenTabs": "Sync settings between tabs",

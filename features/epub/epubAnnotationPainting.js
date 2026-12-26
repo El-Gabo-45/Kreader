@@ -11,11 +11,9 @@ function createSvgElement(tag) {
   return document.createElementNS(SVG_NS, tag);
 }
 
-
 export function getThickness(tool) {
   return viewerState.thickness?.[tool] ?? (tool === "underline" ? 2 : 10);
 }
-
 
 function createSvgBarRect(tool, rect, thickness, color) {
   const bar = getAnnotationBar(rect, { tool, thickness });
@@ -28,7 +26,6 @@ function createSvgBarRect(tool, rect, thickness, color) {
   el.setAttribute("fill", color);
   return el;
 }
-
 
 export function drawHighlight(rects, options = {}) {
   const { color = "#ffff00", thickness = 10 } = options;
@@ -43,7 +40,6 @@ export function drawHighlight(rects, options = {}) {
   return group;
 }
 
-
 export function drawUnderline(rects, options = {}) {
   const { color = "#000000", thickness = 2 } = options;
   const group = createSvgElement("g");
@@ -55,7 +51,6 @@ export function drawUnderline(rects, options = {}) {
   }
   return group;
 }
-
 
 function createFixedOverlay(doc) {
   const existing = doc.getElementById?.("kreader-epub-annotations");
@@ -75,7 +70,6 @@ function createFixedOverlay(doc) {
   (doc.body || doc.documentElement).appendChild(overlay);
   return overlay;
 }
-
 
 function buildFixedRectStyle(rect, annotation, doc) {
   const scrollX = doc?.defaultView?.scrollX ?? doc?.documentElement?.scrollLeft ?? 0;
@@ -98,7 +92,6 @@ function buildFixedRectStyle(rect, annotation, doc) {
   return style;
 }
 
-
 function resolveRangeForAnnotation(view, annotation, doc) {
   try {
     const resolved = view.resolveNavigation(annotation.cfi);
@@ -110,7 +103,6 @@ function resolveRangeForAnnotation(view, annotation, doc) {
   }
   return null;
 }
-
 
 export function paintFixedAnnotations(doc, index, annotations, view) {
   if (!doc || !doc.createElement) return;
@@ -141,4 +133,3 @@ export function paintFixedAnnotations(doc, index, annotations, view) {
     }
   }
 }
-

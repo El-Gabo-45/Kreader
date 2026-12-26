@@ -1,11 +1,10 @@
-import { clampPageNumber, flattenTocEntries } from "./navigationModel.js";
+import { clampPageNumber } from "./navigationModel.js";
 import { onLocaleChanged, t, tCount } from "../../shared/i18n/index.js";
 import { createSidebarChapters } from "./sidebarChapters.js";
 import { createSidebarPageThumbnails } from "./sidebarPageThumbnails.js";
 import { createSidebarEpubLocation } from "./sidebarEpubLocation.js";
 
 export { createEpubPreviewMarkup } from "./epubPreview.js";
-
 
 const VISIBLE_CLASS = "toolbar__popup--visible";
 const ACTIVE_PAGE_CLASS = "toolbar__popup__page-item--active";
@@ -191,12 +190,8 @@ export function initSidebarMenu({ pdf, pageController } = {}) {
     container.replaceChildren(p);
   }
 
-  const {
-    getEpubView,
-    getEpubSectionLabel,
-    getEpubSection,
-    getEpubPageLocation,
-  } = createSidebarEpubLocation(pdf);
+  const { getEpubSectionLabel, getEpubSection, getEpubPageLocation } =
+    createSidebarEpubLocation(pdf);
 
   const { loadPdfThumbnails, loadEpubThumbnails } = createSidebarPageThumbnails({
     pagesGrid,
