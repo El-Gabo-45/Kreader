@@ -78,4 +78,73 @@ describe("pdfRenderer OCR anticipado", () => {
       ),
     );
   });
+
+  it("prepara la página siguiente aunque el render de la página actual se cancele", async () => {
+    const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
+    const canvas = document.createElement("canvas");
+    const textLayer = document.createElement("div");
+    const viewer = document.createElement("div");
+    viewer.append(canvas, textLayer);
+    document.body.appendChild(viewer);
+
+    const pdf = await createPdfRenderer({ canvas, textLayer, viewer, url: "./x.pdf" });
+    await pdf.runOCR(1);
+    await vi.waitFor(() =>
+      expect(pageRendererMock.runOCRForPage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageNumber: 2, background: true }),
+      ),
+    );
+    pageRendererMock.runOCRForPage.mockClear();
+
+    let resolvePage2;
+    pageRendererMock.renderPage
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolvePage2 = resolve;
+          }),
+      )
+      .mockImplementationOnce(async () => true);
+
+    const pendingPage2 = pdf.renderPage(2);
+    await vi.waitFor(() =>
+      expect(pageRendererMock.runOCRForPage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageNumber: 3, background: true }),
+      ),
+    );
+
+    await pdf.renderPage(3);
+    resolvePage2(false);
+    await expect(pendingPage2).resolves.toBe(false);
+  });
+
+  it("al saltar a otra página prepara la visible y la siguiente si el OCR ya está activo", async () => {
+    const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
+    const canvas = document.createElement("canvas");
+    const textLayer = document.createElement("div");
+    const viewer = document.createElement("div");
+    viewer.append(canvas, textLayer);
+    document.body.appendChild(viewer);
+
+    const pdf = await createPdfRenderer({ canvas, textLayer, viewer, url: "./x.pdf" });
+    await pdf.runOCR(1);
+    await vi.waitFor(() =>
+      expect(pageRendererMock.runOCRForPage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageNumber: 2, background: true }),
+      ),
+    );
+    pageRendererMock.runOCRForPage.mockClear();
+
+    await pdf.renderPage(4);
+    await vi.waitFor(() =>
+      expect(pageRendererMock.runOCRForPage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageNumber: 4, background: true }),
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(pageRendererMock.runOCRForPage).toHaveBeenCalledWith(
+        expect.objectContaining({ pageNumber: 5, background: true }),
+      ),
+    );
+  });
 });

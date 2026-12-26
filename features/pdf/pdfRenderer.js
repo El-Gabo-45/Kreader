@@ -68,10 +68,10 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     return result;
   }
 
-  function prefetchOCR(pageNumber) {
+  function prefetchOCR(pageNumber, { allowCurrent = false } = {}) {
     if (!ocrAheadEnabled) return Promise.resolve(null);
     const page = normalizeOcrPage(pageNumber);
-    if (page <= currentPage) return Promise.resolve(null);
+    if (!allowCurrent && page <= currentPage) return Promise.resolve(null);
     if (ocrResults.has(page)) return Promise.resolve(ocrResults.get(page));
     if (ocrInFlight.has(page)) return ocrInFlight.get(page);
 
@@ -101,6 +101,14 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     return promise;
   }
 
+  function prepareOCRForNavigation(page) {
+    if (!ocrAheadEnabled) return;
+    // Asegura la página visible (por si se saltó el prefetch) y anticipa la siguiente.
+    // Ensure the visible page (in case prefetch was skipped) and prefetch the next one.
+    void prefetchOCR(page, { allowCurrent: true });
+    void prefetchOCR(page + 1);
+  }
+
   function renderCurrentPage(options = {}) {
     renderPageImpl({
       pageNumber: currentPage,
@@ -116,7 +124,12 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
 
   const api = {
     renderPage: async (pageNumber, animate = false) => {
-      const rendered = await renderPageImpl({
+      const requestedPage = normalizeOcrPage(pageNumber);
+      currentPage = requestedPage;
+      // Inicia el prefetch antes de esperar el render: si una navegación rápida
+      // lo cancela, la página siguiente ya quedó en marcha.
+      prepareOCRForNavigation(requestedPage);
+      return renderPageImpl({
         pageNumber,
         canvas,
         textLayer,
@@ -125,11 +138,6 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         onPageRendered,
         animate,
       });
-      if (rendered) {
-        currentPage = pageNumber;
-        void prefetchOCR(currentPage + 1);
-      }
-      return rendered;
     },
     zoomIn: () => {
       zoomInImpl();
@@ -156,7 +164,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     setCurrentPage: (pageNumber) => {
       const requested = Math.round(Number(pageNumber) || 1);
       currentPage = Math.min(Math.max(requested, 1), Math.max(1, pdfDoc.numPages || 1));
-      void prefetchOCR(currentPage + 1);
+      prepareOCRForNavigation(currentPage);
       return currentPage;
     },
     getCurrentRotation: () => getRotation(),
@@ -172,17 +180,23 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     runOCR: async (pageNumber = currentPage, options = {}) => {
       ocrAheadEnabled = true;
       const page = normalizeOcrPage(pageNumber);
+      const continuePrefetch = (result) => {
+        if (result && !result.cancelled && page === currentPage && page < pdfDoc.numPages) {
+          void prefetchOCR(page + 1);
+        }
+        return result;
+      };
       if (page > currentPage) {
         if (ocrInFlight.has(page)) {
           const pending = await ocrInFlight.get(page);
-          if (pending && !pending.cancelled) return pending;
+          if (pending && !pending.cancelled) return continuePrefetch(pending);
         } else if (ocrResults.has(page) && !options.force) {
-          return ocrResults.get(page);
+          return continuePrefetch(ocrResults.get(page));
         }
       }
       if (ocrInFlight.has(page)) {
         const pending = await ocrInFlight.get(page);
-        if (pending && !pending.cancelled) return pending;
+        if (pending && !pending.cancelled) return continuePrefetch(pending);
       }
 
       let promise;
@@ -200,10 +214,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         });
       ocrInFlight.set(page, promise);
       const result = await promise;
-      if (result && !result.cancelled && page === currentPage && page < pdfDoc.numPages) {
-        void prefetchOCR(page + 1);
-      }
-      return result;
+      return continuePrefetch(result);
     },
   };
 
