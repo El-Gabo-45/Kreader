@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { loadPDF } from "../../../features/pdf/document.js";
+import { destroyPDF, getPdfDoc, loadPDF } from "../../../features/pdf/document.js";
 
 describe("document.js", () => {
   afterEach(() => {
@@ -29,6 +29,25 @@ describe("document.js", () => {
         useSystemFonts: true,
       }),
     );
+  });
+
+  it("prepara un PDF sin sustituir el documento activo hasta confirmarlo", async () => {
+    const activeDocument = { numPages: 2, destroy: vi.fn() };
+    const stagedDocument = { numPages: 4, destroy: vi.fn() };
+    const getDocument = vi
+      .fn()
+      .mockReturnValueOnce({ promise: Promise.resolve(activeDocument) })
+      .mockReturnValueOnce({ promise: Promise.resolve(stagedDocument) });
+    window.pdfjsLib = { GlobalWorkerOptions: { workerSrc: "" }, getDocument };
+
+    await loadPDF("./active.pdf");
+    await loadPDF("./staged.pdf", { activate: false });
+
+    expect(getPdfDoc()).toBe(activeDocument);
+    await destroyPDF(stagedDocument);
+    expect(getPdfDoc()).toBe(activeDocument);
+
+    await destroyPDF(activeDocument);
   });
 
   it("cancela la tarea PDF cuando la solicitud deja de ser vigente", async () => {

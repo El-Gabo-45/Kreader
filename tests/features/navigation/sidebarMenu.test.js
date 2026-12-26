@@ -589,6 +589,36 @@ describe("sidebarMenu", () => {
     expect(doc.body.textContent).not.toContain("Texto que no debe aparecer");
   });
 
+  it("elimina handlers, protocolos ejecutables y contenido activo de las miniaturas EPUB", () => {
+    const html = `
+      <html>
+        <head>
+          <script>window.previewPwned = true</script>
+          <base href="https://attacker.invalid/">
+          <link rel="stylesheet" href="https://attacker.invalid/theme.css">
+        </head>
+        <body>
+          <img src="blob:cover" onerror="alert(1)" style="background:url(https://attacker.invalid/x)">
+          <a href="javascript:alert(1)" onclick="alert(2)">malicioso</a>
+          <iframe srcdoc="<script>alert(3)</script>"></iframe>
+          <svg><foreignObject><img src="x" onerror="alert(4)"></foreignObject></svg>
+        </body>
+      </html>`;
+    const markup = createEpubPreviewMarkup(html);
+    const doc = new DOMParser().parseFromString(markup, "text/html");
+
+    expect(markup).not.toContain("window.previewPwned");
+    expect(markup).not.toContain("attacker.invalid");
+    expect(markup).not.toContain("javascript:");
+    expect(markup).not.toContain("onerror");
+    expect(markup).not.toContain("onclick");
+    expect(doc.querySelector("script, base, iframe, svg, foreignObject")).toBeNull();
+    expect(doc.querySelector("img")?.getAttribute("src")).toBe("blob:cover");
+    expect(doc.querySelector("img")?.hasAttribute("onerror")).toBe(false);
+    expect(doc.querySelector("a")?.hasAttribute("href")).toBe(false);
+    expect(doc.head.querySelector('meta[http-equiv="Content-Security-Policy"]')).not.toBeNull();
+  });
+
   it("muestra un estado vacío si no hay títulos de capítulos", async () => {
     const doc = { getOutline: vi.fn(async () => []) };
     menu = initSidebarMenu({ pdf: { type: "pdf", totalPages: 2, getPdfDoc: () => doc } });

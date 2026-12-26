@@ -373,13 +373,13 @@ Se utilizan Web Workers para tareas intensivas que no deben bloquear el hilo pri
 
 ### 6.1. Carga de documento
 
-1. Usuario selecciona archivo en `<input type="file">`.
-2. `main.js` detecta el tipo (PDF vs EPUB) mediante `isEpubFile()`.
-3. `URL.createObjectURL(file)` crea una URL temporal.
-4. Se crea el renderer correspondiente (`createPdfRenderer` o `createEpubRenderer`).
-5. Se restauran anotaciones y progreso de lectura desde almacenamiento.
-6. `app.js` inicializa todos los controladores para el documento activo.
-7. Se guarda el documento como el último abierto.
+1. Usuario selecciona un archivo y `main.js` detecta su formato con `isEpubFile()`.
+2. `createLatestRequestController()` invalida y aborta la apertura anterior.
+3. Se crea una URL temporal y se prepara el nuevo renderer sin desmontar el documento visible.
+4. PDF se renderiza en un canvas temporal; EPUB se inicializa en un host temporal con las dimensiones del visor.
+5. Cuando el renderer está listo, `main.js` publica la superficie nueva y actualiza el proxy en la misma tarea síncrona.
+6. Solo después del commit se destruye el renderer anterior y se libera su URL temporal. Si la preparación falla, se conserva el documento anterior.
+7. Se sincronizan anotaciones/progreso, se inicializan o actualizan los controladores y se persiste el último documento.
 
 ### 6.2. Renderizado de página PDF
 

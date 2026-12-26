@@ -6,9 +6,33 @@ const SCALE_STEP = 0.25;
 
 let scale = 1.5;
 let rotation = 0;
-let generation = 0;
-let activeTask = null;
-const pageQuality = new Map();
+const renderStates = new WeakMap();
+const fallbackRenderState = { generation: 0, activeTask: null, quality: new Map() };
+let activeQualityCanvas = null;
+
+function getRenderState(canvas) {
+  if (!canvas || (typeof canvas !== "object" && typeof canvas !== "function")) {
+    return fallbackRenderState;
+  }
+  let state = renderStates.get(canvas);
+  if (!state) {
+    state = { generation: 0, activeTask: null, quality: new Map() };
+    renderStates.set(canvas, state);
+  }
+  return state;
+}
+
+/** Cancela únicamente el trabajo asociado a una superficie concreta. */
+export function cancelRender(canvas) {
+  const state = getRenderState(canvas);
+  state.generation += 1;
+  try {
+    state.activeTask?.cancel?.();
+  } catch {
+    // PDF.js puede haber completado el trabajo justo antes de cancelarlo.
+  }
+  state.activeTask = null;
+}
 
 export function setScale(value) {
   scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, value));
@@ -37,8 +61,19 @@ export function rotateRight() {
 export function flip() {
   setRotation(rotation + 180);
 }
-export function getPageTextQuality(page) {
-  return pageQuality.get(page) || null;
+export function setActivePageQualityCanvas(canvas) {
+  activeQualityCanvas = canvas ?? null;
+}
+
+export function transferPageQuality(sourceCanvas, targetCanvas) {
+  if (!sourceCanvas || !targetCanvas || sourceCanvas === targetCanvas) return;
+  const sourceState = getRenderState(sourceCanvas);
+  const targetState = getRenderState(targetCanvas);
+  targetState.quality = new Map(sourceState.quality);
+}
+
+export function getPageTextQuality(page, canvas = activeQualityCanvas) {
+  return getRenderState(canvas).quality.get(page) || null;
 }
 
 function isCancelled(error) {
@@ -109,25 +144,32 @@ export async function renderPage({
   pdfDoc,
   onPageRendered,
   animate = false,
+  renderScale = scale,
+  renderRotation = rotation,
 }) {
-  const token = ++generation;
+  // Cada superficie tiene su propio token y RenderTask. Preparar un PDF fuera
+  // de pantalla no debe cancelar ni dejar a medias el documento visible.
+  const renderState = getRenderState(canvas);
+  const token = ++renderState.generation;
   try {
-    activeTask?.cancel?.();
+    renderState.activeTask?.cancel?.();
   } catch {
     // PDF.js puede terminar el render entre la comprobación y cancel().
     // PDF.js may finish the render between the check and cancel().
   }
-  activeTask = null;
+  renderState.activeTask = null;
 
   const page = await pdfDoc.getPage(pageNumber);
-  if (token !== generation) return false;
-  const pageRotation = (((Number(page.rotate || 0) + rotation) % 360) + 360) % 360;
-  const viewport = page.getViewport({ scale, rotation: pageRotation });
+  if (token !== renderState.generation) return false;
+  const pageRotation = (((Number(page.rotate || 0) + renderRotation) % 360) + 360) % 360;
+  const viewport = page.getViewport({ scale: renderScale, rotation: pageRotation });
 
   textLayer
     .querySelectorAll(".search-overlay, .search-overlay--active")
     .forEach((overlay) => overlay.remove());
-  window.getSelection?.()?.removeAllRanges();
+  if (canvas === activeQualityCanvas) {
+    window.getSelection?.()?.removeAllRanges();
+  }
 
   canvas.style.transition = animate
     ? "opacity 0.15s ease, transform 0.2s ease"
@@ -136,31 +178,32 @@ export async function renderPage({
   if (animate) canvas.style.transform = "scale(0.95)";
 
   await new Promise((resolve) => setTimeout(resolve, animate ? 150 : 50));
-  if (token !== generation) return false;
+  if (token !== renderState.generation) return false;
 
   canvas.width = Math.ceil(viewport.width);
   canvas.height = Math.ceil(viewport.height);
   viewer.style.width = `${viewport.width}px`;
   viewer.style.height = `${viewport.height}px`;
-  viewer.style.setProperty("--scale-factor", scale);
+  viewer.style.setProperty("--scale-factor", renderScale);
 
-  activeTask = page.render({ canvasContext: canvas.getContext("2d"), viewport });
+  const renderTask = page.render({ canvasContext: canvas.getContext("2d"), viewport });
+  renderState.activeTask = renderTask;
   try {
-    await activeTask.promise;
+    await renderTask.promise;
   } catch (error) {
-    if (isCancelled(error) || token !== generation) return false;
+    if (isCancelled(error) || token !== renderState.generation) return false;
     throw error;
   } finally {
-    if (token === generation) activeTask = null;
+    if (token === renderState.generation) renderState.activeTask = null;
   }
-  if (token !== generation) return false;
+  if (token !== renderState.generation) return false;
 
   canvas.style.transform = "scale(1)";
   canvas.style.opacity = "1";
   canvas.style.pointerEvents = "none";
 
   const content = await page.getTextContent();
-  if (token !== generation) return false;
+  if (token !== renderState.generation) return false;
   textLayer.replaceChildren();
   textLayer.style.width = `${viewport.width}px`;
   textLayer.style.height = `${viewport.height}px`;
@@ -170,21 +213,21 @@ export async function renderPage({
     container: textLayer,
     viewport,
   });
-  if (token !== generation) return false;
+  if (token !== renderState.generation) return false;
 
   textLayer.dataset.pageNumber = String(pageNumber);
   const { applyCachedOCR } = await import("./ocr.js");
   const appliedCachedOCR = applyCachedOCR({ page, pageNumber, textLayer, viewport });
 
   const extracted = textLayer.textContent || "";
-  pageQuality.set(pageNumber, {
+  renderState.quality.set(pageNumber, {
     score: 1,
     isCorrupt: false,
     ocrRepaired: Boolean(appliedCachedOCR),
     wordCount: extracted.split(/\s+/).filter(Boolean).length,
   });
 
-  if (token !== generation) return false;
+  if (token !== renderState.generation) return false;
   onPageRendered?.(pageNumber);
   return true;
 }
@@ -230,7 +273,8 @@ export async function runOCRForPage({
   onProgress,
   background = false,
 }) {
-  const expectedGeneration = generation;
+  const renderState = getRenderState(canvas);
+  const expectedGeneration = renderState.generation;
   const page = await pdfDoc.getPage(pageNumber);
   const scroll = document.getElementById("scroll-container");
   const scrollMode = Boolean(scroll);
@@ -311,7 +355,7 @@ export async function runOCRForPage({
           );
         }
         return (
-          expectedGeneration === generation &&
+          expectedGeneration === renderState.generation &&
           targetLayer.isConnected &&
           Number(targetLayer.dataset.pageNumber) === Number(pageNumber)
         );
@@ -320,7 +364,7 @@ export async function runOCRForPage({
   );
 
   if (result.repaired) {
-    pageQuality.set(pageNumber, {
+    renderState.quality.set(pageNumber, {
       score: 1,
       isCorrupt: false,
       ocrRepaired: true,

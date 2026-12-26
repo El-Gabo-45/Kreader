@@ -215,7 +215,8 @@ Carga y gestión de documentos PDF con pdfjs-dist 6.5.438.
 
 | Función                     | Parámetros                                                | Retorno                            | Descripción                                                |
 | --------------------------- | --------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
-| `loadPDF(pdfUrl, options?)` | `pdfUrl: string, options?: { signal?: AbortSignal, ... }` | `Promise<PDFDocumentProxy>`        | Carga un PDF y puede cancelar la tarea con AbortSignal     |
+| `loadPDF(pdfUrl, options?)` | `pdfUrl: string, options?: { signal?: AbortSignal, activate?: boolean, ... }` | `Promise<PDFDocumentProxy>` | Carga un PDF; puede cancelarse y diferir la activación del documento |
+| `activatePDF(target, targetUrl?)` | `target: PDFDocumentProxy, targetUrl?: string` | `boolean` | Publica un PDF ya cargado como documento activo |
 | `destroyPDF(target?)`       | `target?: PDFDocumentProxy`                               | `Promise<void> o void`             | Libera el documento específico sin borrar uno más reciente |
 | `getPdfDoc()`               | —                                                         | `PDFDocumentProxy`                 | Devuelve el documento PDF cargado                          |
 | `getTotalPages()`           | —                                                         | `number`                           | Número total de páginas                                    |
@@ -228,7 +229,8 @@ Renderizado de páginas PDF y capa de texto.
 
 | Función                                                                                            | Parámetros         | Retorno               | Descripción                                              |
 | -------------------------------------------------------------------------------------------------- | ------------------ | --------------------- | -------------------------------------------------------- |
-| `renderPage({ pageNumber, canvas, textLayer, viewer, pdfDoc, onPageRendered, animate })`           | Objeto de opciones | `Promise<boolean>`    | Renderiza una página al canvas y construye el text layer |
+| `renderPage({ pageNumber, canvas, textLayer, viewer, pdfDoc, onPageRendered, animate, renderScale, renderRotation })` | Objeto de opciones | `Promise<boolean>` | Renderiza una página en su superficie y escala/rotación independientes |
+| `cancelRender(canvas)` | `canvas: HTMLCanvasElement` | `void` | Cancela solo el render asociado a esa superficie |
 | `renderTextLayer({ textContentSource, container, viewport })`                                      | Objeto de opciones | `Promise<void>`       | Construye capa de texto con spans posicionados           |
 | `setScale(value)`                                                                                  | `value: number`    | `void`                | Establece escala (rango 0.5–4.0)                         |
 | `getScale()`                                                                                       | —                  | `number`              | Escala actual                                            |
@@ -239,14 +241,19 @@ Renderizado de páginas PDF y capa de texto.
 | `flip()`                                                                                           | —                  | `void`                | Rota 180°                                                |
 | `getRotation()`                                                                                    | —                  | `number`              | Rotación actual                                          |
 | `setRotation(value)`                                                                               | `value: number`    | `void`                | Establece rotación                                       |
-| `getPageTextQuality(page)`                                                                         | `page: number`     | `TextQuality \| null` | Calidad de texto de una página                           |
+| `getPageTextQuality(page, canvas?)`                                                                | `page: number, canvas?: HTMLCanvasElement` | `TextQuality \| null` | Calidad de texto de una página/superficie                 |
 | `runOCRForPage({ pageNumber, pdfDoc, canvas, textLayer, onPageRendered, onProgress, background })` | Objeto de opciones | `Promise<OCRResult>`  | Ejecuta OCR bajo demanda sobre una página                |
 
 ### `pdfRenderer.js`
 
 | Función                                                                         | Parámetros         | Retorno                | Descripción                                            |
 | ------------------------------------------------------------------------------- | ------------------ | ---------------------- | ------------------------------------------------------ |
-| `createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered, signal })` | Objeto de opciones | `Promise<PdfRenderer>` | Crea renderer PDF con cancelación y método `destroy()` |
+| `createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered, signal, deferActivation, initialScale, initialRotation })` | Objeto de opciones | `Promise<PdfRenderer>` | Crea renderer PDF; puede prepararse sin sustituir el PDF activo |
+
+La API de renderer expone `attachSurface()`, `activate()`, `setScale()`,
+`detachAbortSignal()` y `destroy()`. La secuencia de preparación permite
+renderizar la primera página fuera de pantalla y publicar la nueva superficie
+solo cuando está lista; `destroy()` cancela tareas PDF.js y OCR pendientes.
 
 ### `pageController.js`
 

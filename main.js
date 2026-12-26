@@ -14,7 +14,6 @@ import {
   saveLastView,
 } from "./shared/storage/documentStore.js";
 import {
-  clearActiveDocument,
   loadReadingProgress,
   saveReadingProgress,
   setActiveDocument,
@@ -44,7 +43,6 @@ import {
   cleanupScrollMode,
   clampPage,
   isEpubFile,
-  resetViewerDom,
   showEpubMode,
   showPdfMode,
   syncPerDocUi,
@@ -120,61 +118,111 @@ document.addEventListener("DOMContentLoaded", async () => {
     getPdfScale: getPdfPageScale,
   });
 
+  function createEpubStagingHost() {
+    const bounds = document.querySelector(".pdfviewer")?.getBoundingClientRect?.();
+    const width = Math.max(320, Math.round(bounds?.width || globalThis.innerWidth || 1024));
+    const height = Math.max(320, Math.round(bounds?.height || globalThis.innerHeight || 768));
+    const host = document.createElement("div");
+    host.className = "epub-viewer";
+    host.setAttribute("aria-hidden", "true");
+    host.inert = true;
+    host.style.cssText = [
+      "position:fixed",
+      "left:0",
+      "top:0",
+      `width:${width}px`,
+      `height:${height}px`,
+      "overflow:hidden",
+      "opacity:0",
+      "pointer-events:none",
+      "contain:layout paint",
+      "z-index:2147483647",
+    ].join(";");
+    document.body.appendChild(host);
+    return host;
+  }
+
+  function destroyRendererSafely(renderer) {
+    try {
+      renderer?.destroy?.();
+    } catch (error) {
+      console.warn("No se pudo liberar por completo el renderer anterior:", error);
+    }
+  }
+
+  function retireDocument(previous, replacementApi) {
+    if (!previous || previous.api === replacementApi) return;
+    destroyRendererSafely(previous.api);
+    if (previous.url) {
+      try {
+        URL.revokeObjectURL(previous.url);
+      } catch {
+        // La URL ya pudo haberse revocado durante una limpieza anterior.
+      }
+    }
+  }
+
   async function loadDocument(file, { silent = false, persist = true } = {}) {
     if (!file) return false;
+
     const request = documentLoads.begin();
     const isCurrentRequest = request.isCurrent;
     const docType = isEpubFile(file) ? "epub" : "pdf";
     const savedProgress = loadReadingProgress(file, docType);
+    const appSettings = loadAppSettings();
+    const storedAnnotations = loadAnnotations(file, docType);
+    const url = URL.createObjectURL(file);
+
+    let stagedApi = null;
+    let stagingHost = null;
+    let committed = false;
     let lastLibraryTotal = null;
+
+    const isCommittedRenderer = () => committed && currentDoc?.api === stagedApi;
+
     function syncLibraryPages(total) {
-      if (!isCurrentRequest()) return;
+      if (!isCommittedRenderer()) return;
       const rounded = Math.round(Number(total));
       if (!Number.isFinite(rounded) || rounded <= 0 || rounded === lastLibraryTotal) return;
       lastLibraryTotal = rounded;
       void libraryController?.syncDocumentTotalPages?.(file, rounded).catch(() => {});
     }
 
-    // Tear down previous document.
-    ttsController?.stop?.({ silent: true });
-    cleanupScrollMode();
-    if (currentDoc?.api?.destroy) {
-      try {
-        currentDoc.api.destroy();
-      } catch {
-        // ignore
-      }
-    }
-    if (currentDoc?.url) {
-      try {
-        URL.revokeObjectURL(currentDoc.url);
-      } catch {
-        // ignore
-      }
-    }
-    currentDoc = null;
-    rendererProxy._impl = null;
-    clearActiveDocument();
-    ttsController?.resetDocument?.();
-    resetViewerDom(dom);
+    function commitDocument(api) {
+      const previous = currentDoc;
 
-    const url = URL.createObjectURL(file);
-    setActiveDocument(file, docType);
-    const appSettings = loadAppSettings();
-    const storedAnnotations = loadAnnotations(file, docType);
-    if (docType === "epub") {
-      // Las anotaciones de libros las gestiona su propio renderer.
-      replacePdfAnnotations([]);
-    } else {
-      replacePdfAnnotations(storedAnnotations);
+      ttsController?.stop?.({ silent: true });
+      cleanupScrollMode();
+      api?.detachAbortSignal?.();
+
+      currentDoc = { type: docType, api, url };
+      rendererProxy._impl = api;
+      rendererProxy.type = docType;
+      setActiveDocument(file, docType);
+      ttsController?.resetDocument?.();
+
+      retireDocument(previous, api);
+      committed = true;
+    }
+
+    function releaseStagedDocument() {
+      if (committed) return;
+      destroyRendererSafely(stagedApi);
+      stagedApi = null;
+      stagingHost?.remove();
+      stagingHost = null;
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        // Ignore duplicate revocation.
+      }
     }
 
     try {
       if (docType === "epub") {
-        showEpubMode(dom);
-
+        stagingHost = createEpubStagingHost();
         const epub = await createEpubRenderer({
-          container: document.getElementById("epub-viewer"),
+          container: stagingHost,
           file,
           signal: request.signal,
           initialLocation: savedProgress.cfi
@@ -185,13 +233,17 @@ document.addEventListener("DOMContentLoaded", async () => {
           initialAnnotations: storedAnnotations,
           initialFontSize: appSettings.epubFontSize,
           onFontSizeChange: (size) => {
-            if (!isCurrentRequest()) return;
+            if (!isCommittedRenderer()) return;
             updateAppSettings({ epubFontSize: size }, { source: "local" });
           },
-          onDictionaryLookup: lookupDictionaryFromSelection,
-          onSpeakSelection: speakSelection,
+          onDictionaryLookup: (text, anchorRect) => {
+            if (isCommittedRenderer()) lookupDictionaryFromSelection(text, anchorRect);
+          },
+          onSpeakSelection: (text) => {
+            if (isCommittedRenderer()) speakSelection(text);
+          },
           onAnnotationsChange: (list) => {
-            if (!isCurrentRequest()) return;
+            if (!isCommittedRenderer()) return;
             saveAnnotations(
               file,
               "epub",
@@ -202,7 +254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
           },
           onRelocate: ({ page, total, cfi, fraction }) => {
-            if (!isCurrentRequest()) return;
+            if (!isCommittedRenderer()) return;
             saveReadingProgress(file, "epub", { page, cfi, fraction });
             syncLibraryPages(total);
             updatePageUI(page, total);
@@ -211,18 +263,34 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
           },
         });
+        stagedApi = epub;
 
         if (!isCurrentRequest()) {
-          epub.destroy?.();
-          URL.revokeObjectURL(url);
+          releaseStagedDocument();
           return false;
         }
 
-        currentDoc = { type: "epub", api: epub, url };
-        rendererProxy._impl = epub;
-        rendererProxy.type = "epub";
+        // Publica el EPUB ya inicializado en una sola operación DOM. El libro
+        // anterior permanece visible hasta este punto.
+        const epubContainer = document.getElementById("epub-viewer");
+        if (!epubContainer) throw new Error("No se encontró el contenedor del lector EPUB.");
+        epubContainer.replaceChildren(epub.view);
+        stagingHost.remove();
+        stagingHost = null;
+        commitDocument(epub);
+        replacePdfAnnotations([]);
+        showEpubMode(dom);
+
+        const page = epub.getCurrentPage?.() ?? savedProgress.page;
+        saveReadingProgress(file, "epub", {
+          page,
+          cfi: epub.getCfi?.() ?? null,
+        });
         syncLibraryPages(epub.totalPages);
-        ttsController?.resetDocument?.();
+        updatePageUI(page, epub.totalPages);
+        document.dispatchEvent(
+          new CustomEvent("kreader:page-sync", { detail: { page, total: epub.totalPages } }),
+        );
 
         if (!appInitialized) {
           await initApp({
@@ -236,50 +304,79 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           appInitialized = true;
         } else {
-          syncPerDocUi({
-            fileName: file.name,
-            totalPages: epub.totalPages,
-            page: epub.getCurrentPage?.() ?? savedProgress.page,
-          });
-        }
-        if (!isCurrentRequest()) {
-          epub.destroy?.();
-          if (currentDoc?.api === epub) {
-            currentDoc = null;
-            rendererProxy._impl = null;
-            clearActiveDocument();
-          }
-          URL.revokeObjectURL(url);
-          return false;
+          syncPerDocUi({ fileName: file.name, totalPages: epub.totalPages, page });
         }
       } else {
-        showPdfMode(dom);
+        // Renderiza la primera página en superficies independientes. El canvas
+        // actual no se limpia ni se modifica mientras PDF.js prepara el nuevo.
+        const stagedCanvas = document.createElement("canvas");
+        stagedCanvas.className = dom.canvas?.className || "";
+        const stagedTextLayer = document.createElement("div");
+        stagedTextLayer.className = dom.textLayer?.className || "textLayer";
+        const stagedViewer = document.createElement("div");
 
         const pdf = await createPdfRenderer({
-          canvas: dom.canvas,
-          textLayer: dom.textLayer,
-          viewer: dom.viewer,
+          canvas: stagedCanvas,
+          textLayer: stagedTextLayer,
+          viewer: stagedViewer,
           url,
           signal: request.signal,
+          deferActivation: true,
+          initialScale: appSettings.pdfScale,
+          initialRotation: 0,
           onPageRendered: (page) => {
-            if (!isCurrentRequest()) return;
+            if (!isCommittedRenderer()) return;
             renderAnnotations(dom.viewer, page);
             renderSearchAnnotations(page);
           },
         });
+        stagedApi = pdf;
+
         if (!isCurrentRequest()) {
-          pdf.destroy?.();
-          URL.revokeObjectURL(url);
+          releaseStagedDocument();
           return false;
         }
-        // createPdfRenderer inicializa la escala en 1.5; restauramos la
-        // preferencia guardada antes de renderizar la primera página.
-        setPdfPageScale(appSettings.pdfScale);
 
-        currentDoc = { type: "pdf", api: pdf, url };
-        rendererProxy._impl = pdf;
-        rendererProxy.type = "pdf";
-        ttsController?.resetDocument?.();
+        const page = clampPage(savedProgress.page, pdf.totalPages);
+        const rendered = await pdf.renderPage(page);
+        if (!rendered) throw new Error("No se pudo preparar la primera página del PDF.");
+
+        if (!isCurrentRequest()) {
+          releaseStagedDocument();
+          return false;
+        }
+
+        const visibleContext = dom.canvas?.getContext?.("2d");
+        if (!visibleContext) {
+          throw new Error("El navegador no pudo crear el canvas del visor PDF.");
+        }
+
+        // Copia el frame completo antes de cambiar el documento activo. Todas
+        // las operaciones ocurren en el mismo turno de JavaScript, sin frame
+        // intermedio con el canvas vacío.
+        dom.canvas.width = stagedCanvas.width;
+        dom.canvas.height = stagedCanvas.height;
+        dom.canvas.style.cssText = stagedCanvas.style.cssText;
+        visibleContext.drawImage(stagedCanvas, 0, 0);
+        dom.textLayer.replaceChildren(
+          ...Array.from(stagedTextLayer.childNodes, (node) => node.cloneNode(true)),
+        );
+        dom.textLayer.style.cssText = stagedTextLayer.style.cssText;
+        dom.textLayer.dataset.pageNumber = stagedTextLayer.dataset.pageNumber || String(page);
+        dom.viewer.style.width = stagedViewer.style.width;
+        dom.viewer.style.height = stagedViewer.style.height;
+        dom.viewer.style.setProperty(
+          "--scale-factor",
+          stagedViewer.style.getPropertyValue("--scale-factor") || String(appSettings.pdfScale),
+        );
+
+        pdf.attachSurface({ canvas: dom.canvas, textLayer: dom.textLayer, viewer: dom.viewer });
+        if (!pdf.activate()) throw new Error("No se pudo activar el nuevo documento PDF.");
+        commitDocument(pdf);
+        replacePdfAnnotations(storedAnnotations);
+        showPdfMode(dom);
+        renderAnnotations(dom.viewer, page);
+        renderSearchAnnotations(page);
 
         if (!appInitialized) {
           await initApp({
@@ -293,24 +390,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           });
           appInitialized = true;
         } else {
-          const page = clampPage(savedProgress.page, pdf.totalPages);
-          syncPerDocUi({
-            fileName: file.name,
-            totalPages: pdf.totalPages,
-            page,
-          });
-          // Render restored page for the newly loaded PDF.
-          await pdf.renderPage(page);
-        }
-        if (!isCurrentRequest()) {
-          pdf.destroy?.();
-          if (currentDoc?.api === pdf) {
-            currentDoc = null;
-            rendererProxy._impl = null;
-            clearActiveDocument();
-          }
-          URL.revokeObjectURL(url);
-          return false;
+          syncPerDocUi({ fileName: file.name, totalPages: pdf.totalPages, page });
         }
       }
 
@@ -319,11 +399,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (!isCurrentRequest()) return false;
       await saveLastView("document");
       if (!isCurrentRequest()) return false;
+
       const totalPagesForLibrary = currentDoc?.api?.totalPages;
       void libraryController
         ?.notifyDocumentOpened?.(file)
         .then(() => {
-          if (!isCurrentRequest()) return null;
+          if (!isCommittedRenderer()) return null;
           const total = Math.round(Number(totalPagesForLibrary));
           if (!Number.isFinite(total) || total <= 0) return null;
           lastLibraryTotal = null;
@@ -332,43 +413,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         .catch(() => {});
       return true;
     } catch (err) {
-      if (!isCurrentRequest()) {
-        if (currentDoc?.url === url) {
-          currentDoc.api?.destroy?.();
-          currentDoc = null;
-          rendererProxy._impl = null;
-          clearActiveDocument();
-        }
-        URL.revokeObjectURL(url);
-        return false;
-      }
+      releaseStagedDocument();
+      if (!isCurrentRequest()) return false;
+
       console.error("Failed to load document:", err);
-      if (silent) await clearLastDocument();
-      else alert(t("main.loadError", { detail: err.message }));
-
-      // Una nueva apertura puede empezar mientras se limpia la última sesión.
-      // Nunca permitimos que el catch de una solicitud antigua borre la nueva.
-      if (!isCurrentRequest()) {
-        if (currentDoc?.url === url) {
-          currentDoc.api?.destroy?.();
-          currentDoc = null;
-          rendererProxy._impl = null;
-          clearActiveDocument();
-        }
-        URL.revokeObjectURL(url);
-        return false;
-      }
-
-      if (currentDoc?.url === url) {
-        currentDoc.api?.destroy?.();
-        currentDoc = null;
-        rendererProxy._impl = null;
-      }
-      clearActiveDocument();
-      URL.revokeObjectURL(url);
+      if (silent && !currentDoc) await clearLastDocument();
+      else if (!silent) alert(t("main.loadError", { detail: err.message }));
       return false;
     } finally {
-      // Allow re-opening the same file.
+      stagingHost?.remove();
       if (isCurrentRequest()) fileInput.value = "";
       request.finish();
     }
@@ -432,11 +485,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       applyTheme: (theme) => applyThemePreference(theme),
       getPdfScale: () => getPdfPageScale(),
       applyPdfScale: (scale) => {
-        setPdfPageScale(scale);
-        if (currentDoc?.type === "pdf") {
-          const page = currentDoc.api?.getCurrentPage?.() ?? 1;
-          void currentDoc.api?.renderPage?.(page);
-        }
+        if (currentDoc?.type === "pdf") currentDoc.api?.setScale?.(scale);
+        else setPdfPageScale(scale);
       },
       getEpubFontSize: () =>
         currentDoc?.type === "epub" ? (currentDoc.api?.getFontSize?.() ?? null) : null,

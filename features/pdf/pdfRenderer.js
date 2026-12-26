@@ -28,24 +28,20 @@
  *   __KreaderDebug.setPageNumber(page) - Set the current page for debug
  */
 
-import { destroyPDF, loadPDF } from "./document.js";
+import { activatePDF, destroyPDF, getPdfDoc, loadPDF } from "./document.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { getPdfAnnotations, removePdfAnnotations } from "../annotations/pdfAnnotationActions.js";
 import {
   renderPage as renderPageImpl,
-  zoomIn as zoomInImpl,
-  zoomOut as zoomOutImpl,
-  rotateLeft as rotateLeftImpl,
-  rotateRight as rotateRightImpl,
-  flip as flipImpl,
   getScale,
   setScale,
   getRotation,
   setRotation,
   runOCRForPage,
+  cancelRender,
+  setActivePageQualityCanvas,
+  transferPageQuality,
 } from "./pageRenderer.js";
-
-let currentPage = 1;
 
 export async function createPdfRenderer({
   canvas,
@@ -54,16 +50,35 @@ export async function createPdfRenderer({
   url,
   onPageRendered,
   signal = null,
+  deferActivation = false,
+  initialScale = null,
+  initialRotation = null,
 }) {
-  const pdfDoc = await loadPDF(url, { signal });
+  const pdfDoc = await loadPDF(url, { signal, activate: !deferActivation });
   if (signal?.aborted) {
     await destroyPDF(pdfDoc);
     const error = new DOMException("La carga del PDF fue cancelada.", "AbortError");
     throw error;
   }
-  setScale(1.5);
-  setRotation(0);
-  currentPage = 1;
+  const requestedScale = initialScale == null ? Number.NaN : Number(initialScale);
+  const requestedRotation = initialRotation == null ? Number.NaN : Number(initialRotation);
+  let currentScale = Number.isFinite(requestedScale)
+    ? Math.max(0.5, Math.min(4, requestedScale))
+    : deferActivation
+      ? getScale()
+      : 1.5;
+  let currentRotation = Number.isFinite(requestedRotation)
+    ? ((requestedRotation % 360) + 360) % 360
+    : deferActivation
+      ? getRotation()
+      : 0;
+  if (!deferActivation) {
+    setScale(currentScale);
+    setRotation(currentRotation);
+    setActivePageQualityCanvas(canvas);
+  }
+  let currentPage = 1;
+  let activated = !deferActivation;
 
   const ocrInFlight = new Map();
   const ocrResults = new Map();
@@ -131,6 +146,8 @@ export async function createPdfRenderer({
       textLayer,
       viewer,
       pdfDoc,
+      renderScale: currentScale,
+      renderRotation: currentRotation,
       ...options,
     }).catch((error) => {
       console.warn("No se pudo renderizar la página:", error);
@@ -138,6 +155,38 @@ export async function createPdfRenderer({
   }
 
   const api = {
+    /** Cambia las superficies de dibujo sin reconstruir el renderer. */
+    attachSurface: (surface = {}) => {
+      if (destroyed) return false;
+      if (surface.canvas && surface.canvas !== canvas) {
+        transferPageQuality(canvas, surface.canvas);
+        canvas = surface.canvas;
+      }
+      if (surface.textLayer) textLayer = surface.textLayer;
+      if (surface.viewer) viewer = surface.viewer;
+      return true;
+    },
+    /** Desconecta la cancelación de preparación cuando el renderer ya se publicó. */
+    detachAbortSignal: () => signal?.removeEventListener("abort", handleAbort),
+    /** Publica el documento preparado como el PDF activo de la aplicación. */
+    activate: () => {
+      if (destroyed || !activatePDF(pdfDoc, url)) return false;
+      setScale(currentScale);
+      setRotation(currentRotation);
+      setActivePageQualityCanvas(canvas);
+      activated = true;
+      return true;
+    },
+    setScale: (value) => {
+      if (destroyed) return false;
+      const requested = Number(value);
+      if (Number.isFinite(requested)) {
+        currentScale = Math.max(0.5, Math.min(4, requested));
+      }
+      if (activated) setScale(currentScale);
+      renderCurrentPage();
+      return currentScale;
+    },
     renderPage: async (pageNumber, animate = false) => {
       if (destroyed) return false;
       const requestedPage = normalizeOcrPage(pageNumber);
@@ -153,26 +202,33 @@ export async function createPdfRenderer({
         pdfDoc,
         onPageRendered,
         animate,
+        renderScale: currentScale,
+        renderRotation: currentRotation,
       });
     },
     zoomIn: () => {
-      zoomInImpl();
+      currentScale = Math.min(4, currentScale + 0.25);
+      if (activated && !destroyed) setScale(currentScale);
       renderCurrentPage();
     },
     zoomOut: () => {
-      zoomOutImpl();
+      currentScale = Math.max(0.5, currentScale - 0.25);
+      if (activated && !destroyed) setScale(currentScale);
       renderCurrentPage();
     },
     rotateLeft: () => {
-      rotateLeftImpl();
+      currentRotation = (currentRotation + 270) % 360;
+      if (activated && !destroyed) setRotation(currentRotation);
       renderCurrentPage({ animate: true });
     },
     rotateRight: () => {
-      rotateRightImpl();
+      currentRotation = (currentRotation + 90) % 360;
+      if (activated && !destroyed) setRotation(currentRotation);
       renderCurrentPage({ animate: true });
     },
     flip: () => {
-      flipImpl();
+      currentRotation = (currentRotation + 180) % 360;
+      if (activated && !destroyed) setRotation(currentRotation);
       renderCurrentPage({ animate: true });
     },
     totalPages: pdfDoc.numPages,
@@ -183,16 +239,25 @@ export async function createPdfRenderer({
       prepareOCRForNavigation(currentPage);
       return currentPage;
     },
-    getCurrentRotation: () => getRotation(),
+    getCurrentRotation: () => currentRotation,
     getPdfDoc: () => pdfDoc,
     getPdfUrl: () => url,
     isLoaded: () => !destroyed && pdfDoc !== null,
     destroy: () => {
       if (destroyed) return;
       destroyed = true;
+      signal?.removeEventListener("abort", handleAbort);
+      cancelRender(canvas);
       ocrInFlight.clear();
       ocrResults.clear();
       try {
+        if (activated) {
+          try {
+            if (getPdfDoc() === pdfDoc) setActivePageQualityCanvas(null);
+          } catch {
+            // The renderer may already have been detached from the active document.
+          }
+        }
         void Promise.resolve(destroyPDF(pdfDoc)).catch(() => {});
       } catch {
         // Destruir un documento ya cerrado no debe provocar un rechazo global.
@@ -245,6 +310,15 @@ export async function createPdfRenderer({
       return continuePrefetch(result);
     },
   };
+
+  function handleAbort() {
+    if (!activated) api.destroy();
+  }
+
+  if (signal) {
+    signal.addEventListener("abort", handleAbort, { once: true });
+    if (signal.aborted) handleAbort();
+  }
 
   return api;
 }

@@ -351,6 +351,9 @@ export async function createEpubRenderer({
     type: "epub",
     view,
     annotations: epubAnnotations,
+    // La señal solo cancela la fase de preparación. Una vez publicado el
+    // renderer, el siguiente cambio de documento debe destruirlo explícitamente.
+    detachAbortSignal: () => signal?.removeEventListener("abort", handleAbort),
 
     get totalPages() {
       return layoutManager.getTotalPagesNow();

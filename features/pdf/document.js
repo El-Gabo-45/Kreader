@@ -49,6 +49,17 @@ function getPdfjsLib() {
 
 export { getPdfjsLib, ensurePdfjsDist };
 
+/**
+ * Hace activo un documento ya cargado. Separar carga y activación permite
+ * preparar un PDF nuevo sin sustituir el que todavía está visible.
+ */
+export function activatePDF(target, targetUrl = null) {
+  if (!target) return false;
+  pdfDoc = target;
+  url = targetUrl;
+  return true;
+}
+
 export async function loadPDF(pdfUrl, options = {}) {
   const generation = ++loadGeneration;
   const signal = options.signal;
@@ -86,8 +97,8 @@ export async function loadPDF(pdfUrl, options = {}) {
       await loadedDocument?.destroy?.();
       throw createAbortError();
     }
-    pdfDoc = loadedDocument;
-    url = pdfUrl;
+    if (options.activate !== false) activatePDF(loadedDocument, pdfUrl);
+    return loadedDocument;
   } catch (error) {
     if (signal?.aborted || generation !== loadGeneration || error?.name === "AbortError") {
       throw createAbortError();
@@ -96,7 +107,6 @@ export async function loadPDF(pdfUrl, options = {}) {
   } finally {
     if (abortTask) signal?.removeEventListener("abort", abortTask);
   }
-  return pdfDoc;
 }
 
 export function getPdfDoc() {

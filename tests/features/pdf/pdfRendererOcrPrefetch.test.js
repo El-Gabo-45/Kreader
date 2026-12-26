@@ -12,6 +12,9 @@ const pageRendererMock = vi.hoisted(() => ({
   setScale: vi.fn(),
   getRotation: vi.fn(() => 0),
   setRotation: vi.fn(),
+  cancelRender: vi.fn(),
+  setActivePageQualityCanvas: vi.fn(),
+  transferPageQuality: vi.fn(),
 }));
 
 vi.mock("../../../features/pdf/pageRenderer.js", () => pageRendererMock);

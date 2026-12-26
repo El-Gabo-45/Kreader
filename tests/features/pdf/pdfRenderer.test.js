@@ -122,4 +122,88 @@ describe("pdfRenderer (mockeado)", () => {
     pdf.zoomOut();
     expect(true).toBe(true);
   });
+
+
+  it("prepara escala y rotación sin alterar las del PDF activo hasta activarlo", async () => {
+    const { getScale, getRotation, setScale, setRotation } = await import(
+      "../../../features/pdf/pageRenderer.js"
+    );
+    const previousScale = getScale();
+    const previousRotation = getRotation();
+    const getViewport = vi.fn(({ scale, rotation }) => ({
+      width: 100 * scale,
+      height: 150 * scale,
+      transform: [1, 0, 0, 1, 0, 0],
+      rotation,
+    }));
+    const mockGetPage = vi.fn(async () => ({
+      rotate: 0,
+      getViewport,
+      render: () => ({ promise: Promise.resolve() }),
+      getTextContent: async () => ({ items: [] }),
+    }));
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(async () => ({
+        promise: { numPages: 2, getPage: mockGetPage, destroy: vi.fn() },
+      })),
+    };
+
+    try {
+      const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
+      const staged = await createPdfRenderer({
+        canvas: document.createElement("canvas"),
+        textLayer: document.createElement("div"),
+        viewer: document.createElement("div"),
+        url: "./staged.pdf",
+        deferActivation: true,
+        initialScale: 2,
+        initialRotation: 90,
+      });
+
+      expect(getScale()).toBe(previousScale);
+      expect(getRotation()).toBe(previousRotation);
+      expect(staged.getCurrentRotation()).toBe(90);
+      await staged.renderPage(1);
+      expect(getViewport).toHaveBeenCalledWith(expect.objectContaining({ scale: 2, rotation: 90 }));
+      expect(getScale()).toBe(previousScale);
+      expect(getRotation()).toBe(previousRotation);
+
+      expect(staged.activate()).toBe(true);
+      expect(getScale()).toBe(2);
+      expect(getRotation()).toBe(90);
+      staged.destroy();
+    } finally {
+      setScale(previousScale);
+      setRotation(previousRotation);
+    }
+  });
+
+
+  it("libera inmediatamente un PDF en preparación cuando se aborta su solicitud", async () => {
+    const stagedDocument = {
+      numPages: 2,
+      getPage: vi.fn(),
+      destroy: vi.fn(() => Promise.resolve()),
+    };
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(() => ({ promise: Promise.resolve(stagedDocument) })),
+    };
+    const controller = new AbortController();
+    const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
+    const pdf = await createPdfRenderer({
+      canvas: document.createElement("canvas"),
+      textLayer: document.createElement("div"),
+      viewer: document.createElement("div"),
+      url: "./staged.pdf",
+      signal: controller.signal,
+      deferActivation: true,
+    });
+
+    controller.abort();
+
+    expect(pdf.isLoaded()).toBe(false);
+    expect(stagedDocument.destroy).toHaveBeenCalledOnce();
+  });
 });
