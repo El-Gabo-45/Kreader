@@ -6,7 +6,7 @@ Documentación técnica detallada de la infraestructura, diseño de código, mó
 
 Kreader es una aplicación de lectura de documentos (PDF y EPUB) construida con **JavaScript vanilla (módulos ES)** y **Vite** (vía `vite-plus`). No depende de frameworks de UI (React, Vue, Svelte, etc.). Toda la lógica está organizada por dominios funcionales bajo `features/`, con código compartido en `shared/` y estilos en `styles/`.
 
-El estado de la aplicación se centraliza en un **Single Source of Truth** (`shared/state/appState.js`). Los dominios se comunican a través de interfaces estables, eventos personalizados (`CustomEvent`) y inyección de dependencias en los inicializadores.
+El estado de la aplicación se centraliza en un **Single Source of Truth** (`shared/state/appState.js`). La carga de documentos usa un coordinador de última solicitud (`shared/async/latestRequest.js`) para cancelar trabajos obsoletos. Los dominios se comunican a través de interfaces estables, eventos personalizados (`CustomEvent`) y inyección de dependencias en los inicializadores.
 
 ### Stack tecnológico
 
@@ -294,17 +294,28 @@ Barra de herramientas principal y popups.
 | --------------------- | ---------------------------------------------------------- |
 | `domMap.js`           | Mapa de referencias a elementos del DOM (`createDomMap()`) |
 | `iconLoader.js`       | Carga dinámica de iconos SVG                               |
-| `iframeSandboxFix.js` | Corrección de sandbox para iframes                         |
-| `domMap.js`           | Utilidades de mapeo DOM                                    |
+| `iframeSandboxFix.js` | Impide que los iframes EPUB combinen `allow-scripts` y `allow-same-origin` |
 
-### 4.5. Anotaciones compartidas (`shared/annotations/`)
+### 4.5. Coordinación asíncrona (`shared/async/`)
+
+| Archivo             | Responsabilidad |
+| ------------------- | --------------- |
+| `latestRequest.js`  | Cancela tareas obsoletas y permite aceptar únicamente el resultado de la última solicitud |
+
+### 4.6. Formatos de documentos (`shared/document/`)
+
+| Archivo       | Responsabilidad |
+| ------------- | --------------- |
+| `formats.js`  | Catálogo de extensiones, etiquetas y MIME compartido entre biblioteca y OPDS |
+
+### 4.7. Anotaciones compartidas (`shared/annotations/`)
 
 | Archivo                | Responsabilidad                                   |
 | ---------------------- | ------------------------------------------------- |
 | `geometry.js`          | Geometría de anotaciones (polígonos, coordenadas) |
 | `selectionGeometry.js` | Geometría de selección de texto                   |
 
-### 4.6. Startup (`shared/startup/`)
+### 4.8. Startup (`shared/startup/`)
 
 | Archivo                    | Responsabilidad                                       |
 | -------------------------- | ----------------------------------------------------- |

@@ -78,7 +78,9 @@ Kreader/
 │   ├── state/                      # Estado centralizado (Single Source of Truth)
 │   ├── storage/                    # IndexedDB, localStorage, lectura de progreso
 │   ├── i18n/                       # Internacionalización (es/en)
-│   ├── dom/                        # Utilidades DOM (mapa, iconos, sandbox)
+│   ├── dom/                        # Utilidades DOM y sandbox de EPUB
+│   ├── async/                      # Coordinación de operaciones asíncronas
+│   ├── document/                   # Formatos y metadatos comunes de documentos
 │   ├── annotations/                # Geometría de anotaciones compartida
 │   └── startup/                    # Vista inicial y recuperación de documento
 ├── styles/                         # CSS (BEM, variables CSS, temas claro/oscuro)

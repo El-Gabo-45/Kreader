@@ -121,4 +121,35 @@ describe("epubRenderer dirección de lectura", () => {
 
     epub.destroy();
   });
+
+  it("al destruir un renderer anterior no elimina el renderer EPUB más reciente", async () => {
+    const first = await createEpubRenderer({
+      container,
+      file: new File(["first"], "first.epub", { type: "application/epub+zip" }),
+    });
+    const second = await createEpubRenderer({
+      container,
+      file: new File(["second"], "second.epub", { type: "application/epub+zip" }),
+    });
+
+    expect(container.contains(second.view)).toBe(true);
+    first.destroy();
+    expect(container.contains(second.view)).toBe(true);
+
+    second.destroy();
+  });
+
+  it("cancela una inicialización EPUB pendiente y retira su vista", async () => {
+    const controller = new AbortController();
+    const loading = createEpubRenderer({
+      container,
+      signal: controller.signal,
+      file: new File(["cancel"], "cancel.epub", { type: "application/epub+zip" }),
+    });
+
+    controller.abort();
+
+    await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+    expect(container.querySelector("foliate-view")).toBeNull();
+  });
 });

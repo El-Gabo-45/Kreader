@@ -9,7 +9,7 @@ import {
   getFormatForFileName,
   getFormatLabel,
   isSupportedBookName,
-} from "../library/libraryModel.js";
+} from "../../shared/document/formats.js";
 
 export class OpdsError extends Error {
   constructor(code, message, options) {

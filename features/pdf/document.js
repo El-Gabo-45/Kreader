@@ -11,6 +11,11 @@
  */
 let pdfDoc = null;
 let url = null;
+let loadGeneration = 0;
+
+function createAbortError() {
+  return new DOMException("La carga del PDF fue cancelada.", "AbortError");
+}
 
 function resourceUrl(path) {
   return new URL(path, document.baseURI).href;
@@ -45,7 +50,12 @@ function getPdfjsLib() {
 export { getPdfjsLib, ensurePdfjsDist };
 
 export async function loadPDF(pdfUrl, options = {}) {
+  const generation = ++loadGeneration;
+  const signal = options.signal;
+  if (signal?.aborted) throw createAbortError();
+
   const lib = await getPdfjsLib();
+  if (signal?.aborted || generation !== loadGeneration) throw createAbortError();
   lib.GlobalWorkerOptions.workerSrc = resourceUrl("./pdfjs/pdf.worker.mjs");
   const resources = getPdfResourceUrls();
   const documentOptions = {
@@ -57,13 +67,34 @@ export async function loadPDF(pdfUrl, options = {}) {
     ...options.getDocumentOptions,
   };
 
+  let abortTask = null;
   try {
     const task = lib.getDocument(documentOptions);
+    abortTask = () => {
+      // PDF.js LoadingTask.destroy() cancels network/worker activity while the
+      // promise below settles with the corresponding cancellation error.
+      try {
+        void Promise.resolve(task?.destroy?.()).catch(() => {});
+      } catch {
+        // The loading promise is still guarded by the AbortSignal below.
+      }
+    };
+    signal?.addEventListener("abort", abortTask, { once: true });
     const resolved = task instanceof Promise ? await task : task;
-    pdfDoc = resolved.promise ? await resolved.promise : resolved;
+    const loadedDocument = resolved.promise ? await resolved.promise : resolved;
+    if (signal?.aborted || generation !== loadGeneration) {
+      await loadedDocument?.destroy?.();
+      throw createAbortError();
+    }
+    pdfDoc = loadedDocument;
     url = pdfUrl;
   } catch (error) {
+    if (signal?.aborted || generation !== loadGeneration || error?.name === "AbortError") {
+      throw createAbortError();
+    }
     throw new Error(`No se pudo cargar el PDF: ${error.message}`, { cause: error });
+  } finally {
+    if (abortTask) signal?.removeEventListener("abort", abortTask);
   }
   return pdfDoc;
 }
@@ -80,4 +111,14 @@ export function getTotalPages() {
 }
 export function isLoaded() {
   return pdfDoc !== null;
+}
+
+/** Libera el documento indicado sin borrar el estado de uno más reciente. */
+export function destroyPDF(target = pdfDoc) {
+  if (!target) return;
+  if (pdfDoc === target) {
+    pdfDoc = null;
+    url = null;
+  }
+  return target.destroy?.();
 }

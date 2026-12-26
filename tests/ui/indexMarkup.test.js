@@ -7,6 +7,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const html = readIndexHtml(ROOT);
 
 describe("index.html", () => {
+  it("define una CSP que bloquea scripts inline en EPUB y admite los runtimes locales", () => {
+    const policy = html.match(/http-equiv="Content-Security-Policy"[\s\S]*?content="([^"]+)"/i)?.[1];
+    expect(policy).toBeDefined();
+    const scriptPolicy = policy.match(/script-src ([^;]+)/)?.[1] || "";
+    expect(scriptPolicy).toContain("'self'");
+    expect(scriptPolicy).toContain("'unsafe-eval'");
+    expect(scriptPolicy).toContain("'wasm-unsafe-eval'");
+    expect(scriptPolicy).not.toContain("'unsafe-inline'");
+    expect(policy).toContain("worker-src 'self' blob:");
+    expect(policy).toContain("style-src 'self' 'unsafe-inline' blob:");
+    expect(policy).toContain("frame-src 'self' blob:");
+    expect(policy).not.toContain("script-src 'self' blob:");
+    expect(policy).toContain("object-src 'none'");
+  });
+
   it("muestra el idioma OCR oculto hasta activar OCR y aclara que no es solo español", () => {
     expect(html).not.toContain("PP-OCRv5 · Español y 31 idiomas latinos");
     const ocrLabel = html.match(/<span\s+class="toolbar__ocr-language"[\s\S]*?<\/span>/)?.[0];

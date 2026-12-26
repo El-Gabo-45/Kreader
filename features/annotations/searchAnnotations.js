@@ -1,7 +1,12 @@
 import { annotations } from "./state.js";
 import { renderAnnotations } from "./renderer.js";
-import { SPAN_SELECTOR } from "../search/domHelpers.js";
-import { getCurrentPageFn } from "../search/state.js";
+import { getSearchState } from "../../shared/state/appState.js";
+
+const SPAN_SELECTOR = "span";
+
+function getCurrentPageFn() {
+  return getSearchState().getCurrentPageFn();
+}
 
 const SEARCH_HIGHLIGHT_THICKNESS = 10;
 const SEARCH_UNDERLINE_THICKNESS = 2;

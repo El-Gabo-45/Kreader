@@ -20,15 +20,17 @@ describe("app (initApp wiring)", () => {
     vi.restoreAllMocks();
   });
 
-  it("initApp llama a setOverlayContainer y setCurrentPageGetter", async () => {
+  it("initApp conecta el renderer con el estado compartido de búsqueda", async () => {
     const { initApp } = await import("../app.js");
+    const { setOverlayContainer, setCurrentPageGetter } = await import(
+      "../features/search/engine.js"
+    );
     const dom = { viewer: document.createElement("div"), toolbar: {}, colorInputs: [] };
     const pdf = { getCurrentPage: () => 1, totalPages: 3 };
 
     await initApp({ dom, pdf, url: "./file.pdf" });
 
-    // initApp importa muchos módulos que tocan el DOM; este test valida
-    // que al menos se invoque sin romper por falta de elementos
-    expect(true).toBe(true);
+    expect(setOverlayContainer).toHaveBeenCalledWith(dom.viewer);
+    expect(setCurrentPageGetter).toHaveBeenCalledWith(pdf.getCurrentPage);
   });
 });

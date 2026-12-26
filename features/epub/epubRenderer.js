@@ -28,21 +28,77 @@ export async function createEpubRenderer({
   onSpeakSelection = null,
   initialFontSize = 100,
   onFontSizeChange = null,
+  signal = null,
 }) {
-  installIframeSandboxFix();
-  container.innerHTML = "";
+  if (signal?.aborted) throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
+  if (!installIframeSandboxFix()) {
+    throw new Error("No se pudo activar el aislamiento de los capítulos EPUB en este navegador.");
+  }
+  container.replaceChildren();
 
   const view = document.createElement("foliate-view");
   view.style.width = "100%";
   view.style.height = "100%";
   container.appendChild(view);
 
+  let destroyed = false;
+  let layoutManager = null;
+  let epubAnnotations = null;
+  let epubSearch = null;
+  let resizeObserver = null;
+  let resizeTimer = null;
+
+  function dispose() {
+    if (destroyed) return;
+    destroyed = true;
+    signal?.removeEventListener("abort", handleAbort);
+    try {
+      epubSearch?.cancel?.();
+    } catch {
+      // Continue releasing the remaining resources.
+    }
+    try {
+      layoutManager?.destroy?.();
+    } catch {
+      // Continue releasing the remaining resources.
+    }
+    if (resizeTimer != null) clearTimeout(resizeTimer);
+    resizeTimer = null;
+    resizeObserver?.disconnect?.();
+    resizeObserver = null;
+    try {
+      view.removeEventListener?.("load", handleDirectionalLoad);
+      view.removeEventListener?.("relocate", handleRelocate);
+    } catch {
+      // La vista puede no exponer removeEventListener en entornos de prueba.
+    }
+    try {
+      epubAnnotations?.destroy?.();
+    } catch {
+      // Continue removing the view even if annotations already stopped.
+    }
+    try {
+      view.close();
+    } catch {
+      // ignore
+    }
+    view.remove();
+  }
+
+  function handleAbort() {
+    dispose();
+  }
+
+  signal?.addEventListener("abort", handleAbort, { once: true });
+
   let preloadedBook = null;
   let initialDirection = null;
   try {
     const moduleNamespace = await import("foliate-js/view.js");
+    if (signal?.aborted) throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
     if (typeof moduleNamespace?.makeBook === "function") {
       preloadedBook = await moduleNamespace.makeBook(file);
+      if (signal?.aborted) throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
       initialDirection = resolveEpubDirection({ book: preloadedBook });
       if (
         preloadedBook &&
@@ -52,12 +108,31 @@ export async function createEpubRenderer({
         preloadedBook.dir = "rtl";
       }
       await view.open(preloadedBook);
+      if (signal?.aborted) throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
     } else {
       await view.open(file);
+      if (signal?.aborted) throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
     }
   } catch (error) {
-    if (preloadedBook) throw error;
-    await view.open(file);
+    if (signal?.aborted || preloadedBook) {
+      dispose();
+      throw error;
+    }
+    try {
+      await view.open(file);
+      if (signal?.aborted) {
+        dispose();
+        throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
+      }
+    } catch (fallbackError) {
+      dispose();
+      throw fallbackError;
+    }
+  }
+
+  if (signal?.aborted || destroyed) {
+    dispose();
+    throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
   }
 
   const book = view.book || preloadedBook;
@@ -67,10 +142,9 @@ export async function createEpubRenderer({
   let readingDirection =
     initialDirection?.direction || resolveEpubDirection({ book }).direction || "ltr";
 
-  let destroyed = false;
   let lastVisibleRange = null;
 
-  const layoutManager = createEpubLayoutManager({
+  layoutManager = createEpubLayoutManager({
     view,
     book,
     sections,
@@ -130,7 +204,7 @@ export async function createEpubRenderer({
   view.addEventListener("relocate", handleRelocate);
 
   // Debe registrarse antes de init() para capturar el primer relocate.
-  const epubAnnotations = setupEpubAnnotations({
+  epubAnnotations = setupEpubAnnotations({
     view,
     initialAnnotations,
     onChange: onAnnotationsChange,
@@ -138,7 +212,7 @@ export async function createEpubRenderer({
     onSpeakSelection,
   });
 
-  const epubSearch = createEpubSearchController({
+  epubSearch = createEpubSearchController({
     view,
     annotations: epubAnnotations,
     isDestroyed: () => destroyed,
@@ -146,10 +220,19 @@ export async function createEpubRenderer({
 
   const requestedInitialPage = extractRequestedInitialPage(initialLocation);
   const location = normalizeInitialLocation(initialLocation);
-  await view.init({
-    ...(location != null ? { lastLocation: location } : {}),
-    showTextStart: true,
-  });
+  try {
+    await view.init({
+      ...(location != null ? { lastLocation: location } : {}),
+      showTextStart: true,
+    });
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  if (signal?.aborted) {
+    dispose();
+    throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
+  }
   epubAnnotations.refresh();
 
   // Si el renderer no emitió relocate durante init, sincronizamos la sección.
@@ -165,7 +248,16 @@ export async function createEpubRenderer({
   // el primer layout (fuentes + columnas).
   layoutManager.setLayoutPending(true);
   layoutManager.applyFontSize();
-  await layoutManager.waitForLayout();
+  try {
+    await layoutManager.waitForLayout();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  if (signal?.aborted) {
+    dispose();
+    throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
+  }
   layoutManager.settleCurrentLayout();
 
   async function renderPage(pageNumber) {
@@ -216,11 +308,18 @@ export async function createEpubRenderer({
   }
 
   if (requestedInitialPage != null) {
-    await renderPage(requestedInitialPage);
+    try {
+      await renderPage(requestedInitialPage);
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+    if (signal?.aborted) {
+      dispose();
+      throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
+    }
   }
 
-  let resizeObserver = null;
-  let resizeTimer = null;
   if (typeof ResizeObserver === "function") {
     resizeObserver = new ResizeObserver(() => {
       if (destroyed) return;
@@ -336,28 +435,7 @@ export async function createEpubRenderer({
     getAnnotations: () => epubAnnotations.getAnnotations(),
     deleteAnnotation: (target) => epubAnnotations.removeAnnotation(target),
     goToAnnotation: (target) => epubAnnotations.goToAnnotation(target),
-    destroy: () => {
-      destroyed = true;
-      epubSearch.cancel();
-      layoutManager.destroy();
-      if (resizeTimer != null) clearTimeout(resizeTimer);
-      resizeTimer = null;
-      resizeObserver?.disconnect?.();
-      resizeObserver = null;
-      try {
-        view.removeEventListener?.("load", handleDirectionalLoad);
-      } catch {
-        // La vista puede no exponer removeEventListener en entornos de prueba.
-      }
-      epubAnnotations.destroy();
-      try {
-        view.close();
-      } catch {
-        // ignore
-      }
-      view.remove();
-      container.innerHTML = "";
-    },
+    destroy: dispose,
   };
 
   return api;

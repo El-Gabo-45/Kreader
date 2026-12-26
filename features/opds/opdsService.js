@@ -6,7 +6,10 @@
 
 import { t } from "../../shared/i18n/index.js";
 
-import { getFormatForFileName, getMimeTypeForFormat } from "../library/libraryModel.js";
+import {
+  getFormatForFileName,
+  getMimeTypeForFormat,
+} from "../../shared/document/formats.js";
 import {
   OpdsError,
   getFormatFromMediaType,

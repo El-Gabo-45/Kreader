@@ -28,7 +28,7 @@
  *   __KreaderDebug.setPageNumber(page) - Set the current page for debug
  */
 
-import { loadPDF } from "./document.js";
+import { destroyPDF, loadPDF } from "./document.js";
 import { renderAnnotations } from "../annotations/renderer.js";
 import { getPdfAnnotations, removePdfAnnotations } from "../annotations/pdfAnnotationActions.js";
 import {
@@ -47,8 +47,20 @@ import {
 
 let currentPage = 1;
 
-export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered }) {
-  const pdfDoc = await loadPDF(url);
+export async function createPdfRenderer({
+  canvas,
+  textLayer,
+  viewer,
+  url,
+  onPageRendered,
+  signal = null,
+}) {
+  const pdfDoc = await loadPDF(url, { signal });
+  if (signal?.aborted) {
+    await destroyPDF(pdfDoc);
+    const error = new DOMException("La carga del PDF fue cancelada.", "AbortError");
+    throw error;
+  }
   setScale(1.5);
   setRotation(0);
   currentPage = 1;
@@ -56,6 +68,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   const ocrInFlight = new Map();
   const ocrResults = new Map();
   let ocrAheadEnabled = false;
+  let destroyed = false;
 
   function normalizeOcrPage(pageNumber) {
     const max = Math.max(1, Number(pdfDoc.numPages) || 1);
@@ -64,12 +77,13 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   }
 
   function storeOCRResult(page, result) {
+    if (destroyed) return result;
     if (result && !result.cancelled) ocrResults.set(page, result);
     return result;
   }
 
   function prefetchOCR(pageNumber, { allowCurrent = false } = {}) {
-    if (!ocrAheadEnabled) return Promise.resolve(null);
+    if (destroyed || !ocrAheadEnabled) return Promise.resolve(null);
     const page = normalizeOcrPage(pageNumber);
     if (!allowCurrent && page <= currentPage) return Promise.resolve(null);
     if (ocrResults.has(page)) return Promise.resolve(ocrResults.get(page));
@@ -85,7 +99,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     })
       .then((result) => {
         const recorded = storeOCRResult(page, result);
-        if (recorded?.repaired && currentPage === page) onPageRendered?.(page);
+        if (!destroyed && recorded?.repaired && currentPage === page) onPageRendered?.(page);
         return recorded;
       })
       .catch((error) => ({
@@ -110,6 +124,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   }
 
   function renderCurrentPage(options = {}) {
+    if (destroyed) return;
     renderPageImpl({
       pageNumber: currentPage,
       canvas,
@@ -124,6 +139,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
 
   const api = {
     renderPage: async (pageNumber, animate = false) => {
+      if (destroyed) return false;
       const requestedPage = normalizeOcrPage(pageNumber);
       currentPage = requestedPage;
       // Inicia el prefetch antes de esperar el render: si una navegación rápida
@@ -170,7 +186,18 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     getCurrentRotation: () => getRotation(),
     getPdfDoc: () => pdfDoc,
     getPdfUrl: () => url,
-    isLoaded: () => pdfDoc !== null,
+    isLoaded: () => !destroyed && pdfDoc !== null,
+    destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
+      ocrInFlight.clear();
+      ocrResults.clear();
+      try {
+        void Promise.resolve(destroyPDF(pdfDoc)).catch(() => {});
+      } catch {
+        // Destruir un documento ya cerrado no debe provocar un rechazo global.
+      }
+    },
     getAnnotations: () => getPdfAnnotations().map((annotation) => ({ ...annotation })),
     deleteAnnotation: (target) => {
       const removed = removePdfAnnotations(target);
@@ -178,6 +205,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
       return removed;
     },
     runOCR: async (pageNumber = currentPage, options = {}) => {
+      if (destroyed) return { cancelled: true, repaired: false };
       ocrAheadEnabled = true;
       const page = normalizeOcrPage(pageNumber);
       const continuePrefetch = (result) => {

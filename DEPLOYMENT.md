@@ -47,6 +47,7 @@ https://<usuario>.github.io/<repositorio>/
 - Los modelos OCR y el runtime TTS se generan durante el despliegue y no necesitan guardarse en Git.
 - Las voces de `public/tts-models/` se descargan en el navegador bajo demanda (el workflow no las descarga por defecto).
 - La primera compilación de despliegue puede tardar más debido a la descarga de modelos ONNX.
+- No elimines la etiqueta CSP de `index.html`: es defensa en profundidad para los documentos y recursos cargados. Los iframes EPUB deben conservar `sandbox="allow-same-origin"` sin `allow-scripts`; revisa `SECURITY.md` antes de modificar la política o el adaptador de sandbox. La CSP conserva `unsafe-eval` por el runtime TTS/WASM actual.
 
 ## 2. Despliegue en otros entornos estáticos
 

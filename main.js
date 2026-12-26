@@ -39,6 +39,7 @@ import {
 import { initI18n, t } from "./shared/i18n/index.js";
 import { resolveInitialView } from "./shared/startup/initialViewController.js";
 import { createRendererProxy } from "./features/viewer/rendererProxy.js";
+import { createLatestRequestController } from "./shared/async/latestRequest.js";
 import {
   cleanupScrollMode,
   clampPage,
@@ -76,6 +77,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!fileInput || !openBtn) return;
 
   let currentDoc = null; // { type: 'pdf'|'epub', api, url }
+  const documentLoads = createLatestRequestController();
   let appInitialized = false;
   let manualOpenRequested = false;
   let libraryController = null;
@@ -120,10 +122,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   async function loadDocument(file, { silent = false, persist = true } = {}) {
     if (!file) return false;
+    const request = documentLoads.begin();
+    const isCurrentRequest = request.isCurrent;
     const docType = isEpubFile(file) ? "epub" : "pdf";
     const savedProgress = loadReadingProgress(file, docType);
     let lastLibraryTotal = null;
     function syncLibraryPages(total) {
+      if (!isCurrentRequest()) return;
       const rounded = Math.round(Number(total));
       if (!Number.isFinite(rounded) || rounded <= 0 || rounded === lastLibraryTotal) return;
       lastLibraryTotal = rounded;
@@ -171,6 +176,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const epub = await createEpubRenderer({
           container: document.getElementById("epub-viewer"),
           file,
+          signal: request.signal,
           initialLocation: savedProgress.cfi
             ? { cfi: savedProgress.cfi }
             : savedProgress.page > 1
@@ -179,11 +185,13 @@ document.addEventListener("DOMContentLoaded", async () => {
           initialAnnotations: storedAnnotations,
           initialFontSize: appSettings.epubFontSize,
           onFontSizeChange: (size) => {
+            if (!isCurrentRequest()) return;
             updateAppSettings({ epubFontSize: size }, { source: "local" });
           },
           onDictionaryLookup: lookupDictionaryFromSelection,
           onSpeakSelection: speakSelection,
           onAnnotationsChange: (list) => {
+            if (!isCurrentRequest()) return;
             saveAnnotations(
               file,
               "epub",
@@ -194,6 +202,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             document.dispatchEvent(new CustomEvent("kreader:annotations-changed"));
           },
           onRelocate: ({ page, total, cfi, fraction }) => {
+            if (!isCurrentRequest()) return;
             saveReadingProgress(file, "epub", { page, cfi, fraction });
             syncLibraryPages(total);
             updatePageUI(page, total);
@@ -202,6 +211,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             );
           },
         });
+
+        if (!isCurrentRequest()) {
+          epub.destroy?.();
+          URL.revokeObjectURL(url);
+          return false;
+        }
 
         currentDoc = { type: "epub", api: epub, url };
         rendererProxy._impl = epub;
@@ -227,6 +242,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             page: epub.getCurrentPage?.() ?? savedProgress.page,
           });
         }
+        if (!isCurrentRequest()) {
+          epub.destroy?.();
+          if (currentDoc?.api === epub) {
+            currentDoc = null;
+            rendererProxy._impl = null;
+            clearActiveDocument();
+          }
+          URL.revokeObjectURL(url);
+          return false;
+        }
       } else {
         showPdfMode(dom);
 
@@ -235,11 +260,18 @@ document.addEventListener("DOMContentLoaded", async () => {
           textLayer: dom.textLayer,
           viewer: dom.viewer,
           url,
+          signal: request.signal,
           onPageRendered: (page) => {
+            if (!isCurrentRequest()) return;
             renderAnnotations(dom.viewer, page);
             renderSearchAnnotations(page);
           },
         });
+        if (!isCurrentRequest()) {
+          pdf.destroy?.();
+          URL.revokeObjectURL(url);
+          return false;
+        }
         // createPdfRenderer inicializa la escala en 1.5; restauramos la
         // preferencia guardada antes de renderizar la primera página.
         setPdfPageScale(appSettings.pdfScale);
@@ -270,14 +302,28 @@ document.addEventListener("DOMContentLoaded", async () => {
           // Render restored page for the newly loaded PDF.
           await pdf.renderPage(page);
         }
+        if (!isCurrentRequest()) {
+          pdf.destroy?.();
+          if (currentDoc?.api === pdf) {
+            currentDoc = null;
+            rendererProxy._impl = null;
+            clearActiveDocument();
+          }
+          URL.revokeObjectURL(url);
+          return false;
+        }
       }
 
+      if (!isCurrentRequest()) return false;
       if (persist) await saveLastDocument({ file, docType });
+      if (!isCurrentRequest()) return false;
       await saveLastView("document");
+      if (!isCurrentRequest()) return false;
       const totalPagesForLibrary = currentDoc?.api?.totalPages;
       void libraryController
         ?.notifyDocumentOpened?.(file)
         .then(() => {
+          if (!isCurrentRequest()) return null;
           const total = Math.round(Number(totalPagesForLibrary));
           if (!Number.isFinite(total) || total <= 0) return null;
           lastLibraryTotal = null;
@@ -286,15 +332,45 @@ document.addEventListener("DOMContentLoaded", async () => {
         .catch(() => {});
       return true;
     } catch (err) {
+      if (!isCurrentRequest()) {
+        if (currentDoc?.url === url) {
+          currentDoc.api?.destroy?.();
+          currentDoc = null;
+          rendererProxy._impl = null;
+          clearActiveDocument();
+        }
+        URL.revokeObjectURL(url);
+        return false;
+      }
       console.error("Failed to load document:", err);
       if (silent) await clearLastDocument();
       else alert(t("main.loadError", { detail: err.message }));
+
+      // Una nueva apertura puede empezar mientras se limpia la última sesión.
+      // Nunca permitimos que el catch de una solicitud antigua borre la nueva.
+      if (!isCurrentRequest()) {
+        if (currentDoc?.url === url) {
+          currentDoc.api?.destroy?.();
+          currentDoc = null;
+          rendererProxy._impl = null;
+          clearActiveDocument();
+        }
+        URL.revokeObjectURL(url);
+        return false;
+      }
+
+      if (currentDoc?.url === url) {
+        currentDoc.api?.destroy?.();
+        currentDoc = null;
+        rendererProxy._impl = null;
+      }
       clearActiveDocument();
       URL.revokeObjectURL(url);
       return false;
     } finally {
       // Allow re-opening the same file.
-      fileInput.value = "";
+      if (isCurrentRequest()) fileInput.value = "";
+      request.finish();
     }
   }
 

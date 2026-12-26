@@ -30,4 +30,29 @@ describe("document.js", () => {
       }),
     );
   });
+
+  it("cancela la tarea PDF cuando la solicitud deja de ser vigente", async () => {
+    let rejectLoading;
+    const loadingTask = {
+      promise: new Promise((_resolve, reject) => {
+        rejectLoading = reject;
+      }),
+      destroy: vi.fn(() => {
+        rejectLoading(new Error("PDF loading cancelled"));
+        return Promise.resolve();
+      }),
+    };
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(() => loadingTask),
+    };
+    const controller = new AbortController();
+    const loading = loadPDF("./slow.pdf", { signal: controller.signal });
+
+    await Promise.resolve();
+    controller.abort();
+
+    await expect(loading).rejects.toMatchObject({ name: "AbortError" });
+    expect(loadingTask.destroy).toHaveBeenCalledTimes(1);
+  });
 });
