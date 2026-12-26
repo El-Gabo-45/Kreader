@@ -42,7 +42,9 @@ describe("ocrController", () => {
   it("mantiene el idioma oculto hasta pulsar OCR y lo oculta al terminar", async () => {
     setupDom();
     const deferred = createDeferred();
-    const runOCR = vi.fn(() => deferred.promise);
+    const runOCR = vi.fn((page) =>
+      page === 2 ? deferred.promise : Promise.resolve({ repaired: true, lineCount: 2 }),
+    );
     const button = document.getElementById("pdf-ocr-btn");
     const language = document.querySelector(".toolbar__ocr-language");
     const status = document.getElementById("pdf-ocr-status");
@@ -62,9 +64,32 @@ describe("ocrController", () => {
     deferred.resolve({ repaired: true, lineCount: 4 });
     await vi.waitFor(() => expect(button.disabled).toBe(false));
 
+    expect(runOCR).toHaveBeenCalledTimes(2);
+    expect(runOCR).toHaveBeenLastCalledWith(
+      3,
+      expect.objectContaining({ onProgress: expect.any(Function) }),
+    );
     expect(language.hidden).toBe(true);
-    expect(status.textContent).toContain("OCR reconstruyó 4 líneas de texto");
+    expect(status.textContent).toContain("OCR reconstruyó 6 líneas de texto");
     expect(status.getAttribute("data-state")).toBe("success");
+  });
+
+  it("solo procesa la página actual cuando ya es la última", async () => {
+    setupDom();
+    const runOCR = vi.fn(async () => ({ repaired: true, lineCount: 3 }));
+    const button = document.getElementById("pdf-ocr-btn");
+    const pdf = createPdf(runOCR);
+    pdf.totalPages = 2;
+
+    initOCRController({ pdf });
+    button.click();
+
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+    expect(runOCR).toHaveBeenCalledTimes(1);
+    expect(runOCR).toHaveBeenCalledWith(2, expect.any(Object));
+    expect(document.getElementById("pdf-ocr-status").textContent).toContain(
+      "OCR reconstruyó 3 líneas de texto",
+    );
   });
 
   it("vuelve a ocultar el idioma cuando OCR falla", async () => {

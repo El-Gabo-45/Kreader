@@ -274,7 +274,16 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       if (persist) await saveLastDocument({ file, docType });
       await saveLastView("document");
-      void libraryController?.notifyDocumentOpened?.(file).catch(() => {});
+      const totalPagesForLibrary = currentDoc?.api?.totalPages;
+      void libraryController
+        ?.notifyDocumentOpened?.(file)
+        .then(() => {
+          const total = Math.round(Number(totalPagesForLibrary));
+          if (!Number.isFinite(total) || total <= 0) return null;
+          lastLibraryTotal = null;
+          return libraryController?.syncDocumentTotalPages?.(file, total);
+        })
+        .catch(() => {});
       return true;
     } catch (err) {
       console.error("Failed to load document:", err);

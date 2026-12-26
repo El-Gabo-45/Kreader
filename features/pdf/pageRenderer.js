@@ -174,13 +174,13 @@ export async function renderPage({
 
   textLayer.dataset.pageNumber = String(pageNumber);
   const { applyCachedOCR } = await import("./ocr.js");
-  applyCachedOCR({ page, pageNumber, textLayer, viewport });
+  const appliedCachedOCR = applyCachedOCR({ page, pageNumber, textLayer, viewport });
 
   const extracted = textLayer.textContent || "";
   pageQuality.set(pageNumber, {
     score: 1,
     isCorrupt: false,
-    ocrRepaired: false,
+    ocrRepaired: Boolean(appliedCachedOCR),
     wordCount: extracted.split(/\s+/).filter(Boolean).length,
   });
 
@@ -189,8 +189,37 @@ export async function renderPage({
   return true;
 }
 
+async function applyCachedOCRToLivePage({ page, pageNumber, canvas, textLayer }) {
+  if (!page) return false;
+  const { applyCachedOCR } = await import("./ocr.js");
+  const scroll = document.getElementById("scroll-container");
+
+  if (scroll) {
+    const wrapper = scroll.querySelector(`[data-page="${pageNumber}"]`);
+    const liveCanvas = wrapper?.querySelector("canvas");
+    const liveLayer = wrapper?.querySelector(".textLayer");
+    if (!liveCanvas || !liveLayer) return false;
+    if (Number(liveLayer.dataset.pageNumber) !== Number(pageNumber)) return false;
+    const pageRotation = Number(page.rotate || 0);
+    const baseViewport = page.getViewport({ scale: 1, rotation: pageRotation });
+    const measuredScale = liveCanvas.width ? liveCanvas.width / baseViewport.width : scale;
+    const viewport = page.getViewport({ scale: measuredScale, rotation: pageRotation });
+    return applyCachedOCR({ page, pageNumber, textLayer: liveLayer, viewport });
+  }
+
+  if (!textLayer || Number(textLayer.dataset.pageNumber) !== Number(pageNumber)) return false;
+  const pageRotation = (((Number(page.rotate || 0) + rotation) % 360) + 360) % 360;
+  const baseViewport = page.getViewport({ scale: 1, rotation: pageRotation });
+  const measuredScale = canvas?.width ? canvas.width / baseViewport.width : scale;
+  const viewport = page.getViewport({ scale: measuredScale, rotation: pageRotation });
+  return applyCachedOCR({ page, pageNumber, textLayer, viewport });
+}
+
 /** OCR manual bajo demanda para una página ya renderizada.
  *  OCR on-demand for a page that has already been rendered.
+ *
+ * Con `background: true` también puede anticipar páginas aún no renderizadas:
+ * el resultado queda en la caché de la página y se proyecta cuando se muestre.
  */
 export async function runOCRForPage({
   pageNumber,
@@ -199,33 +228,62 @@ export async function runOCRForPage({
   textLayer,
   onPageRendered,
   onProgress,
+  background = false,
 }) {
   const expectedGeneration = generation;
   const page = await pdfDoc.getPage(pageNumber);
   const scroll = document.getElementById("scroll-container");
+  const scrollMode = Boolean(scroll);
   const wrapper = scroll?.querySelector(`[data-page="${pageNumber}"]`);
   const scrollCanvas = wrapper?.querySelector("canvas");
   const scrollLayer = wrapper?.querySelector(".textLayer");
-  const inScroll = Boolean(scrollCanvas && scrollLayer);
-  const expectedRenderToken = wrapper?.dataset.renderToken;
-  if (scroll && !inScroll) {
-    throw new Error("Desplázate hasta esa página para que esté renderizada y vuelve a pulsar OCR.");
+  const hasScrollTarget = Boolean(scrollCanvas && scrollLayer);
+  const mainLayerMatches =
+    !scrollMode &&
+    Boolean(canvas) &&
+    Boolean(textLayer) &&
+    Number(textLayer.dataset.pageNumber) === Number(pageNumber);
+
+  if (!background) {
+    if (scrollMode && !hasScrollTarget) {
+      throw new Error(
+        "Desplázate hasta esa página para que esté renderizada y vuelve a pulsar OCR.",
+      );
+    }
+    if (!scrollMode && !mainLayerMatches) {
+      throw new Error(
+        "La página aún se está renderizando. Espera un momento y vuelve a pulsar OCR.",
+      );
+    }
   }
 
-  const targetCanvas = inScroll ? scrollCanvas : canvas;
-  const targetLayer = inScroll ? scrollLayer : textLayer;
-  if (!targetCanvas || !targetLayer) throw new Error("No se encontró la capa de texto.");
-  if (Number(targetLayer.dataset.pageNumber) !== Number(pageNumber)) {
+  const targetIsLive = scrollMode ? hasScrollTarget : mainLayerMatches;
+  let targetCanvas = null;
+  let targetLayer = null;
+  if (targetIsLive) {
+    targetCanvas = scrollMode ? scrollCanvas : canvas;
+    targetLayer = scrollMode ? scrollLayer : textLayer;
+  } else if (background) {
+    targetLayer = document.createElement("div");
+    targetLayer.className = "textLayer";
+    targetLayer.dataset.pageNumber = String(pageNumber);
+  }
+
+  if (
+    !targetLayer ||
+    (!background && Number(targetLayer.dataset.pageNumber) !== Number(pageNumber))
+  ) {
     throw new Error("La página aún se está renderizando. Espera un momento y vuelve a pulsar OCR.");
   }
 
-  const pageRotation = inScroll
+  const pageRotation = scrollMode
     ? Number(page.rotate || 0)
     : (((Number(page.rotate || 0) + rotation) % 360) + 360) % 360;
   const baseViewport = page.getViewport({ scale: 1, rotation: pageRotation });
   const measuredScale =
-    inScroll && targetCanvas.width ? targetCanvas.width / baseViewport.width : scale;
+    targetCanvas?.width && baseViewport.width ? targetCanvas.width / baseViewport.width : scale;
   const viewport = page.getViewport({ scale: measuredScale, rotation: pageRotation });
+  const expectedRenderToken = wrapper?.dataset.renderToken;
 
   const result = await import("./ocr.js").then(({ runOCR }) =>
     runOCR({
@@ -242,13 +300,20 @@ export async function runOCRForPage({
         } catch {
           return false;
         }
+        if (activeDocument !== pdfDoc) return false;
+        if (background) return true;
+        if (scrollMode) {
+          return (
+            targetLayer.isConnected &&
+            Number(targetLayer.dataset.pageNumber) === Number(pageNumber) &&
+            wrapper?.dataset.renderToken === expectedRenderToken &&
+            wrapper.contains(targetLayer)
+          );
+        }
         return (
-          activeDocument === pdfDoc &&
-          (inScroll || expectedGeneration === generation) &&
+          expectedGeneration === generation &&
           targetLayer.isConnected &&
-          Number(targetLayer.dataset.pageNumber) === Number(pageNumber) &&
-          (!inScroll ||
-            (wrapper?.dataset.renderToken === expectedRenderToken && wrapper.contains(targetLayer)))
+          Number(targetLayer.dataset.pageNumber) === Number(pageNumber)
         );
       },
     }),
@@ -261,7 +326,11 @@ export async function runOCRForPage({
       ocrRepaired: true,
       wordCount: result.wordCount,
     });
-    onPageRendered?.(pageNumber);
+    if (background) {
+      await applyCachedOCRToLivePage({ page, pageNumber, canvas, textLayer });
+    } else {
+      onPageRendered?.(pageNumber);
+    }
   }
   return result;
 }

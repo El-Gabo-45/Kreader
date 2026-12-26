@@ -53,6 +53,54 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
   setRotation(0);
   currentPage = 1;
 
+  const ocrInFlight = new Map();
+  const ocrResults = new Map();
+  let ocrAheadEnabled = false;
+
+  function normalizeOcrPage(pageNumber) {
+    const max = Math.max(1, Number(pdfDoc.numPages) || 1);
+    const requested = Math.round(Number(pageNumber) || currentPage);
+    return Math.min(Math.max(requested, 1), max);
+  }
+
+  function storeOCRResult(page, result) {
+    if (result && !result.cancelled) ocrResults.set(page, result);
+    return result;
+  }
+
+  function prefetchOCR(pageNumber) {
+    if (!ocrAheadEnabled) return Promise.resolve(null);
+    const page = normalizeOcrPage(pageNumber);
+    if (page <= currentPage) return Promise.resolve(null);
+    if (ocrResults.has(page)) return Promise.resolve(ocrResults.get(page));
+    if (ocrInFlight.has(page)) return ocrInFlight.get(page);
+
+    let promise;
+    promise = runOCRForPage({
+      pageNumber: page,
+      pdfDoc,
+      canvas,
+      textLayer,
+      background: true,
+    })
+      .then((result) => {
+        const recorded = storeOCRResult(page, result);
+        if (recorded?.repaired && currentPage === page) onPageRendered?.(page);
+        return recorded;
+      })
+      .catch((error) => ({
+        repaired: false,
+        wordCount: 0,
+        lineCount: 0,
+        error: error?.message || String(error),
+      }))
+      .finally(() => {
+        if (ocrInFlight.get(page) === promise) ocrInFlight.delete(page);
+      });
+    ocrInFlight.set(page, promise);
+    return promise;
+  }
+
   function renderCurrentPage(options = {}) {
     renderPageImpl({
       pageNumber: currentPage,
@@ -77,7 +125,10 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
         onPageRendered,
         animate,
       });
-      if (rendered) currentPage = pageNumber;
+      if (rendered) {
+        currentPage = pageNumber;
+        void prefetchOCR(currentPage + 1);
+      }
       return rendered;
     },
     zoomIn: () => {
@@ -105,6 +156,7 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
     setCurrentPage: (pageNumber) => {
       const requested = Math.round(Number(pageNumber) || 1);
       currentPage = Math.min(Math.max(requested, 1), Math.max(1, pdfDoc.numPages || 1));
+      void prefetchOCR(currentPage + 1);
       return currentPage;
     },
     getCurrentRotation: () => getRotation(),
@@ -117,18 +169,42 @@ export async function createPdfRenderer({ canvas, textLayer, viewer, url, onPage
       if (removed > 0) renderAnnotations(viewer, currentPage);
       return removed;
     },
-    runOCR: (pageNumber = currentPage, options = {}) =>
-      runOCRForPage({
-        pageNumber,
+    runOCR: async (pageNumber = currentPage, options = {}) => {
+      ocrAheadEnabled = true;
+      const page = normalizeOcrPage(pageNumber);
+      if (page > currentPage) {
+        if (ocrInFlight.has(page)) {
+          const pending = await ocrInFlight.get(page);
+          if (pending && !pending.cancelled) return pending;
+        } else if (ocrResults.has(page) && !options.force) {
+          return ocrResults.get(page);
+        }
+      }
+      if (ocrInFlight.has(page)) {
+        const pending = await ocrInFlight.get(page);
+        if (pending && !pending.cancelled) return pending;
+      }
+
+      let promise;
+      promise = runOCRForPage({
+        pageNumber: page,
         pdfDoc,
         canvas,
         textLayer,
         onPageRendered,
         ...options,
-      }).then((result) => {
-        if (result.repaired) currentPage = pageNumber;
-        return result;
-      }),
+      })
+        .then((result) => storeOCRResult(page, result))
+        .finally(() => {
+          if (ocrInFlight.get(page) === promise) ocrInFlight.delete(page);
+        });
+      ocrInFlight.set(page, promise);
+      const result = await promise;
+      if (result && !result.cancelled && page === currentPage && page < pdfDoc.numPages) {
+        void prefetchOCR(page + 1);
+      }
+      return result;
+    },
   };
 
   return api;

@@ -1,4 +1,5 @@
 import "foliate-js/view.js";
+import { installIframeSandboxFix } from "../../shared/dom/iframeSandboxFix.js";
 import { t } from "../../shared/i18n/index.js";
 import {
   applyEpubDirectionToDocument,
@@ -28,6 +29,7 @@ export async function createEpubRenderer({
   initialFontSize = 100,
   onFontSizeChange = null,
 }) {
+  installIframeSandboxFix();
   container.innerHTML = "";
 
   const view = document.createElement("foliate-view");

@@ -156,6 +156,40 @@ describe("libraryService: colecciones, favoritos y estado", () => {
     const loose = new File(["abcdefghij"], "uno.pdf", { lastModified: 99 });
     expect((await service.findBookForFile(loose))?.id).toBe("b1");
   });
+
+  it("registra automáticamente en la biblioteca un PDF abierto fuera de ella", async () => {
+    const { service } = setup();
+    const file = makeFile("externo.pdf", "contenido externo", {
+      lastModified: 77,
+      type: "application/pdf",
+    });
+
+    const book = await service.notifyFileOpened(file);
+    expect(book).toMatchObject({
+      fileName: "externo.pdf",
+      fileSize: file.size,
+      lastModified: 77,
+      format: "pdf",
+      docType: "pdf",
+      lastOpenedAt: expect.any(Number),
+    });
+
+    const { books, sources } = await service.loadState();
+    expect(books).toHaveLength(1);
+    expect(books[0].id).toBe(book.id);
+    expect(sources).toHaveLength(1);
+    expect(sources[0].kind).toBe("files");
+    expect(await readText(await service.getBookFile(book.id))).toBe("contenido externo");
+
+    const second = await service.notifyFileOpened(
+      makeFile("otro.pdf", "otro contenido", { lastModified: 88, type: "application/pdf" }),
+    );
+    expect(second?.fileName).toBe("otro.pdf");
+    const state = await service.loadState();
+    expect(state.books).toHaveLength(2);
+    expect(state.sources).toHaveLength(1);
+    expect(await service.notifyFileOpened(makeFile("notas.txt"))).toBe(null);
+  });
 });
 
 describe("libraryService: importación de archivos", () => {

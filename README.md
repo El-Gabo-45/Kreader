@@ -157,8 +157,10 @@ fragmento.
 ## OCR local (PaddleOCR PP-OCRv5)
 
 El OCR es **explícito**: se pulsa el botón **OCR** de la barra de herramientas para
-reconstruir la página visible. No se ejecuta automáticamente al abrir o cambiar de
-página y no consume CPU en segundo plano.
+reconstruir la página visible y la siguiente. A partir de ahí, al avanzar de página
+se reconoce de forma anticipada la página subsiguiente en segundo plano para que
+el texto esté listo cuando se muestre. Antes de pulsar OCR no se ejecuta ningún
+reconocimiento automático.
 
 - Motor: `@paddleocr/paddleocr-js` con PP-OCRv5 (detección `PP-OCRv5_mobile_det`,
   reconocimiento `PP-OCRv5_mobile_rec`) ejecutado en Web Worker con

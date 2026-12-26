@@ -41,21 +41,38 @@ export function initOCRController({ pdf }) {
     status?.removeAttribute("data-state");
     if (status) status.textContent = `Preparando OCR · página ${page}`;
 
-    try {
-      const result = await pdf.runOCR(page, {
-        onProgress: ({ status: message }) => {
-          if (status && message) status.textContent = message;
-        },
-      });
+    const pages = [page];
+    if (page < pdf.totalPages) pages.push(page + 1);
 
-      if (result.cancelled) {
+    try {
+      const results = [];
+      let linesRepaired = 0;
+      for (const pageNumber of pages) {
+        if (status && pageNumber !== page) {
+          status.textContent = `Preparando OCR · página ${pageNumber}`;
+        }
+        const result = await pdf.runOCR(pageNumber, {
+          onProgress: ({ status: message }) => {
+            if (status && message) status.textContent = message;
+          },
+        });
+        results.push(result);
+        if (result?.repaired) {
+          linesRepaired += Number(result.lineCount) || 0;
+        }
+      }
+
+      const cancelled = results.some((result) => result?.cancelled);
+      const repaired = results.some((result) => result?.repaired);
+      if (cancelled) {
         if (status) status.textContent = "La página cambió durante el OCR. Vuelve a intentarlo.";
         status?.setAttribute("data-state", "error");
-      } else if (result.repaired) {
-        if (status) status.textContent = `OCR reconstruyó ${result.lineCount} líneas de texto.`;
+      } else if (repaired) {
+        if (status) status.textContent = `OCR reconstruyó ${linesRepaired} líneas de texto.`;
         status?.setAttribute("data-state", "success");
       } else {
-        if (status) status.textContent = result.error || "No se detectó texto en esta página.";
+        const failed = results.find((result) => result?.error)?.error;
+        if (status) status.textContent = failed || "No se detectó texto en esta página.";
         status?.setAttribute("data-state", "error");
       }
     } catch (error) {

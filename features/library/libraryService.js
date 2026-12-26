@@ -9,10 +9,11 @@ import { createLibraryImportOperations } from "./libraryImportOperations.js";
 
 export { LibraryError };
 import { getLocale, t } from "../../shared/i18n/index.js";
-import { sanitizeCollectionName } from "./libraryModel.js";
+import { sanitizeCollectionName, isSupportedBookName } from "./libraryModel.js";
 import {
   collectDirectoryBookFiles,
   ensureReadPermission,
+  getFileListRootName,
   isSameDirectoryHandle,
   queryReadPermission,
   resolveHandlePath,
@@ -153,8 +154,21 @@ export function createLibraryService({
     },
 
     async notifyFileOpened(file) {
-      const book = await this.findBookForFile(file);
-      if (!book) return null;
+      if (!file?.name) return null;
+      let book = await this.findBookForFile(file);
+      if (!book) {
+        const canRegister =
+          isSupportedBookName(file.name) && (typeof Blob === "undefined" || file instanceof Blob);
+        if (!canRegister) return null;
+        const rootName = getFileListRootName([file]) || t("library.localFiles");
+        await importFiles([file], {
+          createSource: true,
+          rootName,
+          sourceName: rootName,
+        });
+        book = await this.findBookForFile(file);
+        if (!book) return null;
+      }
       return this.markBookOpened(book.id);
     },
 

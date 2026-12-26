@@ -408,11 +408,6 @@ export function createEpubLayoutManager({
     const detail = event?.detail || {};
     const fraction = typeof detail.fraction === "number" ? detail.fraction : null;
     lastRelocateDetail = detail;
-    if (detail.range?.startContainer && detail.range?.endContainer) {
-      lastVisibleRange = detail.range;
-    } else if (view.lastLocation?.range?.startContainer) {
-      lastVisibleRange = view.lastLocation.range;
-    }
 
     // Prefer explicit section index; fall back to fraction.
     if (typeof detail.section?.current === "number") {
