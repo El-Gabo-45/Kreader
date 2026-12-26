@@ -53,7 +53,16 @@ self.addEventListener("fetch", (event) => {
         }
       }
 
-      const response = await fetch(request);
+      let response;
+      try {
+        response = await fetch(request);
+      } catch {
+        return new Response("Recurso no encontrado", {
+          status: 404,
+          statusText: "Not Found",
+          headers: { "content-type": "text/plain; charset=utf-8" },
+        });
+      }
       if (isHtmlResponse(response)) {
         return new Response("Recurso no encontrado", {
           status: 404,
