@@ -8,7 +8,9 @@ const html = readIndexHtml(ROOT);
 
 describe("index.html", () => {
   it("define una CSP que bloquea scripts inline en EPUB y admite los runtimes locales", () => {
-    const policy = html.match(/http-equiv="Content-Security-Policy"[\s\S]*?content="([^"]+)"/i)?.[1];
+    const policy = html.match(
+      /http-equiv="Content-Security-Policy"[\s\S]*?content="([^"]+)"/i,
+    )?.[1];
     expect(policy).toBeDefined();
     const scriptPolicy = policy.match(/script-src ([^;]+)/)?.[1] || "";
     expect(scriptPolicy).toContain("'self'");

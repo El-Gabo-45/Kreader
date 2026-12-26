@@ -18,8 +18,7 @@ export function createLatestRequestController() {
       return {
         id: requestSequence,
         signal: controller.signal,
-        isCurrent: () =>
-          requestSequence === sequence && !controller.signal.aborted,
+        isCurrent: () => requestSequence === sequence && !controller.signal.aborted,
         finish() {
           if (activeController === controller) activeController = null;
         },

@@ -290,23 +290,23 @@ Barra de herramientas principal y popups.
 
 ### 4.4. DOM (`shared/dom/`)
 
-| Archivo               | Responsabilidad                                            |
-| --------------------- | ---------------------------------------------------------- |
-| `domMap.js`           | Mapa de referencias a elementos del DOM (`createDomMap()`) |
-| `iconLoader.js`       | Carga dinámica de iconos SVG                               |
+| Archivo               | Responsabilidad                                                            |
+| --------------------- | -------------------------------------------------------------------------- |
+| `domMap.js`           | Mapa de referencias a elementos del DOM (`createDomMap()`)                 |
+| `iconLoader.js`       | Carga dinámica de iconos SVG                                               |
 | `iframeSandboxFix.js` | Impide que los iframes EPUB combinen `allow-scripts` y `allow-same-origin` |
 
 ### 4.5. Coordinación asíncrona (`shared/async/`)
 
-| Archivo             | Responsabilidad |
-| ------------------- | --------------- |
-| `latestRequest.js`  | Cancela tareas obsoletas y permite aceptar únicamente el resultado de la última solicitud |
+| Archivo            | Responsabilidad                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `latestRequest.js` | Cancela tareas obsoletas y permite aceptar únicamente el resultado de la última solicitud |
 
 ### 4.6. Formatos de documentos (`shared/document/`)
 
-| Archivo       | Responsabilidad |
-| ------------- | --------------- |
-| `formats.js`  | Catálogo de extensiones, etiquetas y MIME compartido entre biblioteca y OPDS |
+| Archivo      | Responsabilidad                                                              |
+| ------------ | ---------------------------------------------------------------------------- |
+| `formats.js` | Catálogo de extensiones, etiquetas y MIME compartido entre biblioteca y OPDS |
 
 ### 4.7. Anotaciones compartidas (`shared/annotations/`)
 

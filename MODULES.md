@@ -184,9 +184,9 @@ Archivos de mensajes por dominio:
 
 ### `iframeSandboxFix.js`
 
-| Función                      | Parámetros     | Retorno  | Descripción |
-| ---------------------------- | -------------- | -------- | ----------- |
-| `installIframeSandboxFix()`    | —              | `boolean` | Restringe los iframes EPUB para que no ejecuten scripts |
+| Función                         | Parámetros      | Retorno   | Descripción                                                     |
+| ------------------------------- | --------------- | --------- | --------------------------------------------------------------- |
+| `installIframeSandboxFix()`     | —               | `boolean` | No-op (foliate gestiona su propia sandbox)                      |
 | `restrictFoliateSandbox(value)` | `value: string` | `string`  | Retira `allow-scripts` de la combinación insegura de foliate-js |
 
 ---
@@ -213,14 +213,14 @@ OPDS compartan el mismo catálogo sin depender entre sí.
 
 Carga y gestión de documentos PDF con pdfjs-dist 6.5.438.
 
-| Función                     | Parámetros                         | Retorno                            | Descripción                       |
-| --------------------------- | ---------------------------------- | ---------------------------------- | --------------------------------- |
-| `loadPDF(pdfUrl, options?)` | `pdfUrl: string, options?: { signal?: AbortSignal, ... }` | `Promise<PDFDocumentProxy>` | Carga un PDF y puede cancelar la tarea con AbortSignal |
-| `destroyPDF(target?)` | `target?: PDFDocumentProxy` | `Promise<void> o void` | Libera el documento específico sin borrar uno más reciente |
-| `getPdfDoc()`               | —                                  | `PDFDocumentProxy`                 | Devuelve el documento PDF cargado |
-| `getTotalPages()`           | —                                  | `number`                           | Número total de páginas           |
-| `isLoaded()`                | —                                  | `boolean`                          | Indica si hay un PDF cargado      |
-| `getPdfResourceUrls()`      | —                                  | `{ cMapUrl, standardFontDataUrl }` | URLs relativas de recursos PDF.js |
+| Función                     | Parámetros                                                | Retorno                            | Descripción                                                |
+| --------------------------- | --------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
+| `loadPDF(pdfUrl, options?)` | `pdfUrl: string, options?: { signal?: AbortSignal, ... }` | `Promise<PDFDocumentProxy>`        | Carga un PDF y puede cancelar la tarea con AbortSignal     |
+| `destroyPDF(target?)`       | `target?: PDFDocumentProxy`                               | `Promise<void> o void`             | Libera el documento específico sin borrar uno más reciente |
+| `getPdfDoc()`               | —                                                         | `PDFDocumentProxy`                 | Devuelve el documento PDF cargado                          |
+| `getTotalPages()`           | —                                                         | `number`                           | Número total de páginas                                    |
+| `isLoaded()`                | —                                                         | `boolean`                          | Indica si hay un PDF cargado                               |
+| `getPdfResourceUrls()`      | —                                                         | `{ cMapUrl, standardFontDataUrl }` | URLs relativas de recursos PDF.js                          |
 
 ### `pageRenderer.js`
 
@@ -244,8 +244,8 @@ Renderizado de páginas PDF y capa de texto.
 
 ### `pdfRenderer.js`
 
-| Función                                                                 | Parámetros         | Retorno       | Descripción                               |
-| ----------------------------------------------------------------------- | ------------------ | ------------- | ----------------------------------------- |
+| Función                                                                         | Parámetros         | Retorno                | Descripción                                            |
+| ------------------------------------------------------------------------------- | ------------------ | ---------------------- | ------------------------------------------------------ |
 | `createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered, signal })` | Objeto de opciones | `Promise<PdfRenderer>` | Crea renderer PDF con cancelación y método `destroy()` |
 
 ### `pageController.js`
@@ -320,8 +320,8 @@ Herramientas de debug expuestas en `window.__KreaderDebug`.
 
 ### `epubRenderer.js`
 
-| Función                                                                                                                                                                                  | Parámetros         | Retorno        | Descripción        |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | -------------- | ------------------ |
+| Función                                                                                                                                                                                          | Parámetros         | Retorno                 | Descripción                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ----------------------- | --------------------------------------------------------- |
 | `createEpubRenderer({ container, file, initialLocation, initialAnnotations, initialFontSize, onFontSizeChange, onDictionaryLookup, onSpeakSelection, onAnnotationsChange, onRelocate, signal })` | Objeto de opciones | `Promise<EpubRenderer>` | Crea renderer EPUB con cancelación y limpieza de recursos |
 
 ### `epubPagination.js`

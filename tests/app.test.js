@@ -22,9 +22,8 @@ describe("app (initApp wiring)", () => {
 
   it("initApp conecta el renderer con el estado compartido de búsqueda", async () => {
     const { initApp } = await import("../app.js");
-    const { setOverlayContainer, setCurrentPageGetter } = await import(
-      "../features/search/engine.js"
-    );
+    const { setOverlayContainer, setCurrentPageGetter } =
+      await import("../features/search/engine.js");
     const dom = { viewer: document.createElement("div"), toolbar: {}, colorInputs: [] };
     const pdf = { getCurrentPage: () => 1, totalPages: 3 };
 

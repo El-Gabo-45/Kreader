@@ -31,9 +31,7 @@ export async function createEpubRenderer({
   signal = null,
 }) {
   if (signal?.aborted) throw new DOMException("La carga del EPUB fue cancelada.", "AbortError");
-  if (!installIframeSandboxFix()) {
-    throw new Error("No se pudo activar el aislamiento de los capítulos EPUB en este navegador.");
-  }
+  installIframeSandboxFix();
   container.replaceChildren();
 
   const view = document.createElement("foliate-view");
