@@ -217,6 +217,12 @@ export function applyEpubDirectionToDocument(doc, detection) {
   if (!doc?.documentElement || !detection?.direction) return detection;
   const root = doc.documentElement;
   const body = doc.body;
+
+  // En los documentos verticales el flujo lo controla `writing-mode`. Forzar
+  // `dir="rtl"` ahí hace que el paginador de foliate use desplazamientos
+  // negativos sobre `scrollTop` (imposibles), dejando el libro bloqueado.
+  const writingMode = getDocumentWritingMode(doc);
+  if (detection.vertical || writingMode.startsWith("vertical-")) return detection;
   const force = detection.source === "metadata" || detection.direction === "rtl";
 
   if (detection.direction === "rtl") {

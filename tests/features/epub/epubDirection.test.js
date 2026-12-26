@@ -112,4 +112,17 @@ describe("epubDirection", () => {
     expect(ltrDoc.documentElement.dir).toBe("ltr");
     expect(ltrDoc.body.dir).toBe("ltr");
   });
+
+  it("no fuerza dir rtl en documentos verticales para no romper la paginación", () => {
+    const verticalDoc = makeDoc({ writingMode: "vertical-rl" });
+    const vertical = resolveEpubDirection({
+      book: { dir: "rtl", metadata: { language: ["ja"] } },
+      doc: verticalDoc,
+    });
+    expect(vertical).toMatchObject({ direction: "rtl", rtl: true, vertical: true });
+
+    applyEpubDirectionToDocument(verticalDoc, vertical);
+    expect(verticalDoc.documentElement.dir).toBeNull();
+    expect(verticalDoc.body.dir).toBeNull();
+  });
 });
