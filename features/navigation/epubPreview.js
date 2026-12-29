@@ -93,10 +93,7 @@ function isSafePreviewHref(value) {
 
 function isSafePreviewImageSource(value) {
   const src = String(value ?? "").trim();
-  return (
-    /^blob:/i.test(src) ||
-    /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i.test(src)
-  );
+  return /^blob:/i.test(src) || /^data:image\/(?:png|jpe?g|gif|webp|avif);base64,/i.test(src);
 }
 
 function sanitizePreviewDocument(doc) {
@@ -108,7 +105,9 @@ function sanitizePreviewDocument(doc) {
     }
 
     if (tag === "link") {
-      const rel = String(element.getAttribute("rel") ?? "").trim().toLowerCase();
+      const rel = String(element.getAttribute("rel") ?? "")
+        .trim()
+        .toLowerCase();
       const href = String(element.getAttribute("href") ?? "").trim();
       if (rel !== "stylesheet" || !/^blob:/i.test(href)) {
         element.remove();

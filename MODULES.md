@@ -213,41 +213,41 @@ OPDS compartan el mismo catálogo sin depender entre sí.
 
 Carga y gestión de documentos PDF con pdfjs-dist 6.5.438.
 
-| Función                     | Parámetros                                                | Retorno                            | Descripción                                                |
-| --------------------------- | --------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------- |
-| `loadPDF(pdfUrl, options?)` | `pdfUrl: string, options?: { signal?: AbortSignal, activate?: boolean, ... }` | `Promise<PDFDocumentProxy>` | Carga un PDF; puede cancelarse y diferir la activación del documento |
-| `activatePDF(target, targetUrl?)` | `target: PDFDocumentProxy, targetUrl?: string` | `boolean` | Publica un PDF ya cargado como documento activo |
-| `destroyPDF(target?)`       | `target?: PDFDocumentProxy`                               | `Promise<void> o void`             | Libera el documento específico sin borrar uno más reciente |
-| `getPdfDoc()`               | —                                                         | `PDFDocumentProxy`                 | Devuelve el documento PDF cargado                          |
-| `getTotalPages()`           | —                                                         | `number`                           | Número total de páginas                                    |
-| `isLoaded()`                | —                                                         | `boolean`                          | Indica si hay un PDF cargado                               |
-| `getPdfResourceUrls()`      | —                                                         | `{ cMapUrl, standardFontDataUrl }` | URLs relativas de recursos PDF.js                          |
+| Función                           | Parámetros                                                                    | Retorno                            | Descripción                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------- |
+| `loadPDF(pdfUrl, options?)`       | `pdfUrl: string, options?: { signal?: AbortSignal, activate?: boolean, ... }` | `Promise<PDFDocumentProxy>`        | Carga un PDF; puede cancelarse y diferir la activación del documento |
+| `activatePDF(target, targetUrl?)` | `target: PDFDocumentProxy, targetUrl?: string`                                | `boolean`                          | Publica un PDF ya cargado como documento activo                      |
+| `destroyPDF(target?)`             | `target?: PDFDocumentProxy`                                                   | `Promise<void> o void`             | Libera el documento específico sin borrar uno más reciente           |
+| `getPdfDoc()`                     | —                                                                             | `PDFDocumentProxy`                 | Devuelve el documento PDF cargado                                    |
+| `getTotalPages()`                 | —                                                                             | `number`                           | Número total de páginas                                              |
+| `isLoaded()`                      | —                                                                             | `boolean`                          | Indica si hay un PDF cargado                                         |
+| `getPdfResourceUrls()`            | —                                                                             | `{ cMapUrl, standardFontDataUrl }` | URLs relativas de recursos PDF.js                                    |
 
 ### `pageRenderer.js`
 
 Renderizado de páginas PDF y capa de texto.
 
-| Función                                                                                            | Parámetros         | Retorno               | Descripción                                              |
-| -------------------------------------------------------------------------------------------------- | ------------------ | --------------------- | -------------------------------------------------------- |
-| `renderPage({ pageNumber, canvas, textLayer, viewer, pdfDoc, onPageRendered, animate, renderScale, renderRotation })` | Objeto de opciones | `Promise<boolean>` | Renderiza una página en su superficie y escala/rotación independientes |
-| `cancelRender(canvas)` | `canvas: HTMLCanvasElement` | `void` | Cancela solo el render asociado a esa superficie |
-| `renderTextLayer({ textContentSource, container, viewport })`                                      | Objeto de opciones | `Promise<void>`       | Construye capa de texto con spans posicionados           |
-| `setScale(value)`                                                                                  | `value: number`    | `void`                | Establece escala (rango 0.5–4.0)                         |
-| `getScale()`                                                                                       | —                  | `number`              | Escala actual                                            |
-| `zoomIn()`                                                                                         | —                  | `void`                | Aumenta zoom en 0.25                                     |
-| `zoomOut()`                                                                                        | —                  | `void`                | Disminuye zoom en 0.25                                   |
-| `rotateLeft()`                                                                                     | —                  | `void`                | Rota 90° a la izquierda                                  |
-| `rotateRight()`                                                                                    | —                  | `void`                | Rota 90° a la derecha                                    |
-| `flip()`                                                                                           | —                  | `void`                | Rota 180°                                                |
-| `getRotation()`                                                                                    | —                  | `number`              | Rotación actual                                          |
-| `setRotation(value)`                                                                               | `value: number`    | `void`                | Establece rotación                                       |
-| `getPageTextQuality(page, canvas?)`                                                                | `page: number, canvas?: HTMLCanvasElement` | `TextQuality \| null` | Calidad de texto de una página/superficie                 |
-| `runOCRForPage({ pageNumber, pdfDoc, canvas, textLayer, onPageRendered, onProgress, background })` | Objeto de opciones | `Promise<OCRResult>`  | Ejecuta OCR bajo demanda sobre una página                |
+| Función                                                                                                               | Parámetros                                 | Retorno               | Descripción                                                            |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | --------------------- | ---------------------------------------------------------------------- |
+| `renderPage({ pageNumber, canvas, textLayer, viewer, pdfDoc, onPageRendered, animate, renderScale, renderRotation })` | Objeto de opciones                         | `Promise<boolean>`    | Renderiza una página en su superficie y escala/rotación independientes |
+| `cancelRender(canvas)`                                                                                                | `canvas: HTMLCanvasElement`                | `void`                | Cancela solo el render asociado a esa superficie                       |
+| `renderTextLayer({ textContentSource, container, viewport })`                                                         | Objeto de opciones                         | `Promise<void>`       | Construye capa de texto con spans posicionados                         |
+| `setScale(value)`                                                                                                     | `value: number`                            | `void`                | Establece escala (rango 0.5–4.0)                                       |
+| `getScale()`                                                                                                          | —                                          | `number`              | Escala actual                                                          |
+| `zoomIn()`                                                                                                            | —                                          | `void`                | Aumenta zoom en 0.25                                                   |
+| `zoomOut()`                                                                                                           | —                                          | `void`                | Disminuye zoom en 0.25                                                 |
+| `rotateLeft()`                                                                                                        | —                                          | `void`                | Rota 90° a la izquierda                                                |
+| `rotateRight()`                                                                                                       | —                                          | `void`                | Rota 90° a la derecha                                                  |
+| `flip()`                                                                                                              | —                                          | `void`                | Rota 180°                                                              |
+| `getRotation()`                                                                                                       | —                                          | `number`              | Rotación actual                                                        |
+| `setRotation(value)`                                                                                                  | `value: number`                            | `void`                | Establece rotación                                                     |
+| `getPageTextQuality(page, canvas?)`                                                                                   | `page: number, canvas?: HTMLCanvasElement` | `TextQuality \| null` | Calidad de texto de una página/superficie                              |
+| `runOCRForPage({ pageNumber, pdfDoc, canvas, textLayer, onPageRendered, onProgress, background })`                    | Objeto de opciones                         | `Promise<OCRResult>`  | Ejecuta OCR bajo demanda sobre una página                              |
 
 ### `pdfRenderer.js`
 
-| Función                                                                         | Parámetros         | Retorno                | Descripción                                            |
-| ------------------------------------------------------------------------------- | ------------------ | ---------------------- | ------------------------------------------------------ |
+| Función                                                                                                                         | Parámetros         | Retorno                | Descripción                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------ | ---------------------- | --------------------------------------------------------------- |
 | `createPdfRenderer({ canvas, textLayer, viewer, url, onPageRendered, signal, deferActivation, initialScale, initialRotation })` | Objeto de opciones | `Promise<PdfRenderer>` | Crea renderer PDF; puede prepararse sin sustituir el PDF activo |
 
 La API de renderer expone `attachSurface()`, `activate()`, `setScale()`,

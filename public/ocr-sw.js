@@ -1,4 +1,4 @@
-const OCR_ASSET_CACHE = "kreader-ocr-assets-v2";
+const OCR_ASSET_CACHE = "kreader-ocr-assets-v3";
 // Runtime OCR y TTS se guardan en Cache Storage tras la primera descarga. Las
 // voces TTS (/tts-models/) se cachean bajo demanda desde la página.
 const OCR_ASSET_PATH_RE = /\/ocr-(?:models|runtime)\/|\/tts-runtime\//;
@@ -29,9 +29,7 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.mode === "navigate") {
-    // GitHub Pages cachea el HTML 10 minutos; pedirlo sin caché permite que
-    // cada despliegue nuevo cargue sus chunks y su worker actualizados.
-    event.respondWith(fetch(request, { cache: "no-store" }));
+    // Dejar que el navegador maneje las navegaciones normalmente.
     return;
   }
   if (request.method !== "GET") return;

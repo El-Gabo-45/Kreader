@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SW_SOURCE = readFileSync(path.join(ROOT, "public/ocr-sw.js"), "utf8");
-const CACHE_NAME = "kreader-ocr-assets-v2";
+const CACHE_NAME = "kreader-ocr-assets-v3";
 
 function cacheKey(request) {
   return typeof request === "string" ? request : request.url;

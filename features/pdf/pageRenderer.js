@@ -180,56 +180,64 @@ export async function renderPage({
   await new Promise((resolve) => setTimeout(resolve, animate ? 150 : 50));
   if (token !== renderState.generation) return false;
 
-  canvas.width = Math.ceil(viewport.width);
-  canvas.height = Math.ceil(viewport.height);
-  viewer.style.width = `${viewport.width}px`;
-  viewer.style.height = `${viewport.height}px`;
-  viewer.style.setProperty("--scale-factor", renderScale);
-
-  const renderTask = page.render({ canvasContext: canvas.getContext("2d"), viewport });
-  renderState.activeTask = renderTask;
   try {
-    await renderTask.promise;
-  } catch (error) {
-    if (isCancelled(error) || token !== renderState.generation) return false;
-    throw error;
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    viewer.style.width = `${viewport.width}px`;
+    viewer.style.height = `${viewport.height}px`;
+    viewer.style.setProperty("--scale-factor", renderScale);
+
+    const renderTask = page.render({ canvasContext: canvas.getContext("2d"), viewport });
+    renderState.activeTask = renderTask;
+    try {
+      await renderTask.promise;
+    } catch (error) {
+      if (isCancelled(error) || token !== renderState.generation) return false;
+      throw error;
+    } finally {
+      if (token === renderState.generation) renderState.activeTask = null;
+    }
+    if (token !== renderState.generation) return false;
+
+    canvas.style.transform = "scale(1)";
+    canvas.style.opacity = "1";
+    canvas.style.pointerEvents = "none";
+
+    const content = await page.getTextContent();
+    if (token !== renderState.generation) return false;
+    textLayer.replaceChildren();
+    textLayer.style.width = `${viewport.width}px`;
+    textLayer.style.height = `${viewport.height}px`;
+
+    await renderTextLayer({
+      textContentSource: content,
+      container: textLayer,
+      viewport,
+    });
+    if (token !== renderState.generation) return false;
+
+    textLayer.dataset.pageNumber = String(pageNumber);
+    const { applyCachedOCR } = await import("./ocr.js");
+    const appliedCachedOCR = applyCachedOCR({ page, pageNumber, textLayer, viewport });
+
+    const extracted = textLayer.textContent || "";
+    renderState.quality.set(pageNumber, {
+      score: 1,
+      isCorrupt: false,
+      ocrRepaired: Boolean(appliedCachedOCR),
+      wordCount: extracted.split(/\s+/).filter(Boolean).length,
+    });
+
+    if (token !== renderState.generation) return false;
+    onPageRendered?.(pageNumber);
+    return true;
   } finally {
-    if (token === renderState.generation) renderState.activeTask = null;
+    if (token === renderState.generation) {
+      canvas.style.opacity = "1";
+      canvas.style.transform = "scale(1)";
+      canvas.style.pointerEvents = "none";
+    }
   }
-  if (token !== renderState.generation) return false;
-
-  canvas.style.transform = "scale(1)";
-  canvas.style.opacity = "1";
-  canvas.style.pointerEvents = "none";
-
-  const content = await page.getTextContent();
-  if (token !== renderState.generation) return false;
-  textLayer.replaceChildren();
-  textLayer.style.width = `${viewport.width}px`;
-  textLayer.style.height = `${viewport.height}px`;
-
-  await renderTextLayer({
-    textContentSource: content,
-    container: textLayer,
-    viewport,
-  });
-  if (token !== renderState.generation) return false;
-
-  textLayer.dataset.pageNumber = String(pageNumber);
-  const { applyCachedOCR } = await import("./ocr.js");
-  const appliedCachedOCR = applyCachedOCR({ page, pageNumber, textLayer, viewport });
-
-  const extracted = textLayer.textContent || "";
-  renderState.quality.set(pageNumber, {
-    score: 1,
-    isCorrupt: false,
-    ocrRepaired: Boolean(appliedCachedOCR),
-    wordCount: extracted.split(/\s+/).filter(Boolean).length,
-  });
-
-  if (token !== renderState.generation) return false;
-  onPageRendered?.(pageNumber);
-  return true;
 }
 
 async function applyCachedOCRToLivePage({ page, pageNumber, canvas, textLayer }) {

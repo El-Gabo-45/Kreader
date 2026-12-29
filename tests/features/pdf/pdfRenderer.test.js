@@ -123,11 +123,9 @@ describe("pdfRenderer (mockeado)", () => {
     expect(true).toBe(true);
   });
 
-
   it("prepara escala y rotación sin alterar las del PDF activo hasta activarlo", async () => {
-    const { getScale, getRotation, setScale, setRotation } = await import(
-      "../../../features/pdf/pageRenderer.js"
-    );
+    const { getScale, getRotation, setScale, setRotation } =
+      await import("../../../features/pdf/pageRenderer.js");
     const previousScale = getScale();
     const previousRotation = getRotation();
     const getViewport = vi.fn(({ scale, rotation }) => ({
@@ -179,6 +177,89 @@ describe("pdfRenderer (mockeado)", () => {
     }
   });
 
+  it("restaura opacity al canvas incluso si una etapa posterior lanza error", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.style.opacity = "1";
+    const textLayer = document.createElement("div");
+    textLayer.className = "textLayer";
+    const viewer = document.createElement("div");
+    viewer.appendChild(canvas);
+    viewer.appendChild(textLayer);
+    document.body.appendChild(viewer);
+
+    const mockGetPage = vi.fn(async () => ({
+      getViewport: () => ({ width: 800, height: 1000 }),
+      render: () => ({ promise: Promise.resolve() }),
+      getTextContent: async () => {
+        throw new Error("etapa posterior falló");
+      },
+    }));
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(async () => ({
+        promise: { numPages: 5, getPage: mockGetPage },
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
+    };
+
+    const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
+    const pdf = await createPdfRenderer({
+      canvas,
+      textLayer,
+      viewer,
+      url: "./x.pdf",
+      deferActivation: true,
+    });
+
+    await expect(pdf.renderPage(2)).rejects.toThrow("etapa posterior falló");
+    expect(canvas.style.opacity).toBe("1");
+  });
+
+  it("no restaura opacity cuando el render fue reemplazado por uno más reciente", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.style.opacity = "1";
+    const textLayer = document.createElement("div");
+    textLayer.className = "textLayer";
+    const viewer = document.createElement("div");
+    viewer.appendChild(canvas);
+    viewer.appendChild(textLayer);
+    document.body.appendChild(viewer);
+
+    let resolveRenderTask;
+    const mockGetPage = vi.fn(async () => ({
+      getViewport: () => ({ width: 800, height: 1000 }),
+      render: () => ({
+        promise: new Promise((resolve) => {
+          resolveRenderTask = resolve;
+        }),
+      }),
+      getTextContent: async () => ({ items: [] }),
+    }));
+    window.pdfjsLib = {
+      GlobalWorkerOptions: { workerSrc: "" },
+      getDocument: vi.fn(async () => ({
+        promise: { numPages: 5, getPage: mockGetPage },
+      })),
+      renderTextLayer: vi.fn(() => ({ promise: Promise.resolve() })),
+    };
+
+    const { createPdfRenderer } = await import("../../../features/pdf/pdfRenderer.js");
+    const pdf = await createPdfRenderer({
+      canvas,
+      textLayer,
+      viewer,
+      url: "./x.pdf",
+      deferActivation: true,
+    });
+
+    const p1 = pdf.renderPage(1);
+    const p2 = pdf.renderPage(2);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    resolveRenderTask();
+    await p2; // el segundo render gana, el primero queda supersedeado
+    await expect(p1).resolves.toBe(false);
+    expect(canvas.style.opacity).toBe("1");
+  });
 
   it("libera inmediatamente un PDF en preparación cuando se aborta su solicitud", async () => {
     const stagedDocument = {

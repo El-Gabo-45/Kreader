@@ -118,30 +118,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     getPdfScale: getPdfPageScale,
   });
 
-  function createEpubStagingHost() {
-    const bounds = document.querySelector(".pdfviewer")?.getBoundingClientRect?.();
-    const width = Math.max(320, Math.round(bounds?.width || globalThis.innerWidth || 1024));
-    const height = Math.max(320, Math.round(bounds?.height || globalThis.innerHeight || 768));
-    const host = document.createElement("div");
-    host.className = "epub-viewer";
-    host.setAttribute("aria-hidden", "true");
-    host.inert = true;
-    host.style.cssText = [
-      "position:fixed",
-      "left:0",
-      "top:0",
-      `width:${width}px`,
-      `height:${height}px`,
-      "overflow:hidden",
-      "opacity:0",
-      "pointer-events:none",
-      "contain:layout paint",
-      "z-index:2147483647",
-    ].join(";");
-    document.body.appendChild(host);
-    return host;
-  }
-
   function destroyRendererSafely(renderer) {
     try {
       renderer?.destroy?.();
@@ -174,7 +150,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const url = URL.createObjectURL(file);
 
     let stagedApi = null;
-    let stagingHost = null;
     let committed = false;
     let lastLibraryTotal = null;
 
@@ -209,8 +184,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       if (committed) return;
       destroyRendererSafely(stagedApi);
       stagedApi = null;
-      stagingHost?.remove();
-      stagingHost = null;
       try {
         URL.revokeObjectURL(url);
       } catch {
@@ -220,9 +193,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
       if (docType === "epub") {
-        stagingHost = createEpubStagingHost();
+        // El EPUB debe inicializarse dentro de su contenedor visible: mover un
+        // <foliate-view> con su iframe ya cargado deja el paginador con ancho 0
+        // y la pantalla en negro hasta cambiar de página.
+        const epubContainer = document.getElementById("epub-viewer");
+        if (!epubContainer) throw new Error("No se encontró el contenedor del lector EPUB.");
+        showEpubMode(dom);
+
         const epub = await createEpubRenderer({
-          container: stagingHost,
+          container: epubContainer,
           file,
           signal: request.signal,
           initialLocation: savedProgress.cfi
@@ -270,16 +249,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           return false;
         }
 
-        // Publica el EPUB ya inicializado en una sola operación DOM. El libro
-        // anterior permanece visible hasta este punto.
-        const epubContainer = document.getElementById("epub-viewer");
-        if (!epubContainer) throw new Error("No se encontró el contenedor del lector EPUB.");
-        epubContainer.replaceChildren(epub.view);
-        stagingHost.remove();
-        stagingHost = null;
         commitDocument(epub);
         replacePdfAnnotations([]);
-        showEpubMode(dom);
 
         const page = epub.getCurrentPage?.() ?? savedProgress.page;
         saveReadingProgress(file, "epub", {
@@ -421,7 +392,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       else if (!silent) alert(t("main.loadError", { detail: err.message }));
       return false;
     } finally {
-      stagingHost?.remove();
       if (isCurrentRequest()) fileInput.value = "";
       request.finish();
     }
