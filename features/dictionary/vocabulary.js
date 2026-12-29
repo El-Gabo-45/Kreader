@@ -1,0 +1,172 @@
+import { applyIcons } from "../../shared/dom/iconLoader.js";
+import { onLocaleChanged, t } from "../../shared/i18n/index.js";
+import { el } from "./dictionaryDom.js";
+
+export const VOCABULARY_KEY = "kreader:vocabulary-v1";
+
+export function loadWords(storage = localStorage) {
+  try {
+    const list = JSON.parse(storage.getItem(VOCABULARY_KEY));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWords(list, storage = localStorage) {
+  try {
+    storage.setItem(VOCABULARY_KEY, JSON.stringify(list));
+  } catch {
+    // Almacenamiento lleno o bloqueado.
+  }
+}
+
+/** Añade una consulta; repetir la palabra la devuelve a "aprendiendo". */
+export function addWord({ word, usage = "", book = "" }, storage = localStorage) {
+  const clean = String(word ?? "").trim();
+  if (!clean || clean.length > 60) return;
+  const same = (item) => item.word.toLowerCase() === clean.toLowerCase();
+  const list = loadWords(storage);
+  const old = list.find(same);
+  const item = {
+    word: clean,
+    usage: usage || old?.usage || "",
+    book: usage ? book : (old?.book ?? book),
+    mastered: false,
+  };
+  saveWords([item, ...list.filter((entry) => !same(entry))].slice(0, 2000), storage);
+}
+
+export function initVocabulary({ anchor, onDefine }) {
+  const panel = el("section", "vocab");
+  panel.setAttribute("role", "dialog");
+  panel.hidden = true;
+  document.body.append(panel);
+  let mastered = false;
+  let book = "";
+  let card = null; // índice de la tarjeta, o null en la lista
+
+  const button = (label, onClick, pressed) => {
+    const node = el("button", "settings-button settings-button--small", label);
+    node.type = "button";
+    if (pressed !== undefined) node.setAttribute("aria-pressed", String(pressed));
+    node.addEventListener("click", (event) => {
+      event.stopPropagation();
+      onClick();
+    });
+    return node;
+  };
+
+  const change = (word, patch) => {
+    const list = loadWords();
+    saveWords(
+      patch
+        ? list.map((i) => (i.word === word ? { ...i, ...patch } : i))
+        : list.filter((i) => i.word !== word),
+    );
+    render();
+  };
+
+  function wordBlock(item) {
+    const block = el("article", "vocab__item");
+    block.append(el("h3", "", item.word));
+    if (item.usage) block.append(el("p", "", item.usage));
+    if (item.book) block.append(el("small", "", item.book));
+    const actions = el("div", "vocab__row");
+    actions.append(
+      button(t("vocab.define"), () => onDefine(item.word)),
+      button(t(item.mastered ? "vocab.relearn" : "vocab.master"), () =>
+        change(item.word, { mastered: !item.mastered }),
+      ),
+      button(t("vocab.remove"), () => change(item.word)),
+    );
+    block.append(actions);
+    return block;
+  }
+
+  function render() {
+    const all = loadWords();
+    const list = all.filter((i) => i.mastered === mastered && (!book || i.book === book));
+    const count = (value) => all.filter((i) => i.mastered === value).length;
+    const header = el("div", "vocab__row");
+    header.append(el("h2", "", t("vocab.title")));
+    const closeBtn = el("button", "settings-icon-button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", t("vocab.close"));
+    closeBtn.setAttribute("title", t("vocab.close"));
+    const icon = el("span", "", "");
+    icon.setAttribute("data-icon", "close");
+    closeBtn.append(icon);
+    closeBtn.addEventListener("click", close);
+    header.append(closeBtn);
+    const tabs = el("div", "vocab__row");
+    for (const value of [false, true]) {
+      const label = `${t(value ? "vocab.mastered" : "vocab.learning")} (${count(value)})`;
+      const show = () => {
+        mastered = value;
+        card = null;
+        render();
+      };
+      tabs.append(button(label, show, mastered === value));
+    }
+    const select = el("select", "settings-select");
+    select.setAttribute("aria-label", t("vocab.book"));
+    for (const name of ["", ...new Set(all.map((i) => i.book).filter(Boolean))]) {
+      select.append(new Option(name || t("vocab.allBooks"), name, false, name === book));
+    }
+    select.addEventListener("change", () => {
+      book = select.value;
+      card = null;
+      render();
+    });
+    panel.setAttribute("aria-label", t("vocab.title"));
+    panel.replaceChildren(header, tabs, select);
+    void applyIcons(panel).catch(() => {});
+    if (!list.length) return panel.append(el("p", "", t("vocab.empty")));
+    if (card === null) {
+      panel.append(
+        button(t("vocab.flashcards"), () => {
+          card = 0;
+          render();
+        }),
+        ...list.map(wordBlock),
+      );
+      return;
+    }
+    card = (card + list.length) % list.length;
+    const move = (step) => () => {
+      card += step;
+      render();
+    };
+    const nav = el("div", "vocab__row");
+    nav.append(
+      button(t("vocab.previous"), move(-1)),
+      el("span", "", `${card + 1} / ${list.length}`),
+      button(t("vocab.next"), move(1)),
+      button(t("vocab.list"), () => {
+        card = null;
+        render();
+      }),
+    );
+    panel.append(wordBlock(list[card]), nav);
+  }
+
+  function close() {
+    panel.hidden = true;
+  }
+
+  const opener = button(t("vocab.title"), () => {
+    panel.hidden = false;
+    card = null;
+    render();
+  });
+  anchor?.after(opener);
+  panel.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.key === "Escape") close();
+  });
+  onLocaleChanged(() => {
+    opener.textContent = t("vocab.title");
+    if (!panel.hidden) render();
+  });
+}

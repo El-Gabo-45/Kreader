@@ -21,6 +21,12 @@ import {
 import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationStore.js";
 import { initLibrary } from "./features/library/index.js";
 import { initDictionary } from "./features/dictionary/index.js";
+import { addWord, initVocabulary } from "./features/dictionary/vocabulary.js";
+import {
+  attachShortcutDocument,
+  getSelectionSentence,
+  initDictionaryShortcut,
+} from "./features/dictionary/dictionaryShortcut.js";
 import { initTts } from "./features/tts/index.js";
 import { initSettings } from "./features/settings/index.js";
 import { createOpdsService } from "./features/opds/opdsService.js";
@@ -97,7 +103,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   function lookupDictionaryFromSelection(text, anchorRect) {
     if (!dictionaryController) return;
     if (typeof dictionaryController.lookupPopup === "function") {
-      void dictionaryController.lookupPopup(text, { anchorRect });
+      const usage = getSelectionSentence(text.trim());
+      const book = document.querySelector(".toolbar__input--filename")?.value || "";
+      void dictionaryController.lookupPopup(text, { anchorRect }).then((result) => {
+        const found = result?.results?.length || result?.kanji?.length;
+        if (found && loadAppSettings().vocabularyEnabled) addWord({ word: text, usage, book });
+      });
       return;
     }
     void dictionaryController.lookup(text, { open: true });
@@ -442,6 +453,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const dictionary = initDictionary({ onSpeak: speakDictionaryTerm });
   dictionaryController = dictionary.controller;
+
+  initDictionaryShortcut(dictionaryController);
+  initVocabulary({
+    anchor: document.getElementById("dictionary-import-btn"),
+    onDefine: (word) => void dictionaryController.lookupPopup(word),
+  });
 
   const tts = initTts({ getRenderer: () => rendererProxy });
   ttsController = tts.controller;

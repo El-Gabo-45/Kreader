@@ -421,3 +421,11 @@
     transition: none;
   }
 }
+
+.settings-color-input {
+  color: transparent;
+}
+
+.clr-picker {
+  z-index: 10000;
+}

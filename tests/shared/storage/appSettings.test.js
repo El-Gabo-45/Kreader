@@ -90,7 +90,7 @@ describe("appSettings", () => {
     storage.setItem(APP_SETTINGS_KEY, "{roto");
     expect(loadAppSettings(storage)).toEqual(DEFAULT_APP_SETTINGS);
 
-    const saved = saveAppSettings(
+    const saved = updateAppSettings(
       {
         theme: "dark",
         accentColor: "ABC",
@@ -98,7 +98,7 @@ describe("appSettings", () => {
         epubFontSize: 20,
         syncEnabled: false,
       },
-      storage,
+      { storage },
     );
     expect(saved).toEqual({
       theme: "dark",
@@ -108,6 +108,8 @@ describe("appSettings", () => {
       syncEnabled: false,
       locale: "es",
       libraryName: "",
+      dictionaryShortcut: "Shift",
+      vocabularyEnabled: true,
     });
     expect(loadAppSettings(storage)).toEqual(saved);
 

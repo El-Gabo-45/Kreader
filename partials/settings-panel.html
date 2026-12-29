@@ -120,7 +120,8 @@
               <span data-i18n="settings.customColor">Color personalizado</span>
             </label>
             <input
-              type="color"
+              type="text"
+              readonly
               class="settings-color-input"
               id="settings-accent-input"
               value="#2f6feb"
@@ -141,6 +142,28 @@
         <h2 class="settings-card__title" id="settings-reading-title" data-i18n="settings.reading">
           Lectura
         </h2>
+        <div class="settings-field">
+          <span class="settings-field__label" data-i18n="vocab.shortcut"
+            >Atajo del diccionario</span
+          >
+          <div class="settings-actions">
+            <button type="button" class="settings-button" id="settings-shortcut-record"></button>
+            <button
+              type="button"
+              class="settings-button settings-button--small"
+              id="settings-shortcut-clear"
+            >
+              <span data-i18n="vocab.remove">Quitar</span>
+            </button>
+          </div>
+          <p class="settings-field__hint" data-i18n="vocab.shortcutHint">
+            Pulsa el botón y luego tu tecla o combinación.
+          </p>
+          <label class="settings-toggle">
+            <input type="checkbox" id="settings-vocab-enabled" checked />
+            <span data-i18n="vocab.enabled">Guardar consultas en el vocabulario</span>
+          </label>
+        </div>
         <div class="settings-field">
           <label class="settings-field__label" for="settings-pdf-scale">
             <span data-i18n="settings.pdfZoom">Zoom de documentos PDF</span>

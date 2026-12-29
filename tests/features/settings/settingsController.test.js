@@ -268,6 +268,8 @@ describe("settingsController", () => {
       syncEnabled: true,
       locale: "es",
       libraryName: "Mi biblioteca remota",
+      dictionaryShortcut: "Shift",
+      vocabularyEnabled: true,
     };
     controller.applyRemoteSettings(remote, { source: "broadcast", at: 900 });
     expect(loadAppSettings(storage)).toEqual(remote);
