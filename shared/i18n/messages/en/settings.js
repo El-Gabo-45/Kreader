@@ -1,5 +1,6 @@
 export default {
   "vocab.title": "Vocabulary",
+  "vocab.eyebrow": "My vocabulary",
   "vocab.shortcut": "Dictionary shortcut",
   "vocab.shortcutHint":
     "Press the button, then your key or combination. Esc cancels. The browser reserves some, such as Ctrl+W.",

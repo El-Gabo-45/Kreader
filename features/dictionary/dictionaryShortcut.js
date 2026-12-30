@@ -100,7 +100,6 @@ export function initDictionaryShortcut(controller) {
       if (button && !button.hidden) return button.click();
       const selection = findSelection();
       if (selection) void controller.lookupPopup(String(selection));
-      else void controller.open();
     },
   );
   docs.forEach(listen);

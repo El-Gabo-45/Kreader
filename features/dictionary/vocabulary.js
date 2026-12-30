@@ -88,8 +88,10 @@ export function initVocabulary({ anchor, onDefine }) {
     const all = loadWords();
     const list = all.filter((i) => i.mastered === mastered && (!book || i.book === book));
     const count = (value) => all.filter((i) => i.mastered === value).length;
-    const header = el("div", "vocab__row");
-    header.append(el("h2", "", t("vocab.title")));
+    const heading = el("div", "vocab__heading");
+    const eyebrow = el("span", "vocab__eyebrow", t("vocab.eyebrow"));
+    heading.append(eyebrow, el("h2", "vocab__title", t("vocab.title")));
+    const header = el("div", "vocab__header");
     const closeBtn = el("button", "settings-icon-button");
     closeBtn.type = "button";
     closeBtn.setAttribute("aria-label", t("vocab.close"));
@@ -98,7 +100,7 @@ export function initVocabulary({ anchor, onDefine }) {
     icon.setAttribute("data-icon", "close");
     closeBtn.append(icon);
     closeBtn.addEventListener("click", close);
-    header.append(closeBtn);
+    header.append(heading, closeBtn);
     const tabs = el("div", "vocab__row");
     for (const value of [false, true]) {
       const label = `${t(value ? "vocab.mastered" : "vocab.learning")} (${count(value)})`;
