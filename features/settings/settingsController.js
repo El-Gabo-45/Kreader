@@ -3,6 +3,8 @@
  * de letra EPUB, copias de seguridad locales y sincronización entre pestañas.
  */
 
+import { COLORIS_OPTIONS } from "../../shared/ui/colorisOptions.js";
+import { eventToShortcut, formatShortcut } from "../dictionary/dictionaryShortcut.js";
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import {
   ACCENT_PRESETS,
@@ -69,6 +71,9 @@ export function createSettingsController({
     accentSwatches: byId("settings-accent-swatches"),
     accentInput: byId("settings-accent-input"),
     accentReset: byId("settings-accent-reset"),
+    shortcutRecord: byId("settings-shortcut-record"),
+    shortcutClear: byId("settings-shortcut-clear"),
+    vocabEnabled: byId("settings-vocab-enabled"),
     pdfScale: byId("settings-pdf-scale"),
     pdfScaleOutput: byId("settings-pdf-scale-output"),
     epubFont: byId("settings-epub-font"),
@@ -147,6 +152,48 @@ export function createSettingsController({
     );
   }
 
+  let recording = false;
+  let pendingModifiers = "";
+
+  function renderShortcut() {
+    if (!elements.shortcutRecord) return;
+    elements.shortcutRecord.textContent = recording
+      ? t("vocab.pressKeys")
+      : formatShortcut(state.settings.dictionaryShortcut) || t("vocab.noShortcut");
+  }
+
+  function stopRecording(value) {
+    recording = false;
+    window.removeEventListener("keydown", onRecordKey, true);
+    window.removeEventListener("keyup", onRecordKey, true);
+    if (value !== undefined) {
+      updateAppSettings({ dictionaryShortcut: value }, { storage, source: "local" });
+    }
+    renderShortcut();
+  }
+
+  // Una tecla normal se guarda al pulsarla; solo modificadores, al soltarlos.
+  function onRecordKey(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === "keyup") {
+      if (pendingModifiers) stopRecording(pendingModifiers);
+      return;
+    }
+    if (event.key === "Escape") return stopRecording();
+    const { combo, modifierOnly } = eventToShortcut(event);
+    if (modifierOnly) pendingModifiers = combo;
+    else stopRecording(combo);
+  }
+
+  function onShortcutRecord() {
+    recording = true;
+    pendingModifiers = "";
+    window.addEventListener("keydown", onRecordKey, true);
+    window.addEventListener("keyup", onRecordKey, true);
+    renderShortcut();
+  }
+
   function createSwatches() {
     if (!elements.accentSwatches) return;
     elements.accentSwatches.replaceChildren();
@@ -173,7 +220,10 @@ export function createSettingsController({
     if (elements.localeSelect) elements.localeSelect.value = state.settings.locale;
     if (elements.accentInput) {
       elements.accentInput.value = state.settings.accentColor || "#2f6feb";
+      elements.accentInput.style.backgroundColor = elements.accentInput.value;
     }
+    if (!recording) renderShortcut();
+    if (elements.vocabEnabled) elements.vocabEnabled.checked = state.settings.vocabularyEnabled;
     for (const button of swatchButtons) {
       const active = button.dataset.accent === state.settings.accentColor;
       button.setAttribute("aria-pressed", active ? "true" : "false");
@@ -300,6 +350,7 @@ export function createSettingsController({
 
   function close() {
     if (!state.open) return;
+    if (recording) stopRecording();
     state.open = false;
     root.hidden = true;
     toggleButton?.setAttribute("aria-expanded", "false");
@@ -326,7 +377,8 @@ export function createSettingsController({
     if (!state.open) return;
     const target = event.target;
     if (!target || typeof target.closest !== "function") return;
-    if (root.contains(target) || toggleButton?.contains?.(target)) return;
+    if (target.closest(".clr-picker") || root.contains(target) || toggleButton?.contains?.(target))
+      return;
     close();
   }
 
@@ -414,6 +466,17 @@ export function createSettingsController({
   elements.accentInput?.addEventListener("input", onAccentInput);
   elements.accentInput?.addEventListener("change", onAccentInput);
   elements.accentReset?.addEventListener("click", onAccentReset);
+  if (typeof window.Coloris === "function") {
+    window.Coloris({ ...COLORIS_OPTIONS, el: "#settings-accent-input" });
+  }
+  elements.shortcutRecord?.addEventListener("click", onShortcutRecord);
+  elements.shortcutClear?.addEventListener("click", () => stopRecording(""));
+  elements.vocabEnabled?.addEventListener("change", () =>
+    updateAppSettings(
+      { vocabularyEnabled: elements.vocabEnabled.checked },
+      { storage, source: "local" },
+    ),
+  );
   elements.pdfScale?.addEventListener("input", onPdfScaleInput);
   elements.epubFont?.addEventListener("input", onEpubFontInput);
   elements.libraryName?.addEventListener("change", onLibraryNameChange);

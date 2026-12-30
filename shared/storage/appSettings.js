@@ -45,6 +45,8 @@ export const DEFAULT_APP_SETTINGS = Object.freeze({
   syncEnabled: true,
   locale: DEFAULT_LOCALE,
   libraryName: DEFAULT_LIBRARY_NAME,
+  dictionaryShortcut: "Shift",
+  vocabularyEnabled: true,
 });
 
 function getDefaultStorage() {
@@ -116,6 +118,9 @@ export function normalizeAppSettings(raw) {
     syncEnabled: source.syncEnabled === undefined ? true : Boolean(source.syncEnabled),
     locale: normalizeLocale(source.locale),
     libraryName: normalizeLibraryName(source.libraryName),
+    dictionaryShortcut:
+      typeof source.dictionaryShortcut === "string" ? source.dictionaryShortcut.slice(0, 40) : "Shift",
+    vocabularyEnabled: source.vocabularyEnabled !== false,
   };
 }
 

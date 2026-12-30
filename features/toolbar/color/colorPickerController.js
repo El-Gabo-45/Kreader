@@ -1,3 +1,4 @@
+import { COLORIS_OPTIONS } from "../../../shared/ui/colorisOptions.js";
 import { setColor } from "../../../shared/state/viewerState.js";
 import {
   mapInputsToContainers,
@@ -32,15 +33,7 @@ export function createColorPickerController({ inputs }) {
     if (typeof Coloris !== "function") return;
     Coloris({
       el: ".toolbar__popup__customcolor-input",
-      theme: "pill",
-      themeMode: "light",
-      alpha: false,
-      wrap: false,
-      format: "hex",
-      formatToggle: false,
-      clearButton: false,
-      closeButton: true,
-      closeLabel: "OK",
+      ...COLORIS_OPTIONS,
       defaultColor: DEFAULT_COLOR,
       onChange: handleColorChange,
     });
@@ -52,6 +45,8 @@ export function createColorPickerController({ inputs }) {
   }
 
   function handleColorChange(color, input) {
+    // Coloris usa un onChange global: ignorar el selector de acento.
+    if (input?.id === "settings-accent-input") return;
     pendingColor = color;
     applyInputColor(input, color);
     setColor(color);

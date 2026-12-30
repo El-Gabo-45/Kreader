@@ -1,4 +1,26 @@
 export default {
+  "vocab.title": "Vocabulario",
+  "vocab.shortcut": "Atajo del diccionario",
+  "vocab.shortcutHint":
+    "Pulsa el botón y luego tu tecla o combinación. Esc cancela. El navegador se reserva algunas, como Ctrl+W.",
+  "vocab.pressKeys": "Pulsa las teclas…",
+  "vocab.noShortcut": "Sin atajo",
+  "vocab.enabled": "Guardar consultas en el vocabulario",
+  "vocab.remove": "Quitar",
+  "vocab.define": "Ver definición",
+  "vocab.master": "Marcar como dominada",
+  "vocab.relearn": "Volver a aprender",
+  "vocab.learning": "Aprendiendo",
+  "vocab.mastered": "Dominadas",
+  "vocab.book": "Libro",
+  "vocab.allBooks": "Todos los libros",
+  "vocab.empty": "No hay palabras aquí. Consulta una al leer para añadirla.",
+  "vocab.flashcards": "Tarjetas",
+  "vocab.previous": "Anterior",
+  "vocab.next": "Siguiente",
+  "vocab.list": "Ver lista",
+  "vocab.close": "Cerrar",
+
   "settings.eyebrow": "Personalización local",
   "settings.title": "Ajustes",
   "settings.summary":

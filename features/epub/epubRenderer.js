@@ -1,3 +1,4 @@
+import { attachShortcutDocument } from "../dictionary/dictionaryShortcut.js";
 import "foliate-js/view.js";
 import { installIframeSandboxFix } from "../../shared/dom/iframeSandboxFix.js";
 import { t } from "../../shared/i18n/index.js";
@@ -185,6 +186,7 @@ export async function createEpubRenderer({
     if (destroyed) return;
     const doc = event?.detail?.doc;
     if (doc) applyReadingDirection(doc);
+    attachShortcutDocument(doc);
   }
 
   function handleRelocate(event) {

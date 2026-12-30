@@ -1,4 +1,26 @@
 export default {
+  "vocab.title": "Vocabulary",
+  "vocab.shortcut": "Dictionary shortcut",
+  "vocab.shortcutHint":
+    "Press the button, then your key or combination. Esc cancels. The browser reserves some, such as Ctrl+W.",
+  "vocab.pressKeys": "Press keys…",
+  "vocab.noShortcut": "No shortcut",
+  "vocab.enabled": "Save lookups to vocabulary",
+  "vocab.remove": "Remove",
+  "vocab.define": "See definition",
+  "vocab.master": "Mark as mastered",
+  "vocab.relearn": "Learn again",
+  "vocab.learning": "Learning",
+  "vocab.mastered": "Mastered",
+  "vocab.book": "Book",
+  "vocab.allBooks": "All books",
+  "vocab.empty": "No words here. Look one up while reading to add it.",
+  "vocab.flashcards": "Flashcards",
+  "vocab.previous": "Previous",
+  "vocab.next": "Next",
+  "vocab.list": "Show list",
+  "vocab.close": "Close",
+
   "settings.eyebrow": "Local customization",
   "settings.title": "Settings",
   "settings.summary":
