@@ -5,8 +5,9 @@
  */
 
 import { t } from "../../shared/i18n/index.js";
+import { buildEntrySearchKeys, rankEntryKeys } from "./dictionaryModel.js";
 
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAMES = ["dictionaries", "entries", "kanji"];
 const KEY_PATHS = {
   dictionaries: "id",
@@ -39,6 +40,33 @@ function requestToPromise(request) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error(t("dictionary.indexedDbError")));
   });
+}
+
+function entryFoldKeys(entry) {
+  if (typeof entry?.foldTerm === "string" && entry.foldTerm) {
+    return {
+      term: entry.foldTerm,
+      reading:
+        typeof entry.foldReading === "string" && entry.foldReading
+          ? entry.foldReading
+          : entry.foldTerm,
+    };
+  }
+  const keys = buildEntrySearchKeys(entry);
+  return {
+    term: keys.foldTerm || "",
+    reading: keys.foldReading || keys.foldTerm || "",
+  };
+}
+
+function dedupeEntries(lists) {
+  const unique = new Map();
+  for (const list of lists) {
+    for (const entry of Array.isArray(list) ? list : []) {
+      if (entry?.id !== undefined && !unique.has(entry.id)) unique.set(entry.id, entry);
+    }
+  }
+  return Array.from(unique.values());
 }
 
 function transactionDone(transaction) {
@@ -91,6 +119,27 @@ export function createDictionaryStore({
               }
             }
           }
+          const transaction = request.transaction;
+          if (transaction) {
+            const entries = transaction.objectStore("entries");
+            const entryIndexes = [
+              ["dictionaryTerm", ["dictionaryId", "term"]],
+              ["dictionaryReading", ["dictionaryId", "reading"]],
+              ["dictionaryFoldTerm", ["dictionaryId", "foldTerm"]],
+              ["dictionaryFoldReading", ["dictionaryId", "foldReading"]],
+            ];
+            for (const [name, keyPath] of entryIndexes) {
+              if (!entries.indexNames.contains(name)) {
+                entries.createIndex(name, keyPath, { unique: false });
+              }
+            }
+            const kanji = transaction.objectStore("kanji");
+            if (!kanji.indexNames.contains("dictionaryCharacter")) {
+              kanji.createIndex("dictionaryCharacter", ["dictionaryId", "character"], {
+                unique: false,
+              });
+            }
+          }
         };
         request.onsuccess = () => {
           database = request.result;
@@ -129,6 +178,65 @@ export function createDictionaryStore({
     for (const [key, value] of memory[storeName]) {
       if (value.dictionaryId === dictionaryId) memory[storeName].delete(key);
     }
+  }
+
+  function memoryEntriesFor(dictionaryId) {
+    return dictionaryEntries(dictionaryId);
+  }
+
+  function memoryEntriesByExactTerms(dictionaryId, terms) {
+    const wanted = new Set(
+      Array.from(terms || [])
+        .map((term) => String(term))
+        .filter(Boolean),
+    );
+    if (wanted.size === 0) return [];
+    const output = [];
+    for (const entry of memoryEntriesFor(dictionaryId)) {
+      if (
+        wanted.has(String(entry.term || "")) ||
+        (entry.reading && wanted.has(String(entry.reading)))
+      ) {
+        output.push(entry);
+      }
+    }
+    return output;
+  }
+
+  function memoryEntriesByFolded(dictionaryId, predicate) {
+    const output = [];
+    for (const entry of memoryEntriesFor(dictionaryId)) {
+      const folded = entryFoldKeys(entry);
+      if (predicate(folded)) output.push(entry);
+    }
+    return output;
+  }
+
+  function entryWithSearchKeys(entry) {
+    const searchKeys = buildEntrySearchKeys(entry);
+    const updated = { ...entry, foldTerm: searchKeys.foldTerm };
+    if (searchKeys.foldReading && searchKeys.foldReading !== searchKeys.foldTerm) {
+      updated.foldReading = searchKeys.foldReading;
+    } else {
+      delete updated.foldReading;
+    }
+    return updated;
+  }
+
+  function needsSearchKeys(entry) {
+    if (!entry || typeof entry.foldTerm !== "string" || !entry.foldTerm) return true;
+    const keys = buildEntrySearchKeys(entry);
+    return (
+      keys.foldTerm !== entry.foldTerm ||
+      (Boolean(keys.foldReading) &&
+        keys.foldReading !== keys.foldTerm &&
+        keys.foldReading !== entry.foldReading)
+    );
+  }
+
+  async function yieldToStoreTurn() {
+    if (typeof globalThis.scheduler?.yield === "function") return globalThis.scheduler.yield();
+    return new Promise((resolve) => setTimeout(resolve, 0));
   }
 
   return {
@@ -196,6 +304,212 @@ export function createDictionaryStore({
       const index = transaction.objectStore("kanji").index("dictionaryId");
       const result = await requestToPromise(index.getAll(dictionaryId));
       return Array.isArray(result) ? result : [];
+    },
+
+    async getEntriesByExactTerms(dictionaryId, terms = []) {
+      const db = await getDatabase();
+      if (!db) return memoryEntriesByExactTerms(dictionaryId, terms);
+      const uniqueTerms = Array.from(
+        new Set(
+          Array.from(terms || [])
+            .map((term) => String(term))
+            .filter(Boolean),
+        ),
+      );
+      if (uniqueTerms.length === 0) return [];
+      const transaction = db.transaction("entries", "readonly");
+      const store = transaction.objectStore("entries");
+      const termIndex = store.index("dictionaryTerm");
+      const readingIndex = store.index("dictionaryReading");
+      const requests = [];
+      for (const term of uniqueTerms) {
+        const key = [dictionaryId, term];
+        requests.push(requestToPromise(termIndex.getAll(key)));
+        requests.push(requestToPromise(readingIndex.getAll(key)));
+      }
+      return dedupeEntries(await Promise.all(requests));
+    },
+
+    async getEntriesByFoldedPrefix(dictionaryId, prefix = "") {
+      const normalized = String(prefix || "");
+      if (!normalized) return [];
+      const db = await getDatabase();
+      if (!db) {
+        return memoryEntriesByFolded(dictionaryId, (folded) =>
+          folded.term.startsWith(normalized) || folded.reading.startsWith(normalized),
+        );
+      }
+      const Range = globalThis.IDBKeyRange;
+      if (!Range) return [];
+      const range = Range.bound(
+        [dictionaryId, normalized],
+        [dictionaryId, `${normalized}\uffff`],
+      );
+      const transaction = db.transaction("entries", "readonly");
+      const store = transaction.objectStore("entries");
+      const results = await Promise.all([
+        requestToPromise(store.index("dictionaryFoldTerm").getAll(range)),
+        requestToPromise(store.index("dictionaryFoldReading").getAll(range)),
+      ]);
+      return dedupeEntries(results);
+    },
+
+    async getEntriesByFoldedContains(dictionaryId, substring = "") {
+      const needle = String(substring || "");
+      if (!needle) return [];
+      const db = await getDatabase();
+      if (!db) {
+        return memoryEntriesByFolded(
+          dictionaryId,
+          (folded) => folded.term.includes(needle) || folded.reading.includes(needle),
+        );
+      }
+      const Range = globalThis.IDBKeyRange;
+      if (!Range) return [];
+      const range = Range.bound([dictionaryId], [dictionaryId, []], false, true);
+      const transaction = db.transaction("entries", "readonly");
+      const store = transaction.objectStore("entries");
+      const primaryKeys = new Set();
+      const scan = (indexName) =>
+        new Promise((resolve, reject) => {
+          const request = store.index(indexName).openKeyCursor(range);
+          request.onerror = () =>
+            reject(request.error || new Error(t("dictionary.indexedDbError")));
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) {
+              resolve();
+              return;
+            }
+            const key = Array.isArray(cursor.key) ? cursor.key[1] : cursor.key;
+            if (typeof key === "string" && key.includes(needle)) {
+              primaryKeys.add(cursor.primaryKey);
+            }
+            cursor.continue();
+          };
+        });
+      await Promise.all([scan("dictionaryFoldTerm"), scan("dictionaryFoldReading")]);
+      if (primaryKeys.size === 0) return [];
+      const readTransaction = db.transaction("entries", "readonly");
+      const readStore = readTransaction.objectStore("entries");
+      const entries = await Promise.all(
+        Array.from(primaryKeys).map((key) => requestToPromise(readStore.get(key))),
+      );
+      return entries.filter(Boolean);
+    },
+
+    async getKanjiByCharacters(dictionaryId, characters = []) {
+      const wanted = new Set(
+        Array.from(characters || [])
+          .map((character) => String(character))
+          .filter(Boolean),
+      );
+      if (wanted.size === 0) return [];
+      const db = await getDatabase();
+      if (!db) {
+        return dictionaryKanji(dictionaryId).filter((entry) =>
+          wanted.has(String(entry.character || "")),
+        );
+      }
+      const transaction = db.transaction("kanji", "readonly");
+      const index = transaction.objectStore("kanji").index("dictionaryCharacter");
+      const requests = Array.from(wanted).map((character) =>
+        requestToPromise(index.getAll([dictionaryId, character])),
+      );
+      return dedupeEntries(await Promise.all(requests));
+    },
+
+    async getEntriesByLegacyQuery(dictionaryId, queryObj) {
+      if (!queryObj?.folded) return [];
+      const db = await getDatabase();
+      if (!db) {
+        const output = [];
+        for (const entry of memoryEntriesFor(dictionaryId)) {
+          const rank = rankEntryKeys(buildEntrySearchKeys(entry), queryObj);
+          if (rank !== null) output.push({ entry, rank });
+        }
+        return output;
+      }
+      const Range = globalThis.IDBKeyRange;
+      if (!Range) return [];
+      const transaction = db.transaction("entries", "readonly");
+      const store = transaction.objectStore("entries");
+      const range = Range.bound(`${dictionaryId}:`, `${dictionaryId}:\uffff`);
+      return new Promise((resolve, reject) => {
+        const output = [];
+        const request = store.openCursor(range);
+        request.onerror = () =>
+          reject(request.error || new Error(t("dictionary.indexedDbError")));
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) {
+            resolve(output);
+            return;
+          }
+          const entry = cursor.value;
+          const rank = rankEntryKeys(buildEntrySearchKeys(entry), queryObj);
+          if (rank !== null) output.push({ entry, rank });
+          cursor.continue();
+        };
+      });
+    },
+
+    async rebuildSearchIndex(dictionaryId, { chunkSize = 1000 } = {}) {
+      if (!dictionaryId) return 0;
+      const db = await getDatabase();
+      if (!db) {
+        let updated = 0;
+        for (const [key, entry] of memory.entries) {
+          if (entry.dictionaryId !== dictionaryId) continue;
+          if (!needsSearchKeys(entry)) continue;
+          memory.entries.set(key, entryWithSearchKeys(entry));
+          updated += 1;
+        }
+        return updated;
+      }
+      const Range = globalThis.IDBKeyRange;
+      if (!Range) return 0;
+      const safeChunk = Math.max(100, Math.min(5000, Number(chunkSize) || 1000));
+      const lowerKey = `${dictionaryId}:`;
+      const upperKey = `${dictionaryId}:\uffff`;
+      let lastKey = null;
+      let updated = 0;
+      for (;;) {
+        const transaction = db.transaction("entries", "readwrite");
+        const store = transaction.objectStore("entries");
+        const range = lastKey
+          ? Range.bound(lastKey, upperKey, true, false)
+          : Range.bound(lowerKey, upperKey);
+        let processed = 0;
+        let nextKey = null;
+        let changedInChunk = 0;
+        await new Promise((resolve, reject) => {
+          const request = store.openCursor(range);
+          request.onerror = () =>
+            reject(request.error || new Error(t("dictionary.indexedDbError")));
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor || processed >= safeChunk) {
+              resolve();
+              return;
+            }
+            const entry = cursor.value;
+            if (needsSearchKeys(entry)) {
+              cursor.update(entryWithSearchKeys(entry));
+              changedInChunk += 1;
+            }
+            nextKey = cursor.primaryKey;
+            processed += 1;
+            cursor.continue();
+          };
+        });
+        await transactionDone(transaction);
+        updated += changedInChunk;
+        lastKey = nextKey;
+        if (processed < safeChunk || !lastKey) break;
+        await yieldToStoreTurn();
+      }
+      return updated;
     },
 
     async deleteDictionary(id) {

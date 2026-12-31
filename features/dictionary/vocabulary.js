@@ -1,5 +1,6 @@
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { onLocaleChanged, t } from "../../shared/i18n/index.js";
+import { loadAppSettings } from "../../shared/storage/appSettings.js";
 import { el } from "./dictionaryDom.js";
 
 export const VOCABULARY_KEY = "kreader:vocabulary-v1";
@@ -22,6 +23,25 @@ function saveWords(list, storage = localStorage) {
 }
 
 /** Añade una consulta; repetir la palabra la devuelve a "aprendiendo". */
+/**
+ * Guarda una palabra revisada en el diccionario solo si la consulta encontró
+ * algún término o kanji y el vocabulario está activado. Usa el término
+ * resuelto (`matchedQuery`) para que los prefijos japoneses se guarden
+ * recortados (p. ej. «仕事» en lugar de «仕事が休みでも»).
+ */
+export function recordLookupWord(
+  result,
+  { fallbackText = "", usage = "", book = "" } = {},
+  storage = localStorage,
+) {
+  const found = Boolean(result?.results?.length || result?.kanji?.length);
+  if (!found || !loadAppSettings().vocabularyEnabled) return false;
+  const word = String(result?.matchedQuery || result?.query || fallbackText || "").trim();
+  if (!word) return false;
+  addWord({ word, usage, book }, storage);
+  return true;
+}
+
 export function addWord({ word, usage = "", book = "" }, storage = localStorage) {
   const clean = String(word ?? "").trim();
   if (!clean || clean.length > 60) return;

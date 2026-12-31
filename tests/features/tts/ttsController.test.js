@@ -1565,4 +1565,138 @@ describe("ttsController", () => {
     expect(speakPending[0].text).not.toContain("otra página");
     controller.stop();
   });
+
+  it("detecta automáticamente el idioma del texto y elige la voz Piper adecuada", async () => {
+    const workerClient = makeWorkerClient();
+    ctx = setup({ workerClient });
+    const { controller } = ctx;
+
+    expect(await controller.speakTerm("Hello, how are you?")).toBe(true);
+    await flush();
+    expect(controller.getState()).toMatchObject({
+      detectedLanguage: "en-US",
+      settings: { voiceId: "es-ES-davefx-medium" },
+    });
+    expect(workerClient.initializeVoice.mock.calls[0][0]).toMatchObject({
+      language: "en-US",
+    });
+    expect(workerClient.synthesize.mock.calls[0][0]).toMatchObject({
+      text: "Hello, how are you?",
+    });
+    controller.stop({ silent: true });
+
+    expect(await controller.speakTerm("こんにちは")).toBe(true);
+    await flush();
+    expect(controller.getState().detectedLanguage).toBe("ja-JP");
+    expect(workerClient.initializeVoice.mock.calls[1][0]).toMatchObject({
+      language: "ja-JP",
+    });
+    controller.stop({ silent: true });
+  });
+
+  it("detecta el idioma también con la voz del sistema sin depender del idioma elegido", async () => {
+    const systemSpeaker = makeSystemSpeaker();
+    ctx = setup({ systemSpeaker });
+    const { controller } = ctx;
+    controller.setEngine("system");
+    controller.setSystemVoice("es");
+
+    expect(await controller.speakTerm("This is an English sentence.")).toBe(true);
+    await flush();
+    expect(systemSpeaker.speak.mock.calls[0][1]).toMatchObject({
+      language: "en-US",
+      voice: expect.objectContaining({ voiceURI: "en" }),
+    });
+    expect(controller.getState().detectedLanguage).toBe("en-US");
+    controller.stop({ silent: true });
+  });
+
+  it("usa la voz del sistema correspondiente al idioma detectado de un documento", async () => {
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(async () => "ended"),
+      voices: [
+        ...SYSTEM_VOICES,
+        { name: "Français", lang: "fr-FR", voiceURI: "fr" },
+      ],
+    });
+    ctx = setup({
+      renderer: makePdfRenderer("Bonjour, comment allez-vous ?"),
+      systemSpeaker,
+      splitText: splitTtsText,
+    });
+    const { controller } = ctx;
+    controller.setEngine("system");
+
+    expect(await controller.play()).toBe(true);
+    await flush();
+    expect(controller.getState()).toMatchObject({
+      detectedLanguage: "fr-FR",
+      source: { kind: "document" },
+    });
+    expect(systemSpeaker.speak.mock.calls[0][1]).toMatchObject({
+      language: "fr-FR",
+      voice: expect.objectContaining({ voiceURI: "fr" }),
+    });
+    controller.stop({ silent: true });
+  });
+
+  it("usa la voz manual si el idioma detectado no tiene voz del sistema instalada", async () => {
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(async () => "ended"),
+    });
+    ctx = setup({
+      renderer: makePdfRenderer("Bonjour, comment allez-vous ?"),
+      systemSpeaker,
+      splitText: splitTtsText,
+    });
+    const { controller } = ctx;
+    controller.setEngine("system");
+    controller.setSystemVoice("es");
+
+    expect(await controller.play()).toBe(true);
+    await flush();
+    expect(systemSpeaker.speak.mock.calls[0][1]).toMatchObject({
+      language: "es-ES",
+      voice: expect.objectContaining({ voiceURI: "es" }),
+    });
+    expect(controller.getState().status?.type).not.toBe("error");
+    controller.stop({ silent: true });
+  });
+
+  it("no envía un idioma detectado sin voces instaladas al sistema", async () => {
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(async () => "ended"),
+      voices: [],
+    });
+    ctx = setup({ systemSpeaker });
+    const { controller } = ctx;
+    controller.setEngine("system");
+
+    expect(await controller.speakTerm("Hello, how are you?")).toBe(true);
+    await flush();
+    expect(systemSpeaker.speak.mock.calls[0][1]).toMatchObject({
+      language: "es-ES",
+      voice: null,
+    });
+    controller.stop({ silent: true });
+  });
+
+  it("reintenta con la voz manual si el sistema rechaza la voz del idioma detectado", async () => {
+    const speakImpl = vi
+      .fn()
+      .mockResolvedValueOnce("error")
+      .mockResolvedValue("ended");
+    const systemSpeaker = makeSystemSpeaker({ speakImpl });
+    ctx = setup({ systemSpeaker });
+    const { controller } = ctx;
+    controller.setEngine("system");
+
+    expect(await controller.speakTerm("This is an English sentence.")).toBe(true);
+    await flush();
+    expect(speakImpl).toHaveBeenCalledTimes(2);
+    expect(speakImpl.mock.calls[0][1]).toMatchObject({ language: "en-US" });
+    expect(speakImpl.mock.calls[1][1]).toMatchObject({ language: "es-ES" });
+    expect(controller.getState().status?.type).not.toBe("error");
+  });
+
 });

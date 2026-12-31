@@ -20,10 +20,9 @@ import {
 } from "./shared/storage/readingProgress.js";
 import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationStore.js";
 import { initLibrary } from "./features/library/index.js";
-import { initDictionary } from "./features/dictionary/index.js";
-import { addWord, initVocabulary } from "./features/dictionary/vocabulary.js";
+import { initDictionary, scheduleDictionaryPrewarm } from "./features/dictionary/index.js";
+import { initVocabulary, recordLookupWord } from "./features/dictionary/vocabulary.js";
 import {
-  attachShortcutDocument,
   getSelectionSentence,
   initDictionaryShortcut,
 } from "./features/dictionary/dictionaryShortcut.js";
@@ -105,10 +104,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (typeof dictionaryController.lookupPopup === "function") {
       const usage = getSelectionSentence(text.trim());
       const book = document.querySelector(".toolbar__input--filename")?.value || "";
-      void dictionaryController.lookupPopup(text, { anchorRect }).then((result) => {
-        const found = result?.results?.length || result?.kanji?.length;
-        if (found && loadAppSettings().vocabularyEnabled) addWord({ word: text, usage, book });
-      });
+      void dictionaryController
+        .lookupPopup(text, { anchorRect })
+        .then((result) => {
+          recordLookupWord(result, { fallbackText: text, usage, book });
+        })
+        .catch(() => {});
       return;
     }
     void dictionaryController.lookup(text, { open: true });
@@ -516,4 +517,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     openLibrary: () => libraryController.open(),
     isManualOpen: () => manualOpenRequested,
   });
+
+  // La precarga de diccionarios nunca debe retrasar el primer pintado.
+  scheduleDictionaryPrewarm(dictionary.service);
 });

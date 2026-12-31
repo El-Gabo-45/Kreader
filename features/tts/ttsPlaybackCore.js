@@ -4,6 +4,7 @@
  */
 
 import { isEpubRenderer } from "./ttsExtractor.js";
+import { detectTtsLanguage } from "./ttsLanguage.js";
 import {
   advanceRendererPage,
   createNarrationChunk,
@@ -21,8 +22,9 @@ export function createTtsPlaybackCore({
   workerClient,
   voiceCache,
   getRenderer,
-  currentVoice,
+  voiceForLanguage,
   currentLanguage,
+  resolveSystemSpeech,
   resolveSystemVoice,
   currentMode,
   splitChunkText,
@@ -102,6 +104,7 @@ export function createTtsPlaybackCore({
     state.chunk = null;
     state.continuous = false;
     state.activeEngine = null;
+    state.chunkLanguage = null;
     setStatus("error", message);
     syncUi();
   }
@@ -181,15 +184,21 @@ export function createTtsPlaybackCore({
     return false;
   }
 
+  function detectLanguage(text, fallback = "") {
+    return detectTtsLanguage(text, {
+      fallback: fallback || state.chunkLanguage || state.language || currentLanguage(),
+    });
+  }
+
   async function runSession(token) {
     let audioRequests = new Map();
     let activeChunk = state.chunk;
-    const requestAudio = (index) => {
+    const requestAudio = (index, voice) => {
       if (audioRequests.has(index)) return audioRequests.get(index);
       const promise = workerClient.synthesize({
         text: state.fragments[index],
         speed: state.settings.speed,
-        speakerId: Number(currentVoice()?.defaultSpeaker) || 0,
+        speakerId: Number(voice?.defaultSpeaker) || 0,
       });
       audioRequests.set(index, promise);
       return promise;
@@ -201,6 +210,8 @@ export function createTtsPlaybackCore({
 
       if (state.chunk !== activeChunk) {
         activeChunk = state.chunk;
+        state.chunkLanguage = detectLanguage(state.chunk?.text || "", currentLanguage());
+        state.language = state.chunkLanguage;
         audioRequests = new Map();
       }
 
@@ -209,6 +220,8 @@ export function createTtsPlaybackCore({
         if (token !== state.sessionToken) return;
         if (!advanced) break;
         activeChunk = state.chunk;
+        state.chunkLanguage = detectLanguage(state.chunk?.text || "", currentLanguage());
+        state.language = state.chunkLanguage;
         audioRequests = new Map();
         continue;
       }
@@ -216,6 +229,9 @@ export function createTtsPlaybackCore({
       const index = state.fragmentIndex;
       const text = state.fragments[index];
       const total = state.fragments.length;
+      const language = detectLanguage(text);
+      const voice = voiceForLanguage(language);
+      state.language = language;
 
       if (state.activeEngine === "system") {
         showFragmentHighlight(index);
@@ -223,13 +239,30 @@ export function createTtsPlaybackCore({
           state.phase = "playing";
           syncUi();
         }
-        const systemVoice = resolveSystemVoice();
-        const result = await systemSpeaker.speak(text, {
-          voice: systemVoice,
-          language: currentLanguage(),
+        const speechPlan =
+          typeof resolveSystemSpeech === "function"
+            ? resolveSystemSpeech(language)
+            : {
+                voice: resolveSystemVoice(language),
+                language,
+              };
+        let result = await systemSpeaker.speak(text, {
+          voice: speechPlan.voice,
+          language: speechPlan.language,
           speed: state.settings.speed,
         });
         if (token !== state.sessionToken) return;
+        if (result === "error" && speechPlan.language !== currentLanguage()) {
+          // Algunos motores rechazan una voz/idioma aunque exista en la lista:
+          // reintenta una vez con la voz manual configurada por el usuario.
+          const fallbackPlan = resolveSystemSpeech(currentLanguage());
+          result = await systemSpeaker.speak(text, {
+            voice: fallbackPlan.voice,
+            language: fallbackPlan.language,
+            speed: state.settings.speed,
+          });
+          if (token !== state.sessionToken) return;
+        }
         if (result === "stopped") return;
         if (result === "error") {
           failSession(token, t("tts.systemVoiceFailed"));
@@ -242,7 +275,16 @@ export function createTtsPlaybackCore({
         }
         let audio;
         try {
-          audio = await requestAudio(index);
+          if (voice && workerClient.getLoadedVoiceId?.() !== voice.id) {
+            await ensurePiperReady(voice, {
+              token,
+              onProgress: (message) => {
+                if (token === state.sessionToken && message) setStatus("info", message);
+              },
+            });
+            if (token !== state.sessionToken) return;
+          }
+          audio = await requestAudio(index, voice);
         } catch (error) {
           if (token !== state.sessionToken) return;
           if (
@@ -274,7 +316,12 @@ export function createTtsPlaybackCore({
           continue;
         }
         if (index + 1 < total) {
-          void requestAudio(index + 1).catch(() => {});
+          const nextText = state.fragments[index + 1];
+          const nextLanguage = detectLanguage(nextText, language);
+          const nextVoice = voiceForLanguage(nextLanguage);
+          if (nextVoice?.id === voice?.id) {
+            void requestAudio(index + 1, nextVoice).catch(() => {});
+          }
         }
         showFragmentHighlight(index);
         if (state.phase !== "paused") {
@@ -306,6 +353,7 @@ export function createTtsPlaybackCore({
       state.activeEngine = null;
       state.needsResynth = false;
       state.playbackAbort = null;
+      state.chunkLanguage = null;
       setStatus("success", t("tts.finished"));
       syncUi();
     }
@@ -344,7 +392,8 @@ export function createTtsPlaybackCore({
     let fallbackNotice = "";
 
     if (engine === "piper") {
-      const voice = currentVoice();
+      const language = state.language || state.chunkLanguage || currentLanguage();
+      const voice = voiceForLanguage(language);
       if (!voice) {
         failSession(token, t("tts.piperNoVoices"));
         return false;
@@ -403,6 +452,8 @@ export function createTtsPlaybackCore({
     }
 
     state.chunk = chunk;
+    state.chunkLanguage = detectLanguage(chunk?.text || "", currentLanguage());
+    state.language = state.chunkLanguage;
     state.continuous = Boolean(continuous);
     state.fragments = fragments;
     state.fragmentIndex = 0;

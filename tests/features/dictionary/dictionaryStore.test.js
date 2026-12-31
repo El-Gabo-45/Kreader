@@ -43,6 +43,69 @@ describe("dictionaryStore", () => {
     expect(await store.getAllDictionaries()).toEqual([]);
   });
 
+  it("consulta índices plegados, términos exactos, kanji y reconstruye claves de búsqueda", async () => {
+    const store = createDictionaryStore({ indexedDB: null });
+    const info = meta("dict-index");
+    await store.putDictionaryData(
+      info,
+      [
+        {
+          id: "dict-index:0",
+          dictionaryId: "dict-index",
+          term: "Canción",
+          reading: "Canción",
+          definitions: ["Música"],
+        },
+        {
+          id: "dict-index:1",
+          dictionaryId: "dict-index",
+          term: "Canción de cuna",
+          reading: "Canción de cuna",
+          definitions: ["Nana"],
+        },
+        {
+          id: "dict-index:2",
+          dictionaryId: "dict-index",
+          term: "猫",
+          reading: "ねこ",
+          definitions: ["gato"],
+        },
+      ],
+      [{ id: "dict-index:k0", dictionaryId: "dict-index", character: "猫" }],
+    );
+
+    expect(
+      (await store.getEntriesByExactTerms("dict-index", ["猫", "ねこ"])).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(["dict-index:2"]);
+    expect(
+      (await store.getEntriesByFoldedPrefix("dict-index", "cancion")).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(expect.arrayContaining(["dict-index:0", "dict-index:1"]));
+    expect(
+      (await store.getEntriesByFoldedContains("dict-index", "cuna")).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(["dict-index:1"]);
+    expect(await store.getKanjiByCharacters("dict-index", ["猫"])).toHaveLength(1);
+
+    const query = { exact: "cancion", folded: "cancion" };
+    const legacy = await store.getEntriesByLegacyQuery("dict-index", query);
+    expect(legacy.map((item) => item.entry.id).sort()).toEqual([
+      "dict-index:0",
+      "dict-index:1",
+    ]);
+
+    const updatedCount = await store.rebuildSearchIndex("dict-index");
+    expect(updatedCount).toBe(3);
+    const entries = await store.getEntries("dict-index");
+    expect(entries.find((entry) => entry.id === "dict-index:0").foldTerm).toBe("cancion");
+    expect(entries.find((entry) => entry.id === "dict-index:2").foldTerm).toBe("猫");
+    expect(await store.rebuildSearchIndex("dict-index")).toBe(0);
+  });
+
   it("rechaza guardar sin id y degrada a memoria si IndexedDB falla", async () => {
     const fakeIndexedDB = {
       open: vi.fn(() => {

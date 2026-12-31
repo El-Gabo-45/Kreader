@@ -4,6 +4,7 @@
  */
 
 import { getRangeViewportRect } from "../../shared/annotations/selectionGeometry.js";
+import { clearDictionaryHighlight, showDictionaryHighlight } from "./dictionaryHighlighter.js";
 import { DOMTextScanner } from "./yomitan/dom/dom-text-scanner.js";
 import { TextSourceGenerator } from "./yomitan/dom/text-source-generator.js";
 import {
@@ -73,6 +74,20 @@ function trimSourceToCodePoints(source, length) {
   source.setEndOffset(count, false, false);
 }
 
+function highlightSourceRange(source, doc) {
+  try {
+    const range = source.range.cloneRange();
+    const ownerDocument =
+      doc ||
+      range.startContainer?.ownerDocument ||
+      range.startContainer?.parentNode?.ownerDocument ||
+      null;
+    showDictionaryHighlight(range, ownerDocument);
+  } catch {
+    // El resaltado es una ayuda visual; no debe impedir la consulta.
+  }
+}
+
 function openTextSource(doc, x, y) {
   const px = Number(x);
   const py = Number(y);
@@ -132,10 +147,12 @@ function openTextSource(doc, x, y) {
  * servicio de diccionarios aplica la deinflexión de Yomitan para resolverlo.
  */
 export function getWordAtPoint(doc, x, y) {
+  clearDictionaryHighlight();
   const opened = openTextSource(doc, x, y);
   if (!opened) return null;
   const { source, text } = opened;
   try {
+    highlightSourceRange(source, doc);
     return { text: text.trim(), rect: getRangeViewportRect(source.range, doc) };
   } catch {
     return null;
@@ -149,11 +166,14 @@ export function getWordAtPoint(doc, x, y) {
  * prefijos de Yomitan) para recortar el rango al término realmente consultado.
  */
 export async function resolveWordAtPoint(doc, x, y, resolve) {
+  clearDictionaryHighlight();
   const opened = openTextSource(doc, x, y);
   if (!opened) return null;
   const { source, text } = opened;
   try {
     let finalText = text.trim();
+    // Feedback inmediato mientras se resuelve la deinflexión/consulta.
+    highlightSourceRange(source, doc);
     if (typeof resolve === "function") {
       let result = null;
       try {
@@ -165,9 +185,13 @@ export async function resolveWordAtPoint(doc, x, y, resolve) {
       if (Number.isInteger(matchedLength) && matchedLength > 0) {
         trimSourceToCodePoints(source, matchedLength);
         finalText = Array.from(finalText).slice(0, matchedLength).join("").trim();
+        highlightSourceRange(source, doc);
       }
     }
-    if (!finalText) return null;
+    if (!finalText) {
+      clearDictionaryHighlight();
+      return null;
+    }
     try {
       return { text: finalText, rect: getRangeViewportRect(source.range, doc) };
     } catch {

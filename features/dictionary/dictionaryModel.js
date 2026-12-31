@@ -94,14 +94,42 @@ export function buildFallbackTokens(cleaned) {
   return unique.sort((a, b) => b.length - a.length);
 }
 
+const SIMPLE_SEARCH_KEY = /^[a-z0-9]+(?:[ '-][a-z0-9]+)*$/;
+const TITLE_SEARCH_KEY = /^[A-Za-z0-9]+(?:[ '-][A-Za-z0-9]+)*$/;
+const LOOKUP_WHITESPACE_EDGE = /\s{2,}|^\s|\s$/;
+const EDGE_PUNCTUATION_CHAR = /^[\s"'`“”‘’«»()[\]{}<>.,;:!?¿¡…·•*_\-–—。「」『』、。！？]$/u;
+const EMPTY_SEARCH_KEY = { key: "", folded: "" };
+
+function getLookupKeyPair(value) {
+  if (value == null || value === "") return EMPTY_SEARCH_KEY;
+  const raw = String(value);
+  if (SIMPLE_SEARCH_KEY.test(raw)) return { key: raw, folded: raw };
+  if (TITLE_SEARCH_KEY.test(raw)) {
+    const key = raw.toLowerCase();
+    return { key, folded: key };
+  }
+  let text = raw.normalize("NFKC");
+  if (LOOKUP_WHITESPACE_EDGE.test(text)) {
+    text = text.replace(/\s+/g, " ").trim();
+  }
+  if (EDGE_PUNCTUATION_CHAR.test(text[0]) || EDGE_PUNCTUATION_CHAR.test(text[text.length - 1])) {
+    text = text.replace(EDGE_PUNCTUATION, "").trim();
+  }
+  const key = text.toLowerCase();
+  return { key, folded: stripDiacritics(key) };
+}
+
 export function buildEntrySearchKeys(entry) {
-  const term = normalizeLookupKey(entry?.term);
-  const reading = normalizeLookupKey(entry?.reading);
+  const rawTerm = entry?.term;
+  const rawReading = entry?.reading;
+  const termPair = getLookupKeyPair(rawTerm);
+  const readingPair =
+    rawReading && rawReading !== rawTerm ? getLookupKeyPair(rawReading) : termPair;
   return {
-    term,
-    reading,
-    foldTerm: stripDiacritics(term),
-    foldReading: stripDiacritics(reading),
+    term: termPair.key,
+    reading: rawReading ? readingPair.key : "",
+    foldTerm: termPair.folded,
+    foldReading: rawReading ? readingPair.folded : "",
   };
 }
 

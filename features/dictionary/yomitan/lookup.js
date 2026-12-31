@@ -29,50 +29,27 @@ import { languageDescriptorMap } from './language/language-descriptors.js';
 import { LanguageTransformer } from './language/language-transformer.js';
 import { MultiLanguageTransformer } from './language/multi-language-transformer.js';
 import { MAX_PROCESS_VARIANTS } from './language/text-processors.js';
-import { isCodePointKanji, isCodePointKana } from './language/ja/japanese.js';
-import { isCodePointKorean } from './language/ko/korean.js';
 
-const CJK_LANGUAGES = new Set(['ja', 'zh', 'yue', 'ko']);
+import {
+  containsCjkCharacters,
+  getSearchResolution,
+  inferLanguageFromText,
+  isCjkLanguage,
+  isCodePointKana,
+  isCodePointKanji,
+  isCodePointKorean,
+  normalizeLanguageCode,
+} from '../dictionaryLanguage.js';
+
+export {
+  containsCjkCharacters,
+  getSearchResolution,
+  inferLanguageFromText,
+  isCjkLanguage,
+  normalizeLanguageCode,
+};
+
 const MAX_DEINFLECTION_CACHE_SIZE = 128;
-
-const iso3ToIso = new Map();
-for (const descriptor of languageDescriptorMap.values()) {
-  if (descriptor.iso639_3) iso3ToIso.set(descriptor.iso639_3, descriptor.iso);
-}
-
-export function normalizeLanguageCode(value) {
-  const raw = String(value || '')
-    .trim()
-    .toLowerCase();
-  if (!raw) return '';
-  const base = raw.split(/[-_]/)[0];
-  if (languageDescriptorMap.has(base)) return base;
-  if (iso3ToIso.has(base)) return iso3ToIso.get(base);
-  return '';
-}
-
-export function inferLanguageFromText(text, hint = '') {
-  const normalizedHint = normalizeLanguageCode(hint);
-  let hasKana = false;
-  let hasHan = false;
-  let hasHangul = false;
-  for (const char of String(text || '')) {
-    const codePoint = char.codePointAt(0);
-    if (typeof codePoint !== 'number') continue;
-    if (isCodePointKana(codePoint)) hasKana = true;
-    else if (isCodePointKorean(codePoint)) hasHangul = true;
-    else if (isCodePointKanji(codePoint)) hasHan = true;
-  }
-  if (hasKana) return 'ja';
-  if (hasHangul) return 'ko';
-  if (hasHan) return normalizedHint === 'zh' || normalizedHint === 'yue' ? normalizedHint : 'ja';
-  if (normalizedHint && normalizedHint !== 'xxx') return normalizedHint;
-  return 'es';
-}
-
-export function getSearchResolution(language) {
-  return CJK_LANGUAGES.has(language) ? 'letter' : 'word';
-}
 
 export function createYomitanLookupEngine() {
   const multiLanguageTransformer = new MultiLanguageTransformer();
@@ -86,6 +63,8 @@ export function createYomitanLookupEngine() {
 
   /** @type {Map<string, any[]>} */
   const deinflectionCache = new Map();
+  /** @type {Map<string, Map<string, number>>} */
+  const conditionFlagsCache = new Map();
 
   function getProcessors(language) {
     return (
@@ -228,7 +207,35 @@ export function createYomitanLookupEngine() {
   }
 
   function getConditionFlagsFromPartsOfSpeech(language, rules) {
-    return multiLanguageTransformer.getConditionFlagsFromPartsOfSpeech(language, rules || []);
+    const resolvedLanguage = normalizeLanguageCode(language) || 'xxx';
+    const list = Array.isArray(rules) ? rules : [];
+    let cacheForLanguage = conditionFlagsCache.get(resolvedLanguage);
+    if (!cacheForLanguage) {
+      cacheForLanguage = new Map();
+      conditionFlagsCache.set(resolvedLanguage, cacheForLanguage);
+    }
+    const key = list.join('\u0000');
+    let flags = cacheForLanguage.get(key);
+    if (typeof flags === 'undefined') {
+      flags = multiLanguageTransformer.getConditionFlagsFromPartsOfSpeech(
+        resolvedLanguage,
+        list,
+      );
+      cacheForLanguage.set(key, flags);
+    }
+    return flags;
+  }
+
+  function getCandidateTerms(text, { language, searchResolution = null } = {}) {
+    const resolvedLanguage = normalizeLanguageCode(language) || 'xxx';
+    const resolution = searchResolution || getSearchResolution(resolvedLanguage);
+    const deinflections = getAlgorithmDeinflections(text, resolvedLanguage, resolution);
+    const terms = new Set();
+    for (const deinflection of deinflections) {
+      const candidate = deinflection?.deinflectedText;
+      if (typeof candidate === 'string' && candidate.length > 0) terms.add(candidate);
+    }
+    return Array.from(terms);
   }
 
   function findTerms(text, { language, entriesByTerm, searchResolution = null } = {}) {
@@ -238,30 +245,33 @@ export function createYomitanLookupEngine() {
     const matches = [];
     let originalTextLength = 0;
 
+    const addEntry = (entry, deinflection, originalLength) => {
+      const entryConditions = getConditionFlagsFromPartsOfSpeech(resolvedLanguage, entry.rules);
+      if (!LanguageTransformer.conditionsMatch(deinflection.conditions, entryConditions)) {
+        return;
+      }
+      originalTextLength = Math.max(originalTextLength, originalLength);
+      matches.push({
+        entry,
+        originalText: deinflection.originalText,
+        transformedText: deinflection.transformedText,
+        deinflectedText: deinflection.deinflectedText,
+        conditions: deinflection.conditions,
+        inflectionRuleChainCandidates: deinflection.inflectionRuleChainCandidates,
+        textProcessorRuleChainCandidates: deinflection.textProcessorRuleChainCandidates,
+        maxOriginalTextLength: originalLength,
+        sourceTermExactMatchCount: deinflection.deinflectedText === entry.term ? 1 : 0,
+      });
+    };
+
     for (const deinflection of deinflections) {
       const entries = entriesByTerm?.get?.(deinflection.deinflectedText);
-      if (!entries || entries.length === 0) continue;
-      for (const entry of entries) {
-        const entryConditions = getConditionFlagsFromPartsOfSpeech(
-          resolvedLanguage,
-          entry.rules,
-        );
-        if (!LanguageTransformer.conditionsMatch(deinflection.conditions, entryConditions)) {
-          continue;
-        }
-        const originalLength = [...deinflection.originalText].length;
-        originalTextLength = Math.max(originalTextLength, originalLength);
-        matches.push({
-          entry,
-          originalText: deinflection.originalText,
-          transformedText: deinflection.transformedText,
-          deinflectedText: deinflection.deinflectedText,
-          conditions: deinflection.conditions,
-          inflectionRuleChainCandidates: deinflection.inflectionRuleChainCandidates,
-          textProcessorRuleChainCandidates: deinflection.textProcessorRuleChainCandidates,
-          maxOriginalTextLength: originalLength,
-          sourceTermExactMatchCount: deinflection.deinflectedText === entry.term ? 1 : 0,
-        });
+      if (!entries) continue;
+      const originalLength = [...deinflection.originalText].length;
+      if (Array.isArray(entries)) {
+        for (const entry of entries) addEntry(entry, deinflection, originalLength);
+      } else {
+        addEntry(entries, deinflection, originalLength);
       }
     }
 
@@ -270,6 +280,7 @@ export function createYomitanLookupEngine() {
 
   return {
     findTerms,
+    getCandidateTerms,
     getConditionFlagsFromPartsOfSpeech,
     getSearchResolution,
   };

@@ -1,4 +1,6 @@
 import { loadAppSettings } from "../../shared/storage/appSettings.js";
+import { clearDictionaryHighlight } from "./dictionaryHighlighter.js";
+import { recordLookupWord } from "./vocabulary.js";
 import { getWordAtPoint, resolveWordAtPoint } from "./wordAtPoint.js";
 
 const MODIFIERS = { Control: "Ctrl", Alt: "Alt", Shift: "Shift", Meta: "Meta" };
@@ -130,13 +132,39 @@ function findSelection() {
   return null;
 }
 
+function recordReviewedWord(result, fallbackText = "") {
+  const word = String(result?.matchedQuery || result?.query || fallbackText || "").trim();
+  const book = document.querySelector(".toolbar__input--filename")?.value || "";
+  let usage = "";
+  try {
+    usage = getSelectionSentence(word);
+  } catch {
+    usage = "";
+  }
+  recordLookupWord(result, { fallbackText, usage, book });
+}
+
+async function lookupPopupAndRecord(controller, text, options) {
+  try {
+    const result =
+      options === undefined
+        ? await controller.lookupPopup(text)
+        : await controller.lookupPopup(text, options);
+    recordReviewedWord(result, text);
+    return result;
+  } catch {
+    return null;
+  }
+}
+
 async function lookupAtPointer(controller) {
   if (!lastPointer) return;
   const { doc, x, y } = lastPointer;
   if (typeof controller.resolveLookup === "function") {
     const hovered = await resolveWordAtPoint(doc, x, y, (text) => controller.resolveLookup(text));
     if (hovered?.text) {
-      await controller.lookupPopup(
+      await lookupPopupAndRecord(
+        controller,
         hovered.text,
         hovered.rect ? { anchorRect: hovered.rect } : undefined,
       );
@@ -145,7 +173,8 @@ async function lookupAtPointer(controller) {
   }
   const hovered = getWordAtPoint(doc, x, y);
   if (hovered?.text) {
-    await controller.lookupPopup(
+    await lookupPopupAndRecord(
+      controller,
       hovered.text,
       hovered.rect ? { anchorRect: hovered.rect } : undefined,
     );
@@ -167,6 +196,7 @@ export function initDictionaryShortcut(controller) {
   handlers = createShortcutHandlers(
     () => loadAppSettings().dictionaryShortcut,
     () => {
+      clearDictionaryHighlight();
       const button = document.querySelector(
         '.kreader-selection-popup--visible [data-action="dictionary"]',
       );
@@ -174,7 +204,7 @@ export function initDictionaryShortcut(controller) {
       const selection = findSelection();
       const text = selection ? String(selection).trim() : "";
       if (text) {
-        void controller.lookupPopup(text);
+        void lookupPopupAndRecord(controller, text);
         return;
       }
       void lookupAtPointer(controller);

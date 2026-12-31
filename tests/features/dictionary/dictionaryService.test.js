@@ -283,6 +283,192 @@ describe("dictionaryService", () => {
     );
   });
 
+  it("precarga los datos para que la primera consulta use el índice en memoria", async () => {
+    const entries = [
+      {
+        id: "d1:0",
+        dictionaryId: "d1",
+        term: "casa",
+        reading: "casa",
+        definitions: ["hogar"],
+        rules: [],
+        tags: [],
+        definitionTags: [],
+        score: 0,
+        sequence: 0,
+        sourceIndex: 0,
+      },
+      {
+        id: "d1:1",
+        dictionaryId: "d1",
+        term: "casado",
+        reading: "casado",
+        definitions: ["unido"],
+        rules: [],
+        tags: [],
+        definitionTags: [],
+        score: 0,
+        sequence: 1,
+        sourceIndex: 1,
+      },
+    ];
+    const meta = {
+      id: "d1",
+      title: "Español",
+      format: "json",
+      sourceLanguage: "es",
+      enabled: true,
+      importedAt: 1,
+      entryCount: entries.length,
+    };
+    const store = {
+      getAllDictionaries: vi.fn(async () => [meta]),
+      getEntries: vi.fn(async () => entries),
+      getKanji: vi.fn(async () => []),
+    };
+    const service = createDictionaryService({ store });
+
+    await service.prewarm();
+    expect(store.getEntries).toHaveBeenCalledTimes(1);
+    const first = await service.lookup("casa");
+    expect(first.results.map((entry) => entry.term)).toEqual(["casa", "casado"]);
+    expect(store.getEntries).toHaveBeenCalledTimes(1);
+
+    const second = await service.lookup("casado");
+    expect(second.results[0].term).toBe("casado");
+    expect(store.getEntries).toHaveBeenCalledTimes(1);
+  });
+
+  it("distingue mayúsculas y acentos al consultar el índice indexado", async () => {
+    const { service } = setup();
+    const data = {
+      title: "Índice",
+      sourceLanguage: "es",
+      entries: [
+        { term: "cancion", definitions: ["sin tilde"], score: 5 },
+        { term: "Canción", definitions: ["con tilde"] },
+        { term: "canción de cuna", definitions: ["frase"] },
+        { term: "solo canción", definitions: ["inclusión"] },
+      ],
+    };
+    await service.importFiles([
+      new File([JSON.stringify(data)], "indice.json", { type: "application/json" }),
+    ]);
+
+    expect((await service.lookup("cancion")).results.map((entry) => entry.term)).toEqual([
+      "cancion",
+      "Canción",
+      "canción de cuna",
+      "solo canción",
+    ]);
+    expect((await service.lookup("CANCIÓN")).results.map((entry) => entry.term)).toEqual([
+      "Canción",
+      "cancion",
+      "canción de cuna",
+      "solo canción",
+    ]);
+    expect((await service.lookup("cuna")).results[0].term).toBe("canción de cuna");
+  });
+
+  it("consulta diccionarios antiguos sin cargar todas las entradas en memoria", async () => {
+    const store = createDictionaryStore({ indexedDB: null });
+    const meta = {
+      id: "legacy-1",
+      title: "Legado",
+      format: "json",
+      sourceLanguage: "es",
+      enabled: true,
+      importedAt: 1,
+      entryCount: 4,
+    };
+    await store.putDictionary(meta);
+    await store.putDictionaryData(meta, [
+      {
+        id: "legacy-1:0",
+        dictionaryId: "legacy-1",
+        term: "canción",
+        reading: "canción",
+        definitions: ["Composición musical"],
+      },
+      {
+        id: "legacy-1:1",
+        dictionaryId: "legacy-1",
+        term: "canción de cuna",
+        reading: "canción de cuna",
+        definitions: ["Nana"],
+      },
+      {
+        id: "legacy-1:2",
+        dictionaryId: "legacy-1",
+        term: "perro",
+        reading: "perro",
+        definitions: ["Animal"],
+      },
+      {
+        id: "legacy-1:3",
+        dictionaryId: "legacy-1",
+        term: "solo canción",
+        reading: "solo canción",
+        definitions: ["Frase"],
+      },
+    ]);
+    const getEntries = vi.spyOn(store, "getEntries");
+    const service = createDictionaryService({ store });
+
+    const result = await service.lookup("cancion");
+    expect(result.results.map((entry) => entry.term)).toEqual([
+      "canción",
+      "canción de cuna",
+      "solo canción",
+    ]);
+    expect((await service.lookup("cuna")).results[0].term).toBe("canción de cuna");
+    expect(getEntries).not.toHaveBeenCalled();
+
+    await service.prewarm();
+    expect((await store.getDictionary("legacy-1")).searchIndexVersion).toBe(2);
+    const migrated = await store.getEntries("legacy-1");
+    expect(migrated.every((entry) => entry.foldTerm)).toBe(true);
+    expect(getEntries).toHaveBeenCalledTimes(1);
+  });
+
+  it("no bloquea la primera consulta cargando diccionarios aunque la precarga no haya terminado", async () => {
+    const store = createDictionaryStore({ indexedDB: null });
+    const meta = {
+      id: "legacy-2",
+      title: "Legado japonés",
+      format: "yomitan",
+      sourceLanguage: "ja",
+      enabled: true,
+      importedAt: 1,
+      entryCount: 1,
+    };
+    await store.putDictionary(meta);
+    await store.putDictionaryData(
+      meta,
+      [
+        {
+          id: "legacy-2:0",
+          dictionaryId: "legacy-2",
+          term: "猫",
+          reading: "ねこ",
+          definitions: ["gato"],
+          tags: [],
+          definitionTags: [],
+          rules: [],
+          score: 0,
+          sequence: 0,
+          sourceIndex: 0,
+        },
+      ],
+      [],
+    );
+    const getEntries = vi.spyOn(store, "getEntries");
+    const service = createDictionaryService({ store });
+    const result = await service.lookup("猫");
+    expect(result.results[0]).toMatchObject({ term: "猫", reading: "ねこ" });
+    expect(getEntries).not.toHaveBeenCalled();
+  });
+
   it("limita el número de resultados y notifica errores al importar", async () => {
     const { service } = setup();
     await service.importFiles([makeJsonFile()]);

@@ -55,6 +55,7 @@ export { createTtsWorkerClient, resolveTtsRuntimeBaseUrl } from "./ttsWorkerClie
 export { createTtsPlayer } from "./ttsPlayer.js";
 export { createSystemSpeaker, isSystemSpeechSupported } from "./ttsSystemSpeaker.js";
 export { splitTtsText, normalizeTtsText, getPreviewText } from "./ttsText.js";
+export { detectTtsLanguage, normalizeTtsLanguage, getLanguageBase } from "./ttsLanguage.js";
 export {
   captureTtsSource,
   extractHtmlText,

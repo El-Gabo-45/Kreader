@@ -16,7 +16,9 @@ export function createTtsPlaybackSession({
   voiceCache,
   getRenderer,
   currentVoice,
+  voiceForLanguage,
   currentLanguage,
+  resolveSystemSpeech,
   resolveSystemVoice,
   currentMode,
   splitChunkText,
@@ -40,7 +42,9 @@ export function createTtsPlaybackSession({
     voiceCache,
     getRenderer,
     currentVoice,
+    voiceForLanguage,
     currentLanguage,
+    resolveSystemSpeech,
     resolveSystemVoice,
     currentMode,
     splitChunkText,
@@ -289,6 +293,7 @@ export function createTtsPlaybackSession({
     state.chunk = null;
     state.continuous = false;
     state.activeEngine = null;
+    state.chunkLanguage = null;
     if (silent) {
       setStatus(null);
     } else if (wasActive) {

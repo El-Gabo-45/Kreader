@@ -53,6 +53,7 @@ export function createDictionaryController({
 
   let lookupSeq = 0;
   let debounceTimer = null;
+  let resolvedLookup = null;
 
   function refreshIcons() {
     try {
@@ -114,7 +115,6 @@ export function createDictionaryController({
     refreshIcons,
     resultView,
   });
-  const { lookupPopup } = floating;
 
   function setNotice(type, text) {
     state.notice = text ? { type: type || "info", text: String(text) } : null;
@@ -177,7 +177,31 @@ export function createDictionaryController({
   } = management;
 
   async function resolveLookup(text) {
-    return service.lookup(String(text ?? ""));
+    const raw = String(text ?? "");
+    resolvedLookup = null;
+    const result = await service.lookup(raw);
+    resolvedLookup = { raw, result };
+    return result;
+  }
+
+  async function lookupPopup(text, options = {}) {
+    const raw = String(text ?? "");
+    const query = raw.trim();
+    let precomputed = null;
+    if (resolvedLookup) {
+      const result = resolvedLookup.result;
+      if (
+        resolvedLookup.raw === raw ||
+        resolvedLookup.raw?.trim() === query ||
+        result?.matchedQuery === query ||
+        result?.query === query
+      ) {
+        precomputed = result;
+      }
+    }
+    resolvedLookup = null;
+    const nextOptions = precomputed ? { ...options, precomputed } : options;
+    return floating.lookupPopup(text, nextOptions);
   }
 
   async function lookup(text, { open: shouldOpen = true, focus = false } = {}) {

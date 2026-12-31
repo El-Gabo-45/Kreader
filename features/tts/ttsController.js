@@ -80,6 +80,8 @@ export function createTtsController({
     chunk: null,
     continuous: false,
     status: null,
+    language: null,
+    chunkLanguage: null,
     sessionToken: 0,
     resumeGate: null,
     pausedWhilePlaying: false,
@@ -107,8 +109,10 @@ export function createTtsController({
   });
   const {
     currentVoice,
+    voiceForLanguage,
     currentLanguage,
     systemVoicesForLanguage,
+    resolveSystemSpeech,
     resolveSystemVoice,
     currentMode,
   } = voiceContext;
@@ -178,7 +182,9 @@ export function createTtsController({
     voiceCache,
     getRenderer,
     currentVoice,
+    voiceForLanguage,
     currentLanguage,
+    resolveSystemSpeech,
     resolveSystemVoice,
     currentMode,
     splitChunkText,
@@ -237,6 +243,8 @@ export function createTtsController({
     stop({ silent: true });
     sourcePreview.invalidateSourcePreview();
     state.source = null;
+    state.language = null;
+    state.chunkLanguage = null;
     renderSource();
     if (state.open) void refreshSourcePreview();
   }
@@ -410,6 +418,8 @@ export function createTtsController({
       activeEngine: state.activeEngine,
       effectiveEngine: currentMode(),
       source: state.source ? { ...state.source } : null,
+      language: state.language || currentLanguage(),
+      detectedLanguage: state.language || null,
       fragments: [...state.fragments],
       fragmentIndex: state.fragmentIndex,
       continuous: state.continuous,

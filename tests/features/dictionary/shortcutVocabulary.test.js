@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createShortcutHandlers } from "../../../features/dictionary/dictionaryShortcut.js";
-import { addWord, loadWords } from "../../../features/dictionary/vocabulary.js";
+import {
+  addWord,
+  loadWords,
+  recordLookupWord,
+} from "../../../features/dictionary/vocabulary.js";
 
 const key = (k, extra = {}) => ({
   key: k,
@@ -33,4 +37,34 @@ describe("atajo y vocabulario", () => {
     expect(loadWords()).toHaveLength(1);
     expect(loadWords()[0].usage).toBe("Mi casa.");
   });
+
+  it("registra el término resuelto de una consulta y respeta el ajuste de vocabulario", () => {
+    localStorage.clear();
+    expect(
+      recordLookupWord(
+        { query: "仕事が休みでも", matchedQuery: "仕事", results: [{ term: "仕事" }] },
+        { fallbackText: "仕事が休みでも", usage: "仕事が休みでも今日は休みです。", book: "Libro" },
+      ),
+    ).toBe(true);
+    expect(loadWords()).toEqual([
+      {
+        word: "仕事",
+        usage: "仕事が休みでも今日は休みです。",
+        book: "Libro",
+        mastered: false,
+      },
+    ]);
+
+    expect(recordLookupWord({ query: "casa", results: [], kanji: [] })).toBe(false);
+
+    localStorage.setItem(
+      "kreader:app-settings-v1",
+      JSON.stringify({ vocabularyEnabled: false }),
+    );
+    expect(
+      recordLookupWord({ query: "casa", matchedQuery: "casa", results: [{ term: "casa" }] }),
+    ).toBe(false);
+    expect(loadWords()).toHaveLength(1);
+  });
+
 });

@@ -133,9 +133,12 @@ describe("dictionaryController", () => {
 
     dom.searchInput.value = "riesgo";
     dom.searchForm.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    await flush();
-
-    expect(dom.results.querySelectorAll(".dictionary-entry")).toHaveLength(1);
+    await vi.waitFor(
+      () => {
+        expect(dom.results.querySelectorAll(".dictionary-entry")).toHaveLength(1);
+      },
+      { timeout: 5000 },
+    );
     expect(dom.results.querySelector(".dictionary-entry__term").textContent).toBe("riesgo");
     const definition = dom.results.querySelector(".dictionary-entry__definition");
     expect(definition.textContent).toBe("negrita");
@@ -295,6 +298,29 @@ describe("dictionaryController", () => {
     expect(popup.hidden).toBe(false);
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     expect(popup.hidden).toBe(true);
+  });
+
+  it("reutiliza el resultado de resolveLookup en el popup sin consultar dos veces", async () => {
+    const { service } = setup();
+    await flush();
+    await controller.importFiles([makeDictionaryFile()]);
+    const lookupSpy = vi.spyOn(service, "lookup");
+
+    const anchorRect = { left: 100, top: 100, width: 80, height: 18, right: 180, bottom: 118 };
+    const resolved = await controller.resolveLookup("canción");
+    expect(resolved.results[0].term).toBe("canción");
+    await controller.lookupPopup("canción", { anchorRect });
+
+    expect(lookupSpy).toHaveBeenCalledTimes(1);
+    const popup = document.querySelector(".dictionary-float");
+    expect(popup.hidden).toBe(false);
+    expect(popup.querySelector(".dictionary-entry__term").textContent).toBe("canción");
+
+    const resolvedToken = await controller.resolveLookup("el perro");
+    expect(resolvedToken.matchedQuery).toBe("perro");
+    await controller.lookupPopup("perro", { anchorRect });
+    expect(lookupSpy).toHaveBeenCalledTimes(2);
+    expect(popup.querySelector(".dictionary-entry__term").textContent).toBe("perro");
   });
 
   it("lee archivos desde el input de importación", async () => {

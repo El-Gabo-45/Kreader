@@ -5,6 +5,7 @@
 
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { t } from "../../shared/i18n/index.js";
+import { clearDictionaryHighlight } from "./dictionaryHighlighter.js";
 import { el, escapeHtml } from "./dictionaryDom.js";
 
 export function createDictionaryFloatingPopup({
@@ -104,6 +105,7 @@ export function createDictionaryFloatingPopup({
   }
 
   function hideFloatingPopup() {
+    clearDictionaryHighlight();
     if (!floatingPopup) return;
     floatingPopup.hidden = true;
     floatingPopup.style.display = "none";
@@ -155,13 +157,19 @@ export function createDictionaryFloatingPopup({
     positionFloatingPopup(anchorRect);
   }
 
-  async function lookupPopup(text, { anchorRect = null } = {}) {
+  async function lookupPopup(text, { anchorRect = null, precomputed = null } = {}) {
     const raw = String(text ?? "");
     const query = raw.trim();
     const seq = ++floatingSeq;
     if (!query) {
       hideFloatingPopup();
       return null;
+    }
+    if (precomputed) {
+      if (seq !== floatingSeq) return precomputed;
+      floatingTerm = query;
+      renderFloatingResult(precomputed, anchorRect);
+      return precomputed;
     }
     showFloatingLoading(query, anchorRect);
     try {

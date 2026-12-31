@@ -3,6 +3,11 @@ import {
   attachShortcutDocument,
   initDictionaryShortcut,
 } from "../../../features/dictionary/dictionaryShortcut.js";
+import {
+  clearDictionaryHighlight,
+  DICTIONARY_HIGHLIGHT_NAME,
+} from "../../../features/dictionary/dictionaryHighlighter.js";
+import { loadWords } from "../../../features/dictionary/vocabulary.js";
 
 const SHIFT_DOWN = {
   key: "Shift",
@@ -88,6 +93,7 @@ describe("initDictionaryShortcut", () => {
   });
 
   afterEach(() => {
+    clearDictionaryHighlight();
     vi.restoreAllMocks();
     delete document.caretRangeFromPoint;
     delete document.elementFromPoint;
@@ -189,6 +195,84 @@ describe("initDictionaryShortcut", () => {
     expect(controller.open).not.toHaveBeenCalled();
   });
 
+  it("resalta la palabra bajo el puntero mientras se consulta", () => {
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: true,
+      toString: () => "",
+    });
+    const registry = new Map();
+    const api = {
+      set: vi.fn((name, highlight) => registry.set(name, highlight)),
+      delete: vi.fn((name) => registry.delete(name)),
+    };
+    const previousCss = window.CSS;
+    const previousHighlight = window.Highlight;
+    Object.defineProperty(window, "CSS", {
+      configurable: true,
+      value: { ...previousCss, highlights: api },
+    });
+    window.Highlight = class {
+      constructor(...ranges) {
+        this.ranges = ranges;
+      }
+    };
+    try {
+      const { node } = setupTextLayer("palabra casa perro");
+      mockCaret(node, 10);
+      movePointer(60, 28);
+
+      pressShift();
+
+      const highlight = registry.get(DICTIONARY_HIGHLIGHT_NAME);
+      expect(highlight).toBeDefined();
+      expect(highlight.ranges[0].toString()).toBe("casa");
+      expect(controller.lookupPopup).toHaveBeenCalledWith("casa", expect.any(Object));
+    } finally {
+      clearDictionaryHighlight();
+      Object.defineProperty(window, "CSS", { configurable: true, value: previousCss });
+      window.Highlight = previousHighlight;
+    }
+  });
+
+  it("recorta también el resaltado al término resuelto en japonés", async () => {
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: true,
+      toString: () => "",
+    });
+    const registry = new Map();
+    const api = {
+      set: vi.fn((name, highlight) => registry.set(name, highlight)),
+      delete: vi.fn((name) => registry.delete(name)),
+    };
+    const previousCss = window.CSS;
+    const previousHighlight = window.Highlight;
+    Object.defineProperty(window, "CSS", {
+      configurable: true,
+      value: { ...previousCss, highlights: api },
+    });
+    window.Highlight = class {
+      constructor(...ranges) {
+        this.ranges = ranges;
+      }
+    };
+    try {
+      const { node } = setupTextLayer("の仕事が休みでも");
+      mockCaret(node, 1);
+      movePointer(60, 28);
+      controller.resolveLookup = vi.fn(async () => ({ matchedLength: 2 }));
+
+      pressShift();
+
+      await vi.waitFor(() => {
+        expect(registry.get(DICTIONARY_HIGHLIGHT_NAME)?.ranges[0].toString()).toBe("仕事");
+      });
+    } finally {
+      clearDictionaryHighlight();
+      Object.defineProperty(window, "CSS", { configurable: true, value: previousCss });
+      window.Highlight = previousHighlight;
+    }
+  });
+
   it("conserva apóstrofes internos y signos alrededor de la palabra", () => {
     vi.spyOn(window, "getSelection").mockReturnValue({
       isCollapsed: true,
@@ -269,5 +353,75 @@ describe("initDictionaryShortcut", () => {
     document.dispatchEvent(new KeyboardEvent("keyup", SHIFT_UP));
 
     expect(controller.lookupPopup).toHaveBeenCalledWith("libro");
+  });
+
+  it("guarda en vocabulario la palabra revisada con el atajo sobre una selección", async () => {
+    controller.lookupPopup.mockResolvedValueOnce({
+      query: "casa",
+      matchedQuery: "casa",
+      results: [{ term: "casa" }],
+    });
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: false,
+      toString: () => "casa",
+    });
+
+    pressShift();
+
+    await vi.waitFor(() => {
+      expect(loadWords().map((item) => item.word)).toEqual(["casa"]);
+    });
+  });
+
+  it("guarda el término resuelto al revisar con Shift y el puntero", async () => {
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: true,
+      toString: () => "",
+    });
+    const { node } = setupTextLayer("の仕事が休みでも");
+    mockCaret(node, 1);
+    movePointer(60, 28);
+    controller.resolveLookup = vi.fn(async () => ({ matchedLength: 2 }));
+    controller.lookupPopup.mockResolvedValueOnce({
+      query: "仕事が休みでも",
+      matchedQuery: "仕事",
+      results: [{ term: "仕事" }],
+    });
+
+    pressShift();
+
+    await vi.waitFor(() => {
+      expect(loadWords().map((item) => item.word)).toEqual(["仕事"]);
+    });
+  });
+
+  it("no guarda palabras si el vocabulario está desactivado o no hay resultados", async () => {
+    localStorage.setItem(
+      "kreader:app-settings-v1",
+      JSON.stringify({ vocabularyEnabled: false }),
+    );
+    controller.lookupPopup.mockResolvedValue({
+      query: "casa",
+      matchedQuery: "casa",
+      results: [{ term: "casa" }],
+    });
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: false,
+      toString: () => "casa",
+    });
+
+    pressShift();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(loadWords()).toEqual([]);
+
+    localStorage.removeItem("kreader:app-settings-v1");
+    controller.lookupPopup.mockResolvedValue({
+      query: "casa",
+      results: [],
+      kanji: [],
+    });
+    pressShift();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(loadWords()).toEqual([]);
   });
 });
