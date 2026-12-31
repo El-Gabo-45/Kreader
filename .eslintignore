@@ -3,4 +3,5 @@ dist/
 build/
 *.config.js
 tests/setup.js
+features/dictionary/yomitan/
 public/

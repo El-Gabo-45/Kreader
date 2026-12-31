@@ -176,6 +176,10 @@ export function createDictionaryController({
     removeDictionary,
   } = management;
 
+  async function resolveLookup(text) {
+    return service.lookup(String(text ?? ""));
+  }
+
   async function lookup(text, { open: shouldOpen = true, focus = false } = {}) {
     if (shouldOpen) await open({ focus: false });
     const raw = String(text ?? "");
@@ -328,6 +332,7 @@ export function createDictionaryController({
     close,
     toggle,
     lookup,
+    resolveLookup,
     lookupPopup,
     importFiles,
     refreshDictionaries,

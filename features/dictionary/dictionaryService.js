@@ -16,8 +16,89 @@ import {
 } from "./dictionaryModel.js";
 import { parseDictionaryFile, parseStarDictGroup } from "./dictionaryParser.js";
 import { DictionaryError } from "./dictionaryError.js";
+import {
+  createYomitanLookupEngine,
+  inferLanguageFromText,
+  normalizeLanguageCode,
+} from "./yomitan/lookup.js";
 
 const STARDICT_EXTENSIONS = new Set(["ifo", "idx", "dict", "dict.dz"]);
+let sharedYomitanEngine = null;
+
+function getYomitanEngine() {
+  if (!sharedYomitanEngine) sharedYomitanEngine = createYomitanLookupEngine();
+  return sharedYomitanEngine;
+}
+
+function buildEntriesByTerm(entries) {
+  const map = new Map();
+  for (const entry of entries) {
+    const keys = new Set([entry.term, entry.reading]);
+    for (const key of keys) {
+      if (!key) continue;
+      let list = map.get(key);
+      if (!list) {
+        list = [];
+        map.set(key, list);
+      }
+      list.push(entry);
+    }
+  }
+  return map;
+}
+
+function getTextPrefixByCodePoints(text, length) {
+  const count = Math.max(0, Number(length) || 0);
+  if (count <= 0) return "";
+  return Array.from(String(text || ""))
+    .slice(0, count)
+    .join("");
+}
+
+function getChainLength(candidates) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return 0;
+  let length = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    const candidateLength = Array.isArray(candidate) ? candidate.length : 0;
+    if (candidateLength < length) length = candidateLength;
+  }
+  return Number.isFinite(length) ? length : 0;
+}
+
+function getInflectionChainLength(candidates) {
+  if (!Array.isArray(candidates) || candidates.length === 0) return 0;
+  let length = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    const rules = Array.isArray(candidate?.inflectionRules) ? candidate.inflectionRules : [];
+    if (rules.length < length) length = rules.length;
+  }
+  return Number.isFinite(length) ? length : 0;
+}
+
+function isBetterYomitanCandidate(candidate, existing) {
+  if (!existing) return true;
+  if (candidate.maxOriginalTextLength !== existing.maxOriginalTextLength) {
+    return candidate.maxOriginalTextLength > existing.maxOriginalTextLength;
+  }
+  const candidateTextChain = getChainLength(candidate.textProcessorRuleChainCandidates);
+  const existingTextChain = getChainLength(existing.textProcessorRuleChainCandidates);
+  if (candidateTextChain !== existingTextChain) return candidateTextChain < existingTextChain;
+  const candidateInflection = getInflectionChainLength(candidate.inflectionRuleChainCandidates);
+  const existingInflection = getInflectionChainLength(existing.inflectionRuleChainCandidates);
+  if (candidateInflection !== existingInflection) {
+    return candidateInflection < existingInflection;
+  }
+  if (candidate.sourceTermExactMatchCount !== existing.sourceTermExactMatchCount) {
+    return candidate.sourceTermExactMatchCount > existing.sourceTermExactMatchCount;
+  }
+  return false;
+}
+
+function resolveLanguageForMeta(meta, text, languageHint) {
+  const metaLanguage = normalizeLanguageCode(meta?.sourceLanguage);
+  if (metaLanguage) return metaLanguage;
+  return inferLanguageFromText(text, languageHint);
+}
 
 function getStarDictBaseKey(fileName) {
   const normalized = String(fileName || "")
@@ -266,6 +347,7 @@ export function createDictionaryService({
       dataCache.set(id, {
         entries,
         keys: entries.map(buildEntrySearchKeys),
+        entriesByTerm: buildEntriesByTerm(entries),
         kanji,
       });
       imported.push(meta);
@@ -308,14 +390,43 @@ export function createDictionaryService({
     const data = {
       entries,
       keys: entries.map(buildEntrySearchKeys),
+      entriesByTerm: buildEntriesByTerm(entries),
       kanji,
     };
     dataCache.set(meta.id, data);
     return data;
   }
 
+  function compareYomitanMatches(a, b) {
+    const aInfo = a.yomitan;
+    const bInfo = b.yomitan;
+    if (aInfo.maxOriginalTextLength !== bInfo.maxOriginalTextLength) {
+      return bInfo.maxOriginalTextLength - aInfo.maxOriginalTextLength;
+    }
+    const textChainDiff = aInfo.textChainLength - bInfo.textChainLength;
+    if (textChainDiff) return textChainDiff;
+    const inflectionDiff = aInfo.inflectionChainLength - bInfo.inflectionChainLength;
+    if (inflectionDiff) return inflectionDiff;
+    const exactDiff = bInfo.sourceTermExactMatchCount - aInfo.sourceTermExactMatchCount;
+    if (exactDiff) return exactDiff;
+    const dictionaryDiff = aInfo.dictionaryIndex - bInfo.dictionaryIndex;
+    if (dictionaryDiff) return dictionaryDiff;
+    const scoreDiff = (Number(b.entry.score) || 0) - (Number(a.entry.score) || 0);
+    if (scoreDiff) return scoreDiff;
+    const term1 = String(a.entry.term || "");
+    const term2 = String(b.entry.term || "");
+    const termLengthDiff = term2.length - term1.length;
+    if (termLengthDiff) return termLengthDiff;
+    const termDiff = term1.localeCompare(term2, "en");
+    if (termDiff) return termDiff;
+    return (b.entry.definitions?.length || 0) - (a.entry.definitions?.length || 0);
+  }
+
   function compareMatches(a, b) {
     if (a.rank !== b.rank) return a.rank - b.rank;
+    if (a.yomitan && b.yomitan) return compareYomitanMatches(a, b);
+    if (a.yomitan) return 1;
+    if (b.yomitan) return -1;
     const scoreDiff = (Number(b.entry.score) || 0) - (Number(a.entry.score) || 0);
     if (scoreDiff) return scoreDiff;
     const termLengthDiff = String(a.entry.term).length - String(b.entry.term).length;
@@ -342,12 +453,60 @@ export function createDictionaryService({
     return matches;
   }
 
-  async function lookup(text, { limit = 40, includeDisabled = false } = {}) {
+  function collectYomitanMatches(activeMetas, dataByMeta, text, languageHint) {
+    const engine = getYomitanEngine();
+    const matches = [];
+    let originalTextLength = 0;
+    activeMetas.forEach((meta, metaIndex) => {
+      const data = dataByMeta.get(meta.id);
+      if (!data?.entriesByTerm) return;
+      const language = resolveLanguageForMeta(meta, text, languageHint);
+      const result = engine.findTerms(text, {
+        language,
+        entriesByTerm: data.entriesByTerm,
+      });
+      if (result.originalTextLength > originalTextLength) {
+        originalTextLength = result.originalTextLength;
+      }
+      const bestByEntryId = new Map();
+      for (const candidate of result.matches) {
+        const existing = bestByEntryId.get(candidate.entry.id);
+        if (isBetterYomitanCandidate(candidate, existing)) {
+          bestByEntryId.set(candidate.entry.id, candidate);
+        }
+      }
+      for (const candidate of bestByEntryId.values()) {
+        matches.push({
+          rank: 4,
+          entry: candidate.entry,
+          meta,
+          metaIndex,
+          yomitan: {
+            maxOriginalTextLength: candidate.maxOriginalTextLength,
+            textChainLength: getChainLength(candidate.textProcessorRuleChainCandidates),
+            inflectionChainLength: getInflectionChainLength(
+              candidate.inflectionRuleChainCandidates,
+            ),
+            sourceTermExactMatchCount: candidate.sourceTermExactMatchCount,
+            dictionaryIndex: metaIndex,
+            originalText: candidate.originalText,
+            deinflectedText: candidate.deinflectedText,
+            inflectionRules: candidate.inflectionRuleChainCandidates,
+          },
+        });
+      }
+    });
+    matches.sort(compareMatches);
+    return { matches, originalTextLength };
+  }
+
+  async function lookup(text, { limit = 40, includeDisabled = false, language = "" } = {}) {
     const query = createLookupQuery(text);
     if (!query.exact) {
       return {
         query: "",
         matchedQuery: "",
+        matchedLength: 0,
         results: [],
         kanji: [],
         total: 0,
@@ -362,6 +521,7 @@ export function createDictionaryService({
       return {
         query: query.cleaned,
         matchedQuery: "",
+        matchedLength: 0,
         results: [],
         kanji: [],
         total: 0,
@@ -372,18 +532,45 @@ export function createDictionaryService({
     const dataList = await Promise.all(activeMetas.map((meta) => getDictionaryData(meta)));
     const dataByMeta = new Map(activeMetas.map((meta, index) => [meta.id, dataList[index]]));
 
-    let matchedQuery = query.cleaned;
-    let matches = collectMatches(activeMetas, dataByMeta, query);
-    if (matches.length === 0) {
+    const legacyFullMatches = collectMatches(activeMetas, dataByMeta, query);
+    let legacyMatches = legacyFullMatches;
+    let tokenMatchedQuery = "";
+    if (legacyMatches.length === 0) {
       for (const token of query.tokens) {
         const tokenQuery = createLookupQuery(token);
         if (!tokenQuery.exact) continue;
         const tokenMatches = collectMatches(activeMetas, dataByMeta, tokenQuery);
         if (tokenMatches.length > 0) {
-          matches = tokenMatches;
-          matchedQuery = token;
+          legacyMatches = tokenMatches;
+          tokenMatchedQuery = token;
           break;
         }
+      }
+    }
+
+    const yomitanResult = collectYomitanMatches(activeMetas, dataByMeta, query.cleaned, language);
+
+    const mergedById = new Map();
+    for (const match of legacyMatches) {
+      if (!mergedById.has(match.entry.id)) mergedById.set(match.entry.id, match);
+    }
+    for (const match of yomitanResult.matches) {
+      if (!mergedById.has(match.entry.id)) mergedById.set(match.entry.id, match);
+    }
+    const matches = Array.from(mergedById.values()).sort(compareMatches);
+
+    let matchedQuery = query.cleaned;
+    let matchedLength = Array.from(query.cleaned).length;
+    if (legacyFullMatches.length === 0) {
+      if (yomitanResult.matches.length > 0) {
+        matchedQuery = getTextPrefixByCodePoints(query.cleaned, yomitanResult.originalTextLength);
+        matchedLength = yomitanResult.originalTextLength;
+      } else if (tokenMatchedQuery) {
+        matchedQuery = tokenMatchedQuery;
+        matchedLength = 0;
+      } else if (legacyMatches.length === 0) {
+        matchedQuery = query.cleaned;
+        matchedLength = 0;
       }
     }
 
@@ -411,6 +598,7 @@ export function createDictionaryService({
     return {
       query: query.cleaned,
       matchedQuery: results.length || kanjiMatches.length ? matchedQuery : "",
+      matchedLength: results.length || kanjiMatches.length ? matchedLength : 0,
       results,
       kanji: kanjiMatches,
       total: matches.length,

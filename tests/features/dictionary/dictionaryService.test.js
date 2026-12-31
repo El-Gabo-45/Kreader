@@ -45,6 +45,29 @@ function makeYomitanFile(name = "yomitan.zip") {
   return new File([zip], name, { type: "application/zip" });
 }
 
+function makeJapaneseFile(name = "japones.zip") {
+  const zip = zipSync({
+    "index.json": strToU8(
+      JSON.stringify({
+        title: "Japonés avanzado",
+        revision: "1",
+        format: 3,
+        sourceLanguage: "ja",
+        targetLanguage: "es",
+      }),
+    ),
+    "term_bank_1.json": strToU8(
+      JSON.stringify([
+        ["仕事", "しごと", "n", "n", 100, ["trabajo"], 1, "common"],
+        ["休む", "やすむ", "v5", "v5", 80, ["descansar"], 2, "common"],
+        ["休み", "やすみ", "n", "n", 70, ["descanso"], 3, "common"],
+        ["食べる", "たべる", "v1", "v1", 90, ["comer"], 4, "common"],
+      ]),
+    ),
+  });
+  return new File([zip], name, { type: "application/zip" });
+}
+
 function makeJsonFile(name = "espanol.json", title = "Español de prueba") {
   const data = {
     title,
@@ -233,6 +256,31 @@ describe("dictionaryService", () => {
     await expect(service.setDictionaryEnabled(meta.id, false)).rejects.toMatchObject({
       code: "missing",
     });
+  });
+
+  it("resuelve prefijos japoneses sin espacios con deinflexión de Yomitan", async () => {
+    const { service } = setup();
+    await service.importFiles([makeJapaneseFile()]);
+
+    const prefix = await service.lookup("仕事が休みでも");
+    expect(prefix.matchedQuery).toBe("仕事");
+    expect(prefix.matchedLength).toBe(2);
+    expect(prefix.results[0]).toMatchObject({
+      term: "仕事",
+      reading: "しごと",
+      definitions: ["trabajo"],
+    });
+
+    const deinflected = await service.lookup("食べた");
+    expect(deinflected.matchedQuery).toBe("食べた");
+    expect(deinflected.matchedLength).toBe(3);
+    expect(deinflected.results.map((entry) => entry.term)).toContain("食べる");
+
+    const both = await service.lookup("休みでも");
+    expect(both.matchedQuery).toBe("休み");
+    expect(both.results.map((entry) => entry.term)).toEqual(
+      expect.arrayContaining(["休み", "休む"]),
+    );
   });
 
   it("limita el número de resultados y notifica errores al importar", async () => {

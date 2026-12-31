@@ -1,11 +1,29 @@
 import { loadAppSettings } from "../../shared/storage/appSettings.js";
+import { getWordAtPoint, resolveWordAtPoint } from "./wordAtPoint.js";
 
 const MODIFIERS = { Control: "Ctrl", Alt: "Alt", Shift: "Shift", Meta: "Meta" };
+const MODIFIERS_BY_CODE = {
+  ControlLeft: "Ctrl",
+  ControlRight: "Ctrl",
+  AltLeft: "Alt",
+  AltRight: "Alt",
+  ShiftLeft: "Shift",
+  ShiftRight: "Shift",
+  MetaLeft: "Meta",
+  MetaRight: "Meta",
+};
 const docs = new Set();
+const boundDocs = new WeakMap();
+const trackedDocs = new WeakSet();
 let handlers = null;
+let lastPointer = null;
+
+function getModifierName(event) {
+  return MODIFIERS[event.key] || MODIFIERS_BY_CODE[event.code] || null;
+}
 
 export function eventToShortcut(event) {
-  const own = MODIFIERS[event.key];
+  const own = getModifierName(event);
   const held = [
     ["Ctrl", event.ctrlKey],
     ["Alt", event.altKey],
@@ -35,20 +53,23 @@ export function createShortcutHandlers(getCombo, action) {
       const target = event.target;
       const typing = target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName);
       const { combo, modifierOnly } = eventToShortcut(event);
-      const match = !typing && !event.repeat && combo === getCombo();
+      const targetCombo = getCombo();
+      const match = !typing && combo.toLowerCase() === targetCombo.toLowerCase();
       if (modifierOnly) {
-        armed = match;
+        // Algunos teclados repiten el keydown del modificador; no desarmamos
+        // la pulsación original en esas repeticiones.
+        if (!event.repeat) armed = match;
         return;
       }
       armed = false;
-      if (!match) return;
+      if (!match || event.repeat) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       action();
     },
     // Un modificador solo cuenta si se pulsa y suelta sin otra tecla ni clic.
     keyup(event) {
-      if (armed && MODIFIERS[event.key]) action();
+      if (armed && getModifierName(event)) action();
       armed = false;
     },
     pointerdown() {
@@ -57,9 +78,31 @@ export function createShortcutHandlers(getCombo, action) {
   };
 }
 
+function trackPointer(doc, event) {
+  const x = Number(event.clientX);
+  const y = Number(event.clientY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  lastPointer = { doc, x, y };
+}
+
 function listen(doc) {
-  for (const [type, handler] of Object.entries(handlers || {})) {
+  if (!handlers) return;
+  const previous = boundDocs.get(doc);
+  if (previous) {
+    for (const [type, handler] of Object.entries(previous)) {
+      doc.removeEventListener(type, handler, true);
+    }
+  }
+  const bound = handlers;
+  for (const [type, handler] of Object.entries(bound)) {
     doc.addEventListener(type, handler, true);
+  }
+  boundDocs.set(doc, bound);
+  if (trackedDocs.has(doc)) return;
+  trackedDocs.add(doc);
+  const track = (event) => trackPointer(doc, event);
+  for (const type of ["pointermove", "mousemove", "pointerdown"]) {
+    doc.addEventListener(type, track, true);
   }
 }
 
@@ -73,10 +116,40 @@ export function attachShortcutDocument(doc) {
 
 function findSelection() {
   for (const doc of docs) {
-    const selection = doc.defaultView?.getSelection?.();
-    if (selection && !selection.isCollapsed && String(selection).trim()) return selection;
+    if (doc !== document && !doc.defaultView) {
+      docs.delete(doc);
+      continue;
+    }
+    try {
+      const selection = doc.defaultView?.getSelection?.();
+      if (selection && !selection.isCollapsed && String(selection).trim()) return selection;
+    } catch {
+      if (doc !== document) docs.delete(doc);
+    }
   }
   return null;
+}
+
+async function lookupAtPointer(controller) {
+  if (!lastPointer) return;
+  const { doc, x, y } = lastPointer;
+  if (typeof controller.resolveLookup === "function") {
+    const hovered = await resolveWordAtPoint(doc, x, y, (text) => controller.resolveLookup(text));
+    if (hovered?.text) {
+      await controller.lookupPopup(
+        hovered.text,
+        hovered.rect ? { anchorRect: hovered.rect } : undefined,
+      );
+    }
+    return;
+  }
+  const hovered = getWordAtPoint(doc, x, y);
+  if (hovered?.text) {
+    await controller.lookupPopup(
+      hovered.text,
+      hovered.rect ? { anchorRect: hovered.rect } : undefined,
+    );
+  }
 }
 
 /** Frase que rodea la selección actual (uso de la palabra, como en Kindle). */
@@ -99,7 +172,12 @@ export function initDictionaryShortcut(controller) {
       );
       if (button && !button.hidden) return button.click();
       const selection = findSelection();
-      if (selection) void controller.lookupPopup(String(selection));
+      const text = selection ? String(selection).trim() : "";
+      if (text) {
+        void controller.lookupPopup(text);
+        return;
+      }
+      void lookupAtPointer(controller);
     },
   );
   docs.forEach(listen);

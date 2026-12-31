@@ -77,15 +77,15 @@
               multiple
               hidden
             />
-            <button
-              type="button"
-              class="dictionary-icon-button"
-              id="dictionary-close"
-              data-i18n-aria-label="dictionary.close"
-              aria-label="Cerrar diccionario"
-              data-icon="close"
-            ></button>
           </div>
+          <button
+            type="button"
+            class="dictionary-icon-button dictionary-panel__close"
+            id="dictionary-close"
+            data-i18n-aria-label="dictionary.close"
+            aria-label="Cerrar diccionario"
+            data-icon="close"
+          ></button>
         </header>
 
         <form class="dictionary-search" id="dictionary-search-form" role="search">
@@ -157,6 +157,19 @@
       </div>
     </section>
   </div>
+  <button
+    class="toolbar__button toolbar__button--vocabulary"
+    id="vocabulary-btn"
+    type="button"
+    data-i18n-aria-label="vocab.title"
+    aria-label="Vocabulario"
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="vocabulary-panel"
+    data-icon="book-open"
+    data-i18n-title="vocab.title"
+    title="Vocabulario"
+  ></button>
   <input
     type="text"
     class="toolbar__input toolbar__input--filename"

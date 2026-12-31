@@ -456,7 +456,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   initDictionaryShortcut(dictionaryController);
   initVocabulary({
-    anchor: document.getElementById("dictionary-import-btn"),
+    toggleButton: document.getElementById("vocabulary-btn"),
     onDefine: (word) => void dictionaryController.lookupPopup(word),
   });
 

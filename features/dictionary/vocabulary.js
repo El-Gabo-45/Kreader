@@ -37,9 +37,14 @@ export function addWord({ word, usage = "", book = "" }, storage = localStorage)
   saveWords([item, ...list.filter((entry) => !same(entry))].slice(0, 2000), storage);
 }
 
-export function initVocabulary({ anchor, onDefine }) {
+export function initVocabulary({
+  toggleButton = document.querySelector(".toolbar__button--vocabulary"),
+  onDefine,
+} = {}) {
   const panel = el("section", "vocab");
+  panel.id = "vocabulary-panel";
   panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-modal", "false");
   panel.hidden = true;
   document.body.append(panel);
   let mastered = false;
@@ -90,7 +95,9 @@ export function initVocabulary({ anchor, onDefine }) {
     const count = (value) => all.filter((i) => i.mastered === value).length;
     const heading = el("div", "vocab__heading");
     const eyebrow = el("span", "vocab__eyebrow", t("vocab.eyebrow"));
-    heading.append(eyebrow, el("h2", "vocab__title", t("vocab.title")));
+    const title = el("h2", "vocab__title", t("vocab.title"));
+    title.id = "vocab-title";
+    heading.append(eyebrow, title);
     const header = el("div", "vocab__header");
     const closeBtn = el("button", "settings-icon-button");
     closeBtn.type = "button";
@@ -121,7 +128,7 @@ export function initVocabulary({ anchor, onDefine }) {
       card = null;
       render();
     });
-    panel.setAttribute("aria-label", t("vocab.title"));
+    panel.setAttribute("aria-labelledby", "vocab-title");
     panel.replaceChildren(header, tabs, select);
     void applyIcons(panel).catch(() => {});
     if (!list.length) return panel.append(el("p", "", t("vocab.empty")));
@@ -153,22 +160,54 @@ export function initVocabulary({ anchor, onDefine }) {
     panel.append(wordBlock(list[card]), nav);
   }
 
-  function close() {
-    panel.hidden = true;
+  function syncToggle() {
+    const isOpen = !panel.hidden;
+    toggleButton?.setAttribute("aria-expanded", String(isOpen));
+    toggleButton?.classList.toggle("toolbar__button--active", isOpen);
   }
 
-  const opener = button(t("vocab.title"), () => {
+  function open() {
     panel.hidden = false;
     card = null;
+    syncToggle();
     render();
+  }
+
+  function close() {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    syncToggle();
+  }
+
+  function toggle() {
+    if (panel.hidden) open();
+    else close();
+  }
+
+  function onDocumentPointerDown(event) {
+    if (panel.hidden) return;
+    if (panel.contains(event.target)) return;
+    if (toggleButton?.contains?.(event.target)) return;
+    close();
+  }
+
+  function onDocumentKeyDown(event) {
+    if (event.key === "Escape" && !panel.hidden) close();
+  }
+
+  toggleButton?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggle();
   });
-  anchor?.after(opener);
   panel.addEventListener("keydown", (event) => {
     event.stopPropagation();
     if (event.key === "Escape") close();
   });
+  document.addEventListener("pointerdown", onDocumentPointerDown, true);
+  document.addEventListener("keydown", onDocumentKeyDown);
   onLocaleChanged(() => {
-    opener.textContent = t("vocab.title");
     if (!panel.hidden) render();
   });
+  syncToggle();
+  return { open, close, toggle };
 }

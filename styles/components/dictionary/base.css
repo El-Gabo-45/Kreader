@@ -32,6 +32,7 @@
 }
 
 .dictionary-panel__inner {
+  position: relative;
   width: 100%;
   padding: 0.8rem;
 }
@@ -60,7 +61,15 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding-bottom: 0.7rem;
+  padding-right: 2.85rem;
   border-bottom: 1px solid var(--border-color);
+}
+
+.dictionary-panel__close {
+  position: absolute;
+  top: 0.8rem;
+  right: 0.8rem;
+  z-index: 1;
 }
 
 .dictionary-panel__heading {
