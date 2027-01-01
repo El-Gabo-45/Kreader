@@ -13,10 +13,14 @@ export function normalizeEpubFontSize(value) {
   return Math.min(Math.max(stepped, 50), 300);
 }
 
-export function createEpubFontStyle(size) {
+export function createEpubFontStyle(size, fontFamily = "", fontFaceCss = "") {
+  const family = String(fontFamily ?? "").trim();
+  const faces = String(fontFaceCss ?? "").trim();
+  const fontFamilyRule = family ? `\n        html { font-family: ${family}; }` : "";
+  const facesBlock = faces ? `\n        ${faces}` : "";
   return `
-        @namespace epub "http://www.idpf.org/2007/ops";
-        html { font-size: ${size}% !important; }
+        @namespace epub "http://www.idpf.org/2007/ops";${facesBlock}
+        html { font-size: ${size}% !important; }${fontFamilyRule}
       `;
 }
 

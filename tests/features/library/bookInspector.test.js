@@ -33,6 +33,7 @@ describe("bookInspector", () => {
       width: 800,
       height: 1200,
       fontSize: 100,
+      fontStyle: "system",
     });
     expect(measurer.measure).toHaveBeenCalledTimes(2);
     expect(measurer.release).toHaveBeenCalled();
@@ -64,6 +65,7 @@ describe("bookInspector", () => {
       width: 900,
       height: 1200,
       fontSize: 160,
+      fontStyle: "system",
       rtl: true,
     });
     expect(result.totalPages).toBe(3);

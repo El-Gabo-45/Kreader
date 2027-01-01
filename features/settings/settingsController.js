@@ -21,6 +21,7 @@ import {
   loadAppSettings,
   normalizeAccentColor,
   normalizeAppSettings,
+  normalizeFontStyle,
   saveAppSettings,
   updateAppSettings,
 } from "../../shared/storage/appSettings.js";
@@ -67,6 +68,7 @@ export function createSettingsController({
   const elements = {
     close: byId("settings-close"),
     themeSelect: byId("settings-theme-select"),
+    fontStyleSelect: byId("settings-font-style"),
     localeSelect: byId("settings-locale-select"),
     accentSwatches: byId("settings-accent-swatches"),
     accentInput: byId("settings-accent-input"),
@@ -217,6 +219,7 @@ export function createSettingsController({
   function renderControls(settings = state.settings) {
     state.settings = normalizeAppSettings(settings);
     if (elements.themeSelect) elements.themeSelect.value = state.settings.theme;
+    if (elements.fontStyleSelect) elements.fontStyleSelect.value = state.settings.fontStyle;
     if (elements.localeSelect) elements.localeSelect.value = state.settings.locale;
     if (elements.accentInput) {
       elements.accentInput.value = state.settings.accentColor || "#2f6feb";
@@ -255,6 +258,11 @@ export function createSettingsController({
       adapter.applyAccent?.(state.settings.accentColor);
     } catch (error) {
       console.warn(t("settings.applyAccentError"), error);
+    }
+    try {
+      adapter.applyFontStyle?.(state.settings.fontStyle);
+    } catch (error) {
+      console.warn(t("settings.applyFontError"), error);
     }
     if (has("theme")) {
       try {
@@ -389,6 +397,11 @@ export function createSettingsController({
     );
   }
 
+  function onFontStyleChange() {
+    const fontStyle = normalizeFontStyle(elements.fontStyleSelect?.value);
+    updateAppSettings({ fontStyle }, { storage, source: "local" });
+  }
+
   function onLocaleChange() {
     const next = elements.localeSelect?.value;
     if (!next) return;
@@ -462,6 +475,7 @@ export function createSettingsController({
   elements.close?.addEventListener("click", onCloseClick);
   toggleButton?.addEventListener("click", onToggleClick);
   elements.themeSelect?.addEventListener("change", onThemeChange);
+  elements.fontStyleSelect?.addEventListener("change", onFontStyleChange);
   elements.localeSelect?.addEventListener("change", onLocaleChange);
   elements.accentInput?.addEventListener("input", onAccentInput);
   elements.accentInput?.addEventListener("change", onAccentInput);
@@ -527,6 +541,7 @@ export function createSettingsController({
       elements.close?.removeEventListener("click", onCloseClick);
       toggleButton?.removeEventListener("click", onToggleClick);
       elements.themeSelect?.removeEventListener("change", onThemeChange);
+      elements.fontStyleSelect?.removeEventListener("change", onFontStyleChange);
       elements.localeSelect?.removeEventListener("change", onLocaleChange);
       unsubscribeLocale?.();
       unsubscribeLocale = null;

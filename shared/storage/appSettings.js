@@ -27,6 +27,37 @@ export const THEME_VALUES = ["system", "light", "dark"];
 export const DEFAULT_THEME = "system";
 export const DEFAULT_ACCENT_COLOR = "";
 
+export const DEFAULT_FONT_STYLE = "system";
+export const FONT_STYLE_DEFINITIONS = Object.freeze({
+  system: null,
+  inter: {
+    ui: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    serif: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  },
+  serif: {
+    ui: '"Lora", Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif',
+    serif: '"Lora", Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif',
+  },
+  accessible: {
+    ui: '"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+    serif:
+      '"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+  },
+  mono: {
+    ui: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+    serif:
+      '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+  },
+});
+export const FONT_STYLES = Object.freeze([
+  { value: "system", labelKey: "settings.fontSystem", label: "Sistema" },
+  { value: "inter", labelKey: "settings.fontInter", label: "Inter" },
+  { value: "serif", labelKey: "settings.fontSerif", label: "Lora" },
+  { value: "accessible", labelKey: "settings.fontAccessible", label: "Atkinson Hyperlegible" },
+  { value: "mono", labelKey: "settings.fontMono", label: "JetBrains Mono" },
+]);
+export const FONT_STYLE_VALUES = FONT_STYLES.map((style) => style.value);
+
 export const ACCENT_PRESETS = [
   { name: "Azul", labelKey: "settings.accentPreset.blue", value: "#2f6feb" },
   { name: "Violeta", labelKey: "settings.accentPreset.purple", value: "#7c4dff" },
@@ -40,6 +71,7 @@ export const ACCENT_PRESETS = [
 export const DEFAULT_APP_SETTINGS = Object.freeze({
   theme: DEFAULT_THEME,
   accentColor: DEFAULT_ACCENT_COLOR,
+  fontStyle: DEFAULT_FONT_STYLE,
   pdfScale: DEFAULT_PDF_SCALE,
   epubFontSize: DEFAULT_EPUB_FONT_SIZE,
   syncEnabled: true,
@@ -108,11 +140,17 @@ export function normalizeTheme(value) {
   return THEME_VALUES.includes(theme) ? theme : DEFAULT_THEME;
 }
 
+export function normalizeFontStyle(value) {
+  const fontStyle = String(value ?? "").trim().toLowerCase();
+  return FONT_STYLE_VALUES.includes(fontStyle) ? fontStyle : DEFAULT_FONT_STYLE;
+}
+
 export function normalizeAppSettings(raw) {
   const source = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   return {
     theme: normalizeTheme(source.theme),
     accentColor: normalizeAccentColor(source.accentColor),
+    fontStyle: normalizeFontStyle(source.fontStyle),
     pdfScale: clampPdfScale(source.pdfScale),
     epubFontSize: clampEpubFontSize(source.epubFontSize),
     syncEnabled: source.syncEnabled === undefined ? true : Boolean(source.syncEnabled),
@@ -204,6 +242,38 @@ export function applyAccentColor(
   const variables = getAccentVariables(accentColor);
   if (!variables) {
     for (const name of ["--accent", "--accent-soft", "--focus-ring"]) {
+      root.style.removeProperty(name);
+    }
+    return;
+  }
+  for (const [name, value] of Object.entries(variables)) {
+    root.style.setProperty(name, value);
+  }
+}
+
+export function getFontStyleVariables(fontStyle) {
+  const style = normalizeFontStyle(fontStyle);
+  const definition = FONT_STYLE_DEFINITIONS[style];
+  if (!definition) return null;
+  return {
+    "--primary-font": definition.ui,
+    "--serif-font": definition.serif,
+  };
+}
+
+export function getEpubFontFamily(fontStyle) {
+  const style = normalizeFontStyle(fontStyle);
+  return FONT_STYLE_DEFINITIONS[style]?.ui || "";
+}
+
+export function applyFontStyle(
+  fontStyle,
+  root = typeof document !== "undefined" ? document.documentElement : null,
+) {
+  if (!root?.style) return;
+  const variables = getFontStyleVariables(fontStyle);
+  if (!variables) {
+    for (const name of ["--primary-font", "--serif-font"]) {
       root.style.removeProperty(name);
     }
     return;

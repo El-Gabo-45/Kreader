@@ -263,6 +263,7 @@ describe("settingsController", () => {
     const remote = {
       theme: "light",
       accentColor: "#0f8b8d",
+      fontStyle: "system",
       pdfScale: 3,
       epubFontSize: 160,
       syncEnabled: true,

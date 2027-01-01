@@ -28,6 +28,7 @@ export async function createEpubRenderer({
   onDictionaryLookup = null,
   onSpeakSelection = null,
   initialFontSize = 100,
+  initialFontStyle = "system",
   onFontSizeChange = null,
   signal = null,
 }) {
@@ -150,6 +151,7 @@ export async function createEpubRenderer({
     totalSections,
     isFixedLayout,
     initialFontSize,
+    initialFontStyle,
     getReadingDirection: () => readingDirection,
     isDestroyed: () => destroyed,
     onRelocate,
@@ -380,6 +382,8 @@ export async function createEpubRenderer({
     },
     getFontSize: () => layoutManager.getFontSize(),
     setFontSize: (value) => layoutManager.changeFontSize(value, { notify: false }),
+    getFontStyle: () => layoutManager.getFontStyle(),
+    setFontStyle: (value) => layoutManager.changeFontStyle(value),
 
     // Rotation is not meaningful for reflowable EPUB; no-op.
     rotateLeft: () => {},

@@ -31,7 +31,7 @@ export default {
   "settings.eyebrow": "Personalización local",
   "settings.title": "Ajustes",
   "settings.summary":
-    "Todo se guarda en este navegador: tema, color de acento, zoom y copias de seguridad.",
+    "Todo se guarda en este navegador: tema, fuente, color de acento, zoom y copias de seguridad.",
   "settings.close": "Cerrar ajustes",
   "settings.library": "Biblioteca",
   "settings.libraryName": "Nombre de la biblioteca",
@@ -44,6 +44,14 @@ export default {
   "settings.themeSystem": "Según el sistema",
   "settings.themeLight": "Claro",
   "settings.themeDark": "Oscuro",
+  "settings.fontStyle": "Estilo de fuente",
+  "settings.fontSystem": "Sistema",
+  "settings.fontInter": "Inter (limpia)",
+  "settings.fontSerif": "Lora (lectura)",
+  "settings.fontAccessible": "Atkinson Hyperlegible (accesible)",
+  "settings.fontMono": "JetBrains Mono (monoespaciada)",
+  "settings.fontHint":
+    "Se aplica a toda la interfaz y a la lectura de EPUB cuando el libro no fija su propia fuente.",
   "settings.accent": "Color de acento",
   "settings.customColor": "Color personalizado",
   "settings.reset": "Restablecer",
@@ -88,6 +96,7 @@ export default {
   "settings.containerError": "Los ajustes necesitan un contenedor",
   "settings.applyAccentError": "No se pudo aplicar el color de acento:",
   "settings.applyThemeError": "No se pudo aplicar el tema:",
+  "settings.applyFontError": "No se pudo aplicar el estilo de fuente:",
   "settings.applyPdfScaleError": "No se pudo aplicar el zoom del PDF:",
   "settings.applyEpubFontError": "No se pudo aplicar el tamaño de texto EPUB:",
 };

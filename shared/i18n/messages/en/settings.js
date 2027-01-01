@@ -31,7 +31,7 @@ export default {
   "settings.eyebrow": "Local customization",
   "settings.title": "Settings",
   "settings.summary":
-    "Everything is stored in this browser: theme, accent color, zoom and backups.",
+    "Everything is stored in this browser: theme, font, accent color, zoom and backups.",
   "settings.close": "Close settings",
   "settings.library": "Library",
   "settings.libraryName": "Library name",
@@ -44,6 +44,14 @@ export default {
   "settings.themeSystem": "System",
   "settings.themeLight": "Light",
   "settings.themeDark": "Dark",
+  "settings.fontStyle": "Font style",
+  "settings.fontSystem": "System",
+  "settings.fontInter": "Inter (clean)",
+  "settings.fontSerif": "Lora (reading)",
+  "settings.fontAccessible": "Atkinson Hyperlegible (accessible)",
+  "settings.fontMono": "JetBrains Mono (monospaced)",
+  "settings.fontHint":
+    "Applies to the whole interface and to EPUB reading when the book does not set its own font.",
   "settings.accent": "Accent color",
   "settings.customColor": "Custom color",
   "settings.reset": "Reset",
@@ -87,6 +95,7 @@ export default {
   "settings.containerError": "Settings require a container",
   "settings.applyAccentError": "Could not apply accent color:",
   "settings.applyThemeError": "Could not apply theme:",
+  "settings.applyFontError": "Could not apply font style:",
   "settings.applyPdfScaleError": "Could not apply PDF zoom:",
   "settings.applyEpubFontError": "Could not apply EPUB text size:",
 };

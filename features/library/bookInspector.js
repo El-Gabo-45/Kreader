@@ -49,6 +49,7 @@ async function measureEpubSectionPages(
     createMeasurer = createEpubPageMeasurer,
     measureLayout = null,
     fontSize = 100,
+    fontStyle = "system",
     rtl = false,
     fallback = null,
   } = {},
@@ -64,6 +65,7 @@ async function measureEpubSectionPages(
     measurer = createMeasurer({
       ...layout,
       fontSize,
+      fontStyle,
       ...(rtl ? { rtl: true } : {}),
     });
     if (!measurer || typeof measurer.measure !== "function") {
@@ -203,6 +205,7 @@ export async function inspectEpubFile(
     createMeasurer = createEpubPageMeasurer,
     measureLayout = null,
     fontSize = 100,
+    fontStyle = "system",
   } = {},
 ) {
   const makeBook = makeBookImpl || (await import("foliate-js/view.js")).makeBook;
@@ -221,6 +224,7 @@ export async function inspectEpubFile(
             createMeasurer,
             measureLayout,
             fontSize,
+            fontStyle,
             rtl: direction.rtl,
             fallback: sections.length,
           });
@@ -261,6 +265,7 @@ export async function inspectBookFile(
     inspectEpub = inspectEpubFile,
     measureLayout = null,
     fontSize = null,
+    fontStyle = null,
   } = {},
 ) {
   const fileName = file?.name || "documento";
@@ -282,6 +287,7 @@ export async function inspectBookFile(
       ...(Number.isFinite(measuredFontSize) && measuredFontSize > 0
         ? { fontSize: measuredFontSize }
         : {}),
+      ...(typeof fontStyle === "string" && fontStyle ? { fontStyle } : {}),
     };
     const inspected =
       effectiveDocType === "pdf"

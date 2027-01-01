@@ -5,6 +5,7 @@
  */
 
 import { t } from "../../shared/i18n/index.js";
+import { getEpubFontFamily, normalizeFontStyle } from "../../shared/storage/appSettings.js";
 import {
   clamp,
   createEpubFontStyle,
@@ -12,6 +13,7 @@ import {
   resolveSectionPageTarget,
 } from "./epubLayoutGeometry.js";
 import { createEpubPageMeasurer } from "./epubPageMeasurer.js";
+import { getEpubFontFaceCss } from "./epubFonts.js";
 import {
   createSectionPageIndex,
   readPaginatorLocalPage,
@@ -27,6 +29,7 @@ export function createEpubLayoutManager({
   totalSections,
   isFixedLayout,
   initialFontSize,
+  initialFontStyle = "system",
   getReadingDirection,
   isDestroyed,
   onRelocate,
@@ -34,6 +37,7 @@ export function createEpubLayoutManager({
 }) {
   let currentSection = 0;
   let fontSize = normalizeEpubFontSize(initialFontSize);
+  let fontStyle = normalizeFontStyle(initialFontStyle);
   let layoutKey = "";
   let layoutPending = false;
   let lastRelocateDetail = null;
@@ -83,7 +87,9 @@ export function createEpubLayoutManager({
   function applyFontSize() {
     // Works for reflowable (paginator) renderers; fixed-layout ignores it.
     if (view.renderer?.setStyles) {
-      view.renderer.setStyles(createEpubFontStyle(fontSize));
+      view.renderer.setStyles(
+        createEpubFontStyle(fontSize, getEpubFontFamily(fontStyle), getEpubFontFaceCss(fontStyle)),
+      );
     }
   }
 
@@ -108,11 +114,25 @@ export function createEpubLayoutManager({
     return fontSize;
   }
 
+  function changeFontStyle(value) {
+    const next = normalizeFontStyle(value);
+    if (next === fontStyle) return fontStyle;
+    fontStyle = next;
+    const key = getLayoutKey();
+    if (key !== layoutKey) {
+      resetLayoutFor(key);
+      layoutPending = true;
+    }
+    applyFontSize();
+    scheduleLayoutSettle(0);
+    return fontStyle;
+  }
+
   function getLayoutKey() {
     const rect = view.getBoundingClientRect();
     const width = Math.max(1, Math.round(rect.width));
     const height = Math.max(1, Math.round(rect.height));
-    return `${width}x${height}@${fontSize}`;
+    return `${width}x${height}@${fontSize}@${fontStyle}`;
   }
 
   function trimLayoutCache() {
@@ -273,6 +293,7 @@ export function createEpubLayoutManager({
       width: Math.round(rect.width),
       height: Math.round(rect.height),
       fontSize,
+      fontStyle,
       rtl: getReadingDirection() === "rtl",
     });
     return measurer;
@@ -295,6 +316,7 @@ export function createEpubLayoutManager({
       width: Math.round(rect.width),
       height: Math.round(rect.height),
       fontSize,
+      fontStyle,
       rtl: getReadingDirection() === "rtl",
     });
 
@@ -448,7 +470,9 @@ export function createEpubLayoutManager({
   return {
     applyFontSize,
     changeFontSize,
+    changeFontStyle,
     getFontSize: () => fontSize,
+    getFontStyle: () => fontStyle,
     isLayoutPending: () => layoutPending,
     setLayoutPending: (value) => {
       layoutPending = Boolean(value);

@@ -36,6 +36,9 @@ export function createLibraryImportOperations({
       const options = {};
       const fontSize = Number(value.fontSize);
       if (Number.isFinite(fontSize) && fontSize > 0) options.fontSize = fontSize;
+      if (typeof value.fontStyle === "string" && value.fontStyle) {
+        options.fontStyle = value.fontStyle;
+      }
       if (value.measureLayout && typeof value.measureLayout === "object") {
         const width = Number(value.measureLayout.width);
         const height = Number(value.measureLayout.height);

@@ -103,6 +103,7 @@ describe("appSettings", () => {
     expect(saved).toEqual({
       theme: "dark",
       accentColor: "#aabbcc",
+      fontStyle: "system",
       pdfScale: 4,
       epubFontSize: 50,
       syncEnabled: false,

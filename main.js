@@ -34,6 +34,7 @@ import { createOpdsController } from "./features/opds/opdsController.js";
 import { applyThemePreference, initTheme } from "./features/viewer/themeController.js";
 import {
   applyAccentColor,
+  applyFontStyle,
   loadAppSettings,
   updateAppSettings,
 } from "./shared/storage/appSettings.js";
@@ -45,6 +46,7 @@ import { initI18n, t } from "./shared/i18n/index.js";
 import { resolveInitialView } from "./shared/startup/initialViewController.js";
 import { createRendererProxy } from "./features/viewer/rendererProxy.js";
 import { createLatestRequestController } from "./shared/async/latestRequest.js";
+import { initMobileToolbar } from "./features/toolbar/mobileToolbar.js";
 import {
   cleanupScrollMode,
   clampPage,
@@ -56,6 +58,7 @@ import {
 } from "./features/viewer/documentViewUi.js";
 
 initI18n();
+applyFontStyle(loadAppSettings().fontStyle);
 
 function registerOcrAssetCache() {
   if (!("serviceWorker" in navigator)) return;
@@ -72,6 +75,7 @@ registerOcrAssetCache();
 
 document.addEventListener("DOMContentLoaded", async () => {
   await loadIcons();
+  initMobileToolbar();
 
   const dom = createDomMap();
 
@@ -224,6 +228,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               : null,
           initialAnnotations: storedAnnotations,
           initialFontSize: appSettings.epubFontSize,
+          initialFontStyle: appSettings.fontStyle,
           onFontSizeChange: (size) => {
             if (!isCommittedRenderer()) return;
             updateAppSettings({ epubFontSize: size }, { source: "local" });
@@ -434,6 +439,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       const viewportHeight = Number(globalThis.innerHeight) || 768;
       return {
         fontSize: settings.epubFontSize,
+        fontStyle: settings.fontStyle,
         measureLayout: {
           width: Math.max(320, Math.min(viewportWidth, 1600)),
           height: Math.max(320, Math.min(viewportHeight - toolbarHeight, 1600)),
@@ -475,6 +481,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     toggleButton: document.querySelector(".toolbar__button--settings"),
     adapter: {
       applyAccent: (color) => applyAccentColor(color),
+      applyFontStyle: (style) => {
+        applyFontStyle(style);
+        if (currentDoc?.type === "epub") currentDoc.api?.setFontStyle?.(style);
+      },
       applyTheme: (theme) => applyThemePreference(theme),
       getPdfScale: () => getPdfPageScale(),
       applyPdfScale: (scale) => {

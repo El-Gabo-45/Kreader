@@ -1,0 +1,40 @@
+<div class="toolbar__mobile-backdrop" aria-hidden="true"></div>
+<button
+  type="button"
+  class="toolbar__button toolbar__button--mobile-library"
+  data-i18n-aria-label="toolbar.library"
+  aria-label="Biblioteca"
+  aria-controls="library-view"
+  data-icon="library"
+></button>
+<button
+  type="button"
+  class="toolbar__button toolbar__button--mobile-tools"
+  id="toolbar-mobile-tools-btn"
+  data-i18n-aria-label="toolbar.moreTools"
+  aria-label="Más herramientas"
+  aria-haspopup="dialog"
+  aria-expanded="false"
+  aria-controls="toolbar-mobile-sheet"
+  data-icon="more"
+></button>
+<section
+  class="toolbar__mobile-sheet"
+  id="toolbar-mobile-sheet"
+  aria-label="Más herramientas"
+  aria-hidden="true"
+>
+  <header class="toolbar__mobile-sheet-header">
+    <h2 data-i18n="toolbar.moreTools">Más herramientas</h2>
+    <button
+      type="button"
+      class="toolbar__button toolbar__button--mobile-close"
+      id="toolbar-mobile-close"
+      aria-label="Cerrar herramientas"
+      data-icon="close"
+    ></button>
+  </header>
+  <div class="toolbar__mobile-sheet-content">
+    <div class="toolbar__tools toolbar__tools--page-extra"></div>
+  </div>
+</section>
