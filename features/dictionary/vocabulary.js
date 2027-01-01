@@ -2,6 +2,7 @@ import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { onLocaleChanged, t } from "../../shared/i18n/index.js";
 import { loadAppSettings } from "../../shared/storage/appSettings.js";
 import { el } from "./dictionaryDom.js";
+import { removeFlashcard, upsertFlashcard } from "./flashcardStore.js";
 
 export const VOCABULARY_KEY = "kreader:vocabulary-v1";
 
@@ -22,7 +23,14 @@ function saveWords(list, storage = localStorage) {
   }
 }
 
-/** Añade una consulta; repetir la palabra la devuelve a "aprendiendo". */
+function extractDefinition(result) {
+  const first = result?.results?.find?.(
+    (entry) => Array.isArray(entry?.definitions) && entry.definitions.length > 0,
+  );
+  if (!first) return "";
+  return first.definitions.map((value) => String(value ?? "").trim()).find(Boolean) || "";
+}
+
 /**
  * Guarda una palabra revisada en el diccionario solo si la consulta encontró
  * algún término o kanji y el vocabulario está activado. Usa el término
@@ -38,11 +46,11 @@ export function recordLookupWord(
   if (!found || !loadAppSettings().vocabularyEnabled) return false;
   const word = String(result?.matchedQuery || result?.query || fallbackText || "").trim();
   if (!word) return false;
-  addWord({ word, usage, book }, storage);
+  addWord({ word, usage, book, definition: extractDefinition(result) }, storage);
   return true;
 }
 
-export function addWord({ word, usage = "", book = "" }, storage = localStorage) {
+export function addWord({ word, usage = "", book = "", definition = "" }, storage = localStorage) {
   const clean = String(word ?? "").trim();
   if (!clean || clean.length > 60) return;
   const same = (item) => item.word.toLowerCase() === clean.toLowerCase();
@@ -55,6 +63,15 @@ export function addWord({ word, usage = "", book = "" }, storage = localStorage)
     mastered: false,
   };
   saveWords([item, ...list.filter((entry) => !same(entry))].slice(0, 2000), storage);
+  upsertFlashcard(
+    {
+      word: item.word,
+      usage: item.usage,
+      book: item.book,
+      definition,
+    },
+    storage,
+  );
 }
 
 export function initVocabulary({
@@ -69,7 +86,6 @@ export function initVocabulary({
   document.body.append(panel);
   let mastered = false;
   let book = "";
-  let card = null; // índice de la tarjeta, o null en la lista
 
   const button = (label, onClick, pressed) => {
     const node = el("button", "settings-button settings-button--small", label);
@@ -84,11 +100,21 @@ export function initVocabulary({
 
   const change = (word, patch) => {
     const list = loadWords();
-    saveWords(
-      patch
-        ? list.map((i) => (i.word === word ? { ...i, ...patch } : i))
-        : list.filter((i) => i.word !== word),
-    );
+    const next = patch
+      ? list.map((i) => (i.word === word ? { ...i, ...patch } : i))
+      : list.filter((i) => i.word !== word);
+    saveWords(next);
+    if (patch) {
+      const updated = next.find((i) => i.word === word);
+      if (updated) {
+        upsertFlashcard(
+          { word: updated.word, usage: updated.usage, book: updated.book },
+          localStorage,
+        );
+      }
+    } else {
+      removeFlashcard(word);
+    }
     render();
   };
 
@@ -133,7 +159,6 @@ export function initVocabulary({
       const label = `${t(value ? "vocab.mastered" : "vocab.learning")} (${count(value)})`;
       const show = () => {
         mastered = value;
-        card = null;
         render();
       };
       tabs.append(button(label, show, mastered === value));
@@ -145,39 +170,13 @@ export function initVocabulary({
     }
     select.addEventListener("change", () => {
       book = select.value;
-      card = null;
       render();
     });
     panel.setAttribute("aria-labelledby", "vocab-title");
     panel.replaceChildren(header, tabs, select);
     void applyIcons(panel).catch(() => {});
     if (!list.length) return panel.append(el("p", "", t("vocab.empty")));
-    if (card === null) {
-      panel.append(
-        button(t("vocab.flashcards"), () => {
-          card = 0;
-          render();
-        }),
-        ...list.map(wordBlock),
-      );
-      return;
-    }
-    card = (card + list.length) % list.length;
-    const move = (step) => () => {
-      card += step;
-      render();
-    };
-    const nav = el("div", "vocab__row");
-    nav.append(
-      button(t("vocab.previous"), move(-1)),
-      el("span", "", `${card + 1} / ${list.length}`),
-      button(t("vocab.next"), move(1)),
-      button(t("vocab.list"), () => {
-        card = null;
-        render();
-      }),
-    );
-    panel.append(wordBlock(list[card]), nav);
+    panel.append(...list.map(wordBlock));
   }
 
   function syncToggle() {
@@ -188,7 +187,6 @@ export function initVocabulary({
 
   function open() {
     panel.hidden = false;
-    card = null;
     syncToggle();
     render();
   }

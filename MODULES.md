@@ -472,73 +472,214 @@ Respaldo SpeechSynthesis del navegador.
 
 **Métodos:** `speak(text, { voice, language, speed })`, `pause()`, `resume()`, `stop()`, `getVoices()`, `addVoicesChangedListener(fn)`, `supported`.
 
+### `ttsLanguage.js`
+
+Detección automática del idioma del texto y normalización de etiquetas. No importa diccionarios pesados ni depende de librerías externas.
+
+| Exportación                                                         | Parámetros                                                                       | Retorno   | Descripción                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `normalizeTtsLanguage(value, fallback = "es-ES", supported = null)` | `value: string`, `fallback?: string`, `supported?: {code}[] \| string[] \| null` | `string`  | Normaliza BCP-47/ISO-639 (`es_MX`, `spa`, `eng`…) a un código del catálogo TTS; si no reconoce el idioma devuelve el respaldo normalizado.                                                                                           |
+| `detectTtsLanguage(text, { fallback = "es-ES", supported = null })` | `text: string`, opciones                                                         | `string`  | Detecta el idioma por sistema de escritura (kana, hangul, han, cirílico, árabe, devanagari, griego, georgiano) y, en alfabetos latinos, por palabras frecuentes y diacríticos; prefiere la variante regional del respaldo si empató. |
+| `getLanguageBase(value)`                                            | `value: string`                                                                  | `string`  | Devuelve la familia de idioma (`es`, `en`, `pt`…).                                                                                                                                                                                   |
+| `hasSupportedLanguage(value, supported = null)`                     | `value: string`, `supported?`                                                    | `boolean` | Indica si la etiqueta resuelve a un idioma disponible.                                                                                                                                                                               |
+
+Perfiles latinos incluidos: español, inglés, francés, alemán, portugués, italiano, catalán, neerlandés, danés, noruego, sueco, finés, polaco, checo, eslovaco, esloveno, croata, serbio, húngaro, rumano, islandés, turco, vietnamita, indonesio y suajili. Para han distingue chino/japonés por caracteres y palabras frecuentes; para cirílico distingue kazajo/serbio/ucraniano/ruso; para árabe distingue persa/árabe; para devanagari distingue nepalí/hindi. Si la señal apunta a un idioma sin voz TTS disponible (p. ej. hebreo), conserva el respaldo.
+
+### `ttsVoiceContext.js`
+
+Contexto de voz activa de la sesión TTS. Se crea con `createTtsVoiceContext({ state, systemSpeaker, detectSupport })`.
+
+| Método                              | Retorno                        | Descripción                                                                                                                                                                                                |
+| ----------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `currentVoice()`                    | `TtsVoice`                     | Voz Piper seleccionada en ajustes.                                                                                                                                                                         |
+| `currentLanguage()`                 | `string`                       | Idioma de la voz seleccionada (o primer idioma del catálogo).                                                                                                                                              |
+| `voiceForLanguage(language)`        | `TtsVoice`                     | Voz Piper adecuada al idioma detectado; si el usuario ya eligió una voz de la misma familia la respeta, si no busca por código exacto/familia en el catálogo.                                              |
+| `effectiveVoice()`                  | `TtsVoice`                     | Voz Piper efectiva: usa el idioma detectado solo durante una sesión activa (`state.phase !== "idle"`).                                                                                                     |
+| `effectiveLanguage()`               | `string`                       | Idioma efectivo normalizado de la sesión.                                                                                                                                                                  |
+| `getSystemVoices()`                 | `SpeechSynthesisVoice[]`       | Voces del sistema disponibles.                                                                                                                                                                             |
+| `systemVoicesForLanguage(language)` | `SpeechSynthesisVoice[]`       | Voces del sistema del idioma (o todas si no hay coincidencias).                                                                                                                                            |
+| `resolveSystemSpeech(language?)`    | `{ voice, language }`          | Elige voz/idioma para SpeechSynthesis: prioriza voz del idioma detectado, conserva la voz manual si coincide, cae a la voz manual o a la primera disponible y evita enviar un idioma sin voces instaladas. |
+| `resolveSystemVoice(language?)`     | `SpeechSynthesisVoice \| null` | Atajo de `resolveSystemSpeech().voice`.                                                                                                                                                                    |
+| `localSupported()`                  | `boolean`                      | Soporte Piper/sherpa-onnx con respeto a `state.localFailure`.                                                                                                                                              |
+| `currentMode()`                     | `"piper" \| "system" \| null`  | Motor efectivo según `state.settings.engine` y soporte detectado.                                                                                                                                          |
+
+Ningún método de este contexto modifica `loadAppSettings()`/`state.settings`: la voz y el idioma detectados solo viven en el estado de la sesión.
+
 ### Otros módulos TTS
 
-| Módulo                  | Responsabilidad                                          |
-| ----------------------- | -------------------------------------------------------- |
-| `ttsExtractor.js`       | Extrae texto del renderer activo para TTS                |
-| `ttsText.js`            | Divide texto en fragmentos para sintetizar               |
-| `ttsTextMap.js`         | Mapea fragmentos a posiciones del documento              |
-| `ttsHighlighter.js`     | Resalta visualmente el texto mientras se lee             |
-| `ttsNarration.js`       | Gestiona sesión de narración (fragmentos, índice, pausa) |
-| `ttsPlaybackCore.js`    | Núcleo de reproducción (play/pause/stop)                 |
-| `ttsPlaybackSession.js` | Gestión de sesión (token, abort)                         |
-| `ttsSettingsActions.js` | Acciones de configuración TTS                            |
-| `ttsSourcePreview.js`   | Vista previa del texto a leer                            |
-| `ttsViewController.js`  | Controlador de vistas del panel TTS                      |
-| `ttsVisibility.js`      | Control de visibilidad del panel TTS                     |
-| `ttsVoiceActions.js`    | Acciones de voz (descargar, eliminar, seleccionar)       |
-| `ttsVoiceContext.js`    | Contexto de voz activa                                   |
-| `ttsChunkContext.js`    | Contexto de fragmentos de texto                          |
-| `ttsFormatters.js`      | Formateo de etiquetas y mensajes TTS                     |
-| `japanesePhonemizer.js` | Fonemizador japonés (OpenJTalk WASM)                     |
+| Módulo                  | Responsabilidad                                             |
+| ----------------------- | ----------------------------------------------------------- |
+| `ttsExtractor.js`       | Extrae texto del renderer activo para TTS                   |
+| `ttsText.js`            | Divide texto en fragmentos para sintetizar                  |
+| `ttsTextMap.js`         | Mapea fragmentos a posiciones del documento                 |
+| `ttsHighlighter.js`     | Resalta visualmente el texto mientras se lee                |
+| `ttsNarration.js`       | Gestiona sesión de narración (fragmentos, índice, pausa)    |
+| `ttsPlaybackCore.js`    | Núcleo de reproducción (play/pause/stop)                    |
+| `ttsPlaybackSession.js` | Gestión de sesión (token, abort)                            |
+| `ttsSettingsActions.js` | Acciones de configuración TTS                               |
+| `ttsSourcePreview.js`   | Vista previa del texto a leer                               |
+| `ttsViewController.js`  | Controlador de vistas del panel TTS                         |
+| `ttsVisibility.js`      | Control de visibilidad del panel TTS                        |
+| `ttsVoiceActions.js`    | Acciones de voz (descargar, eliminar, seleccionar)          |
+| `ttsVoiceContext.js`    | Resolución de voz/idioma efectivos sin sobrescribir ajustes |
+| `ttsChunkContext.js`    | Contexto de fragmentos de texto                             |
+| `ttsFormatters.js`      | Formateo de etiquetas y mensajes TTS                        |
+| `japanesePhonemizer.js` | Fonemizador japonés (OpenJTalk WASM)                        |
 
 ---
 
 ## Diccionarios (`features/dictionary/`)
 
+### `index.js`
+
+Punto de entrada del dominio.
+
+| Exportación                                                              | Parámetros                      | Retorno                          | Descripción                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------ | ------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `initDictionary({ store?, service?, root?, toggleButton?, ...options })` | Opciones con inyección opcional | `{ store, service, controller }` | Crea el store, servicio y controlador y los conecta a la UI.                                                                                                                                                          |
+| `scheduleDictionaryPrewarm(service, { delay = 900 })`                    | Servicio y retraso              | `void`                           | Tras el primer `requestAnimationFrame` y un retraso, usa `requestIdleCallback` (o `setTimeout`) para llamar a `service.prewarm()` una sola vez, fuera del arranque inicial.                                           |
+| Reexportaciones                                                          | —                               | —                                | `createDictionaryStore`, `createDictionaryService`, `createDictionaryController`, `DictionaryError`, constantes de formato (`DICTIONARY_FORMATS`, `DICTIONARY_FILE_ACCEPT`…), utilidades de clave/consulta y parsers. |
+
 ### `dictionaryController.js`
 
-Controlador del panel de diccionario.
+Controlador de la UI de diccionario y del popup de selección/flotante.
 
-| Función                       | Parámetros         | Retorno                | Descripción                     |
-| ----------------------------- | ------------------ | ---------------------- | ------------------------------- |
-| `initDictionary({ onSpeak })` | Objeto de opciones | `DictionaryController` | Crea controlador de diccionario |
+| Función / método                                                                                                        | Descripción                                                                                                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDictionaryController({ service, root, toggleButton, onSpeak, ... })`                                             | Construye el controlador y enlaza panel, botón y búsqueda.                                                                                                                                |
+| `open({ query?, focus? })`, `close()`, `toggle()`                                                                       | Abren/cierran el panel; `open` puede consultar un término inicial.                                                                                                                        |
+| `lookup(text, { open?, focus? })`                                                                                       | Consulta el servicio con control de secuencia (`lookupSeq`) para descartar resultados obsoletos; devuelve el resultado con `query`, `matchedQuery`, `matchedLength`, `results` y `kanji`. |
+| `resolveLookup(text)`                                                                                                   | Variante usada por el atajo de puntero que devuelve el resultado de `service.lookup` para obtener `matchedLength` sin abrir UI intermedia.                                                |
+| `lookupPopup(text, options?)`                                                                                           | Delega en `dictionaryFloatingPopup` para mostrar definiciones ancladas a una selección o rectángulo; devuelve el resultado de la consulta.                                                |
+| `importFiles(files, { onProgress? })`, `refreshDictionaries()`, `toggleDictionary(id, enabled)`, `removeDictionary(id)` | Gestión de diccionarios.                                                                                                                                                                  |
+| `refreshIcons()`, `getState()`                                                                                          | Refresco de iconos y estado observable (`open`, `dictionaries`, `query`, `result`, `notice`, `importing`, `searching`).                                                                   |
 
 ### `dictionaryService.js`
 
-Servicio de búsqueda y consulta.
+Servicio de búsqueda y consulta con índice compacto, índice legado y deinflexión Yomitan.
 
-| Función                             | Parámetros                          | Retorno             | Descripción                           |
-| ----------------------------------- | ----------------------------------- | ------------------- | ------------------------------------- |
-| `lookup(term, options?)`            | `term: string, options?: { open? }` | `Promise<Result[]>` | Busca término en diccionarios activos |
-| `lookupPopup(text, { anchorRect })` | `text: string, { anchorRect }`      | `Promise<void>`     | Muestra popup flotante con definición |
+| Exportación / método                                                                                | Parámetros               | Retorno                     | Descripción                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------- | ------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createDictionaryService({ store?, now?, createId? })`                                              | Dependencias inyectables | `DictionaryService`         | Crea el servicio con cachés de datos/índices/resultados.                                                                                                                                                                                                                                |
+| `service.lookup(text, { limit = 40, includeDisabled = false, language = "" })`                      | Texto y opciones         | `Promise<LookupResult>`     | Busca en todos los diccionarios activos, respeta `language`/detección CJK y devuelve `{ query, matchedQuery, matchedLength, results, kanji, ... }`. Usa índice compacto cuando existe, índice legado/escaneo en segundo plano si no, y deinflexión de Yomitan para textos sin espacios. |
+| `service.prewarm()`                                                                                 | —                        | `Promise<void>`             | Carga índices compactos y migra diccionarios antiguos en segundo plano.                                                                                                                                                                                                                 |
+| `service.listDictionaries()`                                                                        | —                        | `Promise<DictionaryMeta[]>` | Lista metadatos ordenados.                                                                                                                                                                                                                                                              |
+| `service.importFiles(files, { onProgress? })`                                                       | Archivos                 | `Promise<...>`              | Parsea e importa diccionarios con títulos únicos.                                                                                                                                                                                                                                       |
+| `service.removeDictionary(id)`, `service.setDictionaryEnabled(id, enabled)`, `service.clearCache()` | —                        | —                           | Gestión y limpieza de cachés de datos, índices y resultados.                                                                                                                                                                                                                            |
+
+**LookupResult:** `matchedQuery` es el prefijo realmente reconocido por Yomitan; `matchedLength` es su longitud en puntos de código (0 si no hay recorte). El controlador y `wordAtPoint.js` usan ambos para recortar el texto consultado y el resaltado. El servicio cachea hasta 32 resultados y tolera errores de IndexedDB degradando a memoria.
 
 ### `dictionaryStore.js`
 
-Almacenamiento en IndexedDB (`kreader-dictionaries`).
+Almacenamiento en IndexedDB `kreader-dictionaries` (v3) con almacenes `dictionaries`, `entries`, `kanji` y `searchIndex`, y respaldo en memoria si IndexedDB no está disponible.
 
-### Parsers
+| Función / método                                                                                                          | Descripción                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `createDictionaryStore({ indexedDB?, databaseName? })`                                                                    | Crea el almacén con degradación a `Map`s en memoria.                                                           |
+| `listDictionaries()`, `getDictionary(id)`, `putDictionaryData(meta, entries, kanji, searchIndex)`, `deleteDictionary(id)` | CRUD de metadatos y datos.                                                                                     |
+| `getEntries(dictionaryId)`, `getKanji(dictionaryId)`, `getEntriesByIds(ids)`, `getKanjiByCharacters(id, chars)`           | Lecturas de entradas/kanji.                                                                                    |
+| `getEntriesByExactTerms(id, terms)`, `getEntriesByFoldedPrefix(id, prefix)`, `getEntriesByFoldedContains(id, substring)`  | Consultas usando índices `dictionaryTerm`, `dictionaryReading` y plegados; usadas por el índice legado rápido. |
+| `getSearchIndex(dictionaryId)`, `putSearchIndex(dictionaryId, index)`                                                     | Persistencia del índice compacto por diccionario.                                                              |
 
-| Parser                         | Formatos                                                        |
-| ------------------------------ | --------------------------------------------------------------- |
-| `yomitanParser.js`             | Yomitan ZIP (index.json, term_bank, kanji_bank, formatos 1/2/3) |
-| `stardictParser.js`            | StarDict (.ifo + .idx + .dict / .dict.dz)                       |
-| `jsonDictionaryParser.js`      | JSON (listas, mapas, bancos Yomitan)                            |
-| `delimitedDictionaryParser.js` | CSV/TSV/texto plano                                             |
-| `commonParser.js`              | Utilidades comunes de parsing                                   |
+### `dictionarySearchIndex.js`
 
-### Otros módulos
+Índice compacto de claves plegadas para resolver coincidencias exactas, por prefijo y por subcadena sin cargar definiciones completas.
 
-| Módulo                        | Responsabilidad                                     |
-| ----------------------------- | --------------------------------------------------- |
-| `definitionNormalizer.js`     | Normaliza definiciones (texto seguro, sin HTML)     |
-| `dictionaryEntryFactory.js`   | Crea entradas de diccionario                        |
-| `dictionaryResultRenderer.js` | Renderiza resultados de búsqueda                    |
-| `dictionaryDom.js`            | Manipulación DOM del panel                          |
-| `dictionaryManagement.js`     | Gestiona diccionarios (activar/desactivar/eliminar) |
-| `dictionaryFloatingPopup.js`  | Popup flotante al seleccionar texto                 |
-| `dictionaryError.js`          | Manejo de errores de diccionario                    |
+| Exportación                                             | Parámetros                           | Retorno                      | Descripción                                                                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------ | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMPACT_SEARCH_INDEX_VERSION` / `SEARCH_INDEX_VERSION` | —                                    | `2` / `3`                    | Versiones de formato; si no coinciden, el servicio reconstruye.                                                                                                                              |
+| `createCompactSearchIndex(entries)`                     | Entradas del diccionario             | Registro compacto            | Ordena claves una vez, concatena `joinedKeys` y guarda offsets, postings y arrays de ranking (`scores`, `sequences`, `sourceIndexes`, `termLengths`, `termKeyIndexes`, `readingKeyIndexes`). |
+| `prepareCompactSearchIndex(raw)`                        | Registro de IndexedDB                | `CompactSearchIndex \| null` | Valida versión/longitudes y reconstruye el índice en memoria con `Map` de claves; devuelve `null` si debe migrarse.                                                                          |
+| `collectCompactIndexEntryIndexes(index, queryObj)`      | Índice y consulta                    | `number[]`                   | Devuelve índices de entradas candidatas exactas/prefijo/subcadena.                                                                                                                           |
+| `rankCompactEntry(index, entryIndex, queryObj)`         | Índice, índice de entrada y consulta | `number`                     | Puntuación de relevancia usada para ordenar candidatos.                                                                                                                                      |
+
+### `dictionaryLanguage.js`
+
+Utilidades ligeras de idioma sin cargar transformadores Yomitan.
+
+| Exportación                                                | Descripción                                                        |
+| ---------------------------------------------------------- | ------------------------------------------------------------------ |
+| `isCodePointKana`, `isCodePointKanji`, `isCodePointKorean` | Clasificación de puntos de código.                                 |
+| `normalizeLanguageCode(value)`                             | Normaliza códigos ISO-639/BCP-47 a la forma usada por el servicio. |
+| `inferLanguageFromText(text, hint?)`                       | Infiere idioma/escritura desde el texto y una pista opcional.      |
+| `getSearchResolution(language)`                            | Indica estrategia de resolución de búsqueda para el idioma.        |
+| `isCjkLanguage(language)`, `containsCjkCharacters(text)`   | Utilidades para idiomas sin espacios y detección de CJK.           |
+
+### `dictionaryShortcut.js`
+
+Atajo configurable de consulta (por defecto `Shift`). Gestiona la selección actual, el **Definir** del popup visible o la palabra bajo el último puntero, incluso en iframes EPUB.
+
+| Exportación                                | Parámetros                 | Retorno                           | Descripción                                                                                                                                                                                                               |
+| ------------------------------------------ | -------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eventToShortcut(event)`                   | Evento de teclado          | `{ combo, modifierOnly }`         | Convierte la pulsación en combinación normalizada.                                                                                                                                                                        |
+| `formatShortcut(combo)`                    | `string`                   | `string`                          | Formatea la combinación para la UI.                                                                                                                                                                                       |
+| `createShortcutHandlers(getCombo, action)` | Callbacks                  | `{ keydown, keyup, pointerdown }` | Implementa la máquina de estados del modificador solo (pulsar y soltar sin otra tecla) y de combinaciones.                                                                                                                |
+| `attachShortcutDocument(doc)`              | Documento o iframe         | `void`                            | Registra listeners de puntero/teclado y limpia iframes desconectados.                                                                                                                                                     |
+| `getSelectionSentence(word)`               | Palabra resuelta           | `string`                          | Extrae hasta 300 caracteres de la frase que contiene la palabra para usarla como `usage`.                                                                                                                                 |
+| `initDictionaryShortcut(controller)`       | Controlador de diccionario | `void`                            | Registra el atajo global. Tras obtener el resultado de una consulta llama a `recordLookupWord(result, { fallbackText, usage, book })`, guardando el término resuelto y su primera definición en vocabulario y flashcards. |
+
+### `wordAtPoint.js` y `dictionaryHighlighter.js`
+
+| Exportación                                                          | Parámetros                                    | Retorno                           | Descripción                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getWordAtPoint(doc, x, y)`                                          | Documento y coordenadas                       | `{ text, rect } \| null`          | Resolución síncrona simple; resalta de inmediato el rango encontrado (se usa cuando no hay `resolveLookup`).                                                                                                                                                                                                                                   |
+| `resolveWordAtPoint(doc, x, y, resolve)`                             | Documento, coordenadas y callback de consulta | `Promise<{ text, rect } \| null>` | Escanea la palabra/prefijo sin resaltar, espera el resultado de `resolve()` y recorta el rango a `matchedLength` antes de llamar a `showDictionaryHighlight()`. Si no hay coincidencia en un idioma sin espacios deja solo 1 carácter; en idiomas con espacios conserva la palabra. Nunca pinta la frase completa escaneada antes de resolver. |
+| `DICTIONARY_HIGHLIGHT_NAME`                                          | —                                             | `"kreader-dictionary-word"`       | Nombre del `Highlight` CSS.                                                                                                                                                                                                                                                                                                                    |
+| `createDictionaryHighlighter({ document? })`                         | Documento                                     | Highlighter                       | Gestiona registros por documento/iframe y overlay de respaldo.                                                                                                                                                                                                                                                                                 |
+| `showDictionaryHighlight(range, doc?)`, `clearDictionaryHighlight()` | Rango/documento                               | `void`                            | Pinta o limpia el resaltado temporal sin modificar el DOM ni crear selecciones nativas.                                                                                                                                                                                                                                                        |
+
+### `vocabulary.js`
+
+Vocabulario personal y registro de consultas revisadas.
+
+| Exportación                                                            | Parámetros                       | Retorno                   | Descripción                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------- | -------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `VOCABULARY_KEY`                                                       | —                                | `"kreader:vocabulary-v1"` | Clave de `localStorage`.                                                                                                                                                                                                                                           |
+| `loadWords(storage?)`                                                  | Almacenamiento                   | `VocabWord[]`             | Carga tolerante a JSON inválido o almacenamiento bloqueado.                                                                                                                                                                                                        |
+| `recordLookupWord(result, { fallbackText?, usage?, book? }, storage?)` | Resultado de consulta y contexto | `boolean`                 | Si hay resultados/kanji y `settings.vocabularyEnabled` está activo, toma `matchedQuery \|\| query \|\| fallbackText`, extrae la primera definición no vacía y llama a `addWord`. Devuelve si se guardó.                                                            |
+| `addWord({ word, usage?, book?, definition? }, storage?)`              | Datos de palabra                 | `void`                    | Deduplica por palabra sin distinguir mayúsculas, conserva `usage`/`book` previos si faltan, limita a 2000 entradas y actualiza en paralelo la flashcard con `upsertFlashcard`. El registro del vocabulario mantiene exactamente `{ word, usage, book, mastered }`. |
+| `initVocabulary({ toggleButton?, onDefine? })`                         | Botón y callback de definición   | `{ open, close, toggle }` | Panel `#vocabulary-panel`: pestañas Aprendiendo/Dominadas con contadores, filtro por libro, acciones Definir, Dominar/Reaprender y Quitar. No incluye flashcards. Al cambiar `mastered` sincroniza la tarjeta; al quitar elimina vocabulario y flashcard.          |
+
+### `flashcardStore.js`
+
+Persistencia del mazo de estudio en `kreader:flashcards-v1`.
+
+| Exportación                                                       | Parámetros             | Retorno                   | Descripción                                                                                                                                                                                    |
+| ----------------------------------------------------------------- | ---------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FLASHCARDS_KEY`                                                  | —                      | `"kreader:flashcards-v1"` | Clave de `localStorage`.                                                                                                                                                                       |
+| `loadFlashcards(storage?)`                                        | Almacenamiento         | `Flashcard[]`             | Filtra elementos sin `word` y tolera JSON inválido.                                                                                                                                            |
+| `saveFlashcards(list, storage?)`                                  | Lista y almacenamiento | `void`                    | Persiste ignorando errores de cuota/bloqueo.                                                                                                                                                   |
+| `upsertFlashcard({ word, usage?, book?, definition? }, storage?)` | Datos                  | `Flashcard \| null`       | Valida palabra no vacía de hasta 60 caracteres, deduplica por mayúsculas/minúsculas, conserva campos previos no enviados, actualiza en su posición o antepone tarjetas nuevas y limita a 2000. |
+| `removeFlashcard(word, storage?)`                                 | Palabra                | `boolean`                 | Elimina la tarjeta correspondiente (comparación sin mayúsculas) e indica si existía.                                                                                                           |
+| `syncFlashcardsFromWords(words?, storage?)`                       | Lista de vocabulario   | `Flashcard[]`             | Crea tarjetas faltantes para palabras existentes sin duplicar las que ya tienen datos.                                                                                                         |
+
+### `flashcards.js`
+
+Panel independiente de tarjetas de estudio.
+
+| Exportación                                    | Parámetros                              | Retorno                            | Descripción                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------------- | --------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reexportaciones                                | —                                       | —                                  | `FLASHCARDS_KEY`, `loadFlashcards`, `removeFlashcard`, `saveFlashcards`, `syncFlashcardsFromWords`, `upsertFlashcard`.                                                                                                                                                                                                                                                                                                        |
+| `syncFlashcardsFromVocabulary(storage?)`       | Almacenamiento                          | `Flashcard[]`                      | Carga `kreader:vocabulary-v1` y sincroniza el mazo con `syncFlashcardsFromWords`.                                                                                                                                                                                                                                                                                                                                             |
+| `initFlashcards({ toggleButton?, onDefine? })` | Botón de barra y callback de definición | `{ open, close, toggle, destroy }` | Crea `#flashcards-panel` (`role="dialog"`, `aria-hidden` mediante `hidden`), sincroniza al iniciar/abrir, muestra una tarjeta con contador `actual / total`, revela/oculta uso, definición y libro al pulsar tarjeta o botón, navega anterior/siguiente, muestra estado vacío, conecta **Ver definición**, refresca textos al cambiar el idioma, cierra con botón/clic fuera/`Escape` y `destroy()` limpia listeners y panel. |
+
+### Parsers y otros módulos
+
+| Parser / módulo                | Responsabilidad / formatos                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `yomitanParser.js`             | Yomitan ZIP (`index.json`, `term_bank`, `kanji_bank`, formatos 1/2/3)                        |
+| `yomitan/`                     | Motor de deinflexión/escaneo Yomitan (`lookup.js`, reglas `language/ja`, `language/ko`, DOM) |
+| `stardictParser.js`            | StarDict (`.ifo` + `.idx` + `.dict`/`.dict.dz`)                                              |
+| `jsonDictionaryParser.js`      | JSON (listas, mapas, bancos Yomitan)                                                         |
+| `delimitedDictionaryParser.js` | CSV/TSV/texto plano                                                                          |
+| `commonParser.js`              | Utilidades comunes de parsing                                                                |
+| `definitionNormalizer.js`      | Normaliza definiciones (texto seguro, sin HTML)                                              |
+| `dictionaryEntryFactory.js`    | Crea entradas de diccionario                                                                 |
+| `dictionaryResultRenderer.js`  | Renderiza resultados de búsqueda                                                             |
+| `dictionaryDom.js`             | Manipulación DOM de los paneles (creación `el`, iconos)                                      |
+| `dictionaryManagement.js`      | Gestiona diccionarios (activar/desactivar/eliminar)                                          |
+| `dictionaryFloatingPopup.js`   | Popup flotante al seleccionar texto o al pedir definición                                    |
+| `dictionaryError.js`           | Manejo de errores de diccionario                                                             |
 
 ---
 
@@ -830,3 +971,43 @@ Backup y restauración de configuración.
   getCurrentPageFn: () => number;
 }
 ```
+
+### `VocabWord`
+
+```ts
+{
+  word: string; // término resuelto, p. ej. «仕事»
+  usage: string; // frase de contexto en el libro (máx. 300 chars)
+  book: string; // nombre del libro
+  mastered: boolean; // true si está en la pestaña Dominadas
+}
+```
+
+Se guarda en `kreader:vocabulary-v1` (máximo 2000, deduplicado sin distinguir mayúsculas). No contiene campos de flashcards.
+
+### `Flashcard`
+
+```ts
+{
+  word: string;
+  usage: string;
+  book: string;
+  definition: string; // primera definición no vacía de la consulta
+}
+```
+
+Se guarda en `kreader:flashcards-v1` (máximo 2000, deduplicado sin distinguir mayúsculas). Se crea/actualiza desde `addWord` y se sincroniza desde vocabulario.
+
+### `LookupResult` (resumen)
+
+```ts
+{
+  query: string;
+  matchedQuery: string;  // prefijo/término realmente resuelto
+  matchedLength: number; // longitud en code points para recortar rango y resaltado
+  results: DictionaryEntryResult[];
+  kanji?: KanjiResult[];
+}
+```
+
+`matchedLength` es 0 cuando no hay recorte; `wordAtPoint.js` lo usa solo si es entero positivo. En idiomas sin espacios sin coincidencia se resalta el carácter señalado (1 code point).

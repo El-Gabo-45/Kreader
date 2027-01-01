@@ -75,28 +75,19 @@ describe("dictionaryStore", () => {
     );
 
     expect(
-      (await store.getEntriesByExactTerms("dict-index", ["猫", "ねこ"])).map(
-        (entry) => entry.id,
-      ),
+      (await store.getEntriesByExactTerms("dict-index", ["猫", "ねこ"])).map((entry) => entry.id),
     ).toEqual(["dict-index:2"]);
     expect(
-      (await store.getEntriesByFoldedPrefix("dict-index", "cancion")).map(
-        (entry) => entry.id,
-      ),
+      (await store.getEntriesByFoldedPrefix("dict-index", "cancion")).map((entry) => entry.id),
     ).toEqual(expect.arrayContaining(["dict-index:0", "dict-index:1"]));
     expect(
-      (await store.getEntriesByFoldedContains("dict-index", "cuna")).map(
-        (entry) => entry.id,
-      ),
+      (await store.getEntriesByFoldedContains("dict-index", "cuna")).map((entry) => entry.id),
     ).toEqual(["dict-index:1"]);
     expect(await store.getKanjiByCharacters("dict-index", ["猫"])).toHaveLength(1);
 
     const query = { exact: "cancion", folded: "cancion" };
     const legacy = await store.getEntriesByLegacyQuery("dict-index", query);
-    expect(legacy.map((item) => item.entry.id).sort()).toEqual([
-      "dict-index:0",
-      "dict-index:1",
-    ]);
+    expect(legacy.map((item) => item.entry.id).sort()).toEqual(["dict-index:0", "dict-index:1"]);
 
     const updatedCount = await store.rebuildSearchIndex("dict-index");
     expect(updatedCount).toBe(3);

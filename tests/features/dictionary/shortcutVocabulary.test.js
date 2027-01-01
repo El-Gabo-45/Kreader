@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createShortcutHandlers } from "../../../features/dictionary/dictionaryShortcut.js";
-import {
-  addWord,
-  loadWords,
-  recordLookupWord,
-} from "../../../features/dictionary/vocabulary.js";
+import { addWord, loadWords, recordLookupWord } from "../../../features/dictionary/vocabulary.js";
 
 const key = (k, extra = {}) => ({
   key: k,
@@ -57,14 +53,10 @@ describe("atajo y vocabulario", () => {
 
     expect(recordLookupWord({ query: "casa", results: [], kanji: [] })).toBe(false);
 
-    localStorage.setItem(
-      "kreader:app-settings-v1",
-      JSON.stringify({ vocabularyEnabled: false }),
-    );
+    localStorage.setItem("kreader:app-settings-v1", JSON.stringify({ vocabularyEnabled: false }));
     expect(
       recordLookupWord({ query: "casa", matchedQuery: "casa", results: [{ term: "casa" }] }),
     ).toBe(false);
     expect(loadWords()).toHaveLength(1);
   });
-
 });

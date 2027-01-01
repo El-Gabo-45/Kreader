@@ -96,8 +96,7 @@ export function createTtsVoiceContext({ state, systemSpeaker, detectSupport }) {
       voices.find((voice) => voice.voiceURI === state.settings.systemVoiceURI) || null;
     const requestedMatches = matchingSystemVoices(requested);
     if (requestedMatches.length > 0) {
-      const saved =
-        manualVoice && requestedMatches.includes(manualVoice) ? manualVoice : null;
+      const saved = manualVoice && requestedMatches.includes(manualVoice) ? manualVoice : null;
       const voice = pickSystemVoice(requestedMatches, {
         voiceURI: saved?.voiceURI || "",
         language: requested,

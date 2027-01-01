@@ -119,7 +119,9 @@ export function normalizeAppSettings(raw) {
     locale: normalizeLocale(source.locale),
     libraryName: normalizeLibraryName(source.libraryName),
     dictionaryShortcut:
-      typeof source.dictionaryShortcut === "string" ? source.dictionaryShortcut.slice(0, 40) : "Shift",
+      typeof source.dictionaryShortcut === "string"
+        ? source.dictionaryShortcut.slice(0, 40)
+        : "Shift",
     vocabularyEnabled: source.vocabularyEnabled !== false,
   };
 }

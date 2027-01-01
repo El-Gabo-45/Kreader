@@ -300,7 +300,9 @@ export function createDictionaryStore({
       const db = await getDatabase();
       if (!db) return cloneValue(memory.searchIndex.get(dictionaryId) ?? null);
       const transaction = db.transaction("searchIndex", "readonly");
-      const result = await requestToPromise(transaction.objectStore("searchIndex").get(dictionaryId));
+      const result = await requestToPromise(
+        transaction.objectStore("searchIndex").get(dictionaryId),
+      );
       return result ?? null;
     },
 
@@ -337,9 +339,7 @@ export function createDictionaryStore({
       }
       const transaction = db.transaction("entries", "readonly");
       const store = transaction.objectStore("entries");
-      const entries = await Promise.all(
-        ids.map((id) => requestToPromise(store.get(id))),
-      );
+      const entries = await Promise.all(ids.map((id) => requestToPromise(store.get(id))));
       return entries.filter(Boolean);
     },
 
@@ -390,16 +390,14 @@ export function createDictionaryStore({
       if (!normalized) return [];
       const db = await getDatabase();
       if (!db) {
-        return memoryEntriesByFolded(dictionaryId, (folded) =>
-          folded.term.startsWith(normalized) || folded.reading.startsWith(normalized),
+        return memoryEntriesByFolded(
+          dictionaryId,
+          (folded) => folded.term.startsWith(normalized) || folded.reading.startsWith(normalized),
         );
       }
       const Range = globalThis.IDBKeyRange;
       if (!Range) return [];
-      const range = Range.bound(
-        [dictionaryId, normalized],
-        [dictionaryId, `${normalized}\uffff`],
-      );
+      const range = Range.bound([dictionaryId, normalized], [dictionaryId, `${normalized}\uffff`]);
       const transaction = db.transaction("entries", "readonly");
       const store = transaction.objectStore("entries");
       const results = await Promise.all([
@@ -493,8 +491,7 @@ export function createDictionaryStore({
       return new Promise((resolve, reject) => {
         const output = [];
         const request = store.openCursor(range);
-        request.onerror = () =>
-          reject(request.error || new Error(t("dictionary.indexedDbError")));
+        request.onerror = () => reject(request.error || new Error(t("dictionary.indexedDbError")));
         request.onsuccess = () => {
           const cursor = request.result;
           if (!cursor) {

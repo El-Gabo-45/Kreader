@@ -22,6 +22,7 @@ import { loadAnnotations, saveAnnotations } from "./shared/storage/annotationSto
 import { initLibrary } from "./features/library/index.js";
 import { initDictionary, scheduleDictionaryPrewarm } from "./features/dictionary/index.js";
 import { initVocabulary, recordLookupWord } from "./features/dictionary/vocabulary.js";
+import { initFlashcards } from "./features/dictionary/flashcards.js";
 import {
   getSelectionSentence,
   initDictionaryShortcut,
@@ -458,6 +459,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   initDictionaryShortcut(dictionaryController);
   initVocabulary({
     toggleButton: document.getElementById("vocabulary-btn"),
+    onDefine: (word) => void dictionaryController.lookupPopup(word),
+  });
+  initFlashcards({
+    toggleButton: document.getElementById("flashcards-btn"),
     onDefine: (word) => void dictionaryController.lookupPopup(word),
   });
 

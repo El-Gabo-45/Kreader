@@ -10,20 +10,20 @@ El estado de la aplicación se centraliza en un **Single Source of Truth** (`sha
 
 ### Stack tecnológico
 
-| Capa                 | Tecnología               | Versión   | Propósito                              |
-| -------------------- | ------------------------ | --------- | -------------------------------------- |
-| Runtime              | Node.js / bun            | >=20      | Ejecución y gestión de paquetes        |
-| Bundler / Servidor   | Vite (vite-plus)         | 8.4.4001  | Build, dev server, pruebas             |
-| Framework de pruebas | Vitest                   | 5.1.2     | Unit + integración                     |
-| Entorno de pruebas   | jsdom                    | ^24.0.0   | Simulación de DOM                      |
-| Lint / Formato       | ESLint + Prettier        | 9.x / 3.x | Calidad de código                      |
-| Motor PDF            | pdfjs-dist               | 6.5.438   | Renderizado y extracción de texto PDF  |
-| Motor EPUB           | foliate-js               | GitHub    | Parsing y paginación EPUB/MOBI/FB2/CBZ |
-| OCR                  | @paddleocr/paddleocr-js  | 0.4.2     | Reconocimiento de texto local          |
-| TTS                  | sherpa-onnx WASM + Piper | —         | Síntesis de voz local                  |
-| Compresión           | fflate                   | ^0.8.4    | ZIP/gzip para diccionarios             |
-| Iconos               | Coloris                  | CDN/local | Selector de color                      |
-| Almacenamiento       | IndexedDB + localStorage | Nativo    | Persistencia local                     |
+| Capa                 | Tecnología                 | Versión   | Propósito                              |
+| -------------------- | -------------------------- | --------- | -------------------------------------- |
+| Runtime              | Node.js / bun              | >=20      | Ejecución y gestión de paquetes        |
+| Bundler / Servidor   | Vite (vite-plus)           | 8.4.4001  | Build, dev server, pruebas             |
+| Framework de pruebas | Vitest                     | 5.1.2     | Unit + integración                     |
+| Entorno de pruebas   | jsdom                      | ^24.0.0   | Simulación de DOM                      |
+| Lint / Formato       | Oxlint + Oxfmt (vite-plus) | Integrado | Calidad de código                      |
+| Motor PDF            | pdfjs-dist                 | 6.5.438   | Renderizado y extracción de texto PDF  |
+| Motor EPUB           | foliate-js                 | GitHub    | Parsing y paginación EPUB/MOBI/FB2/CBZ |
+| OCR                  | @paddleocr/paddleocr-js    | 0.4.2     | Reconocimiento de texto local          |
+| TTS                  | sherpa-onnx WASM + Piper   | —         | Síntesis de voz local                  |
+| Compresión           | fflate                     | ^0.8.4    | ZIP/gzip para diccionarios             |
+| Iconos               | Coloris                    | CDN/local | Selector de color                      |
+| Almacenamiento       | IndexedDB + localStorage   | Nativo    | Persistencia local                     |
 
 ## 2. Infraestructura de directorios
 
@@ -94,58 +94,69 @@ Motor de renderizado y paginación para libros digitales (EPUB, MOBI/AZW3, FB2, 
 
 Lectura en voz alta con múltiples motores y voces bajo demanda.
 
-| Archivo                    | Responsabilidad                                                        |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `ttsController.js`         | Controlador principal: panel, estado, sesión de reproducción, fallback |
-| `ttsCatalog.js`            | Catálogo de voces Piper (idioma, calidad, licencia, asset, rutas)      |
-| `ttsCatalogData.js`        | Datos del catálogo (voces por idioma)                                  |
-| `ttsCatalogVoices1/2/3.js` | Definiciones de voces por bloques                                      |
-| `ttsModel.js`              | Modelo de datos: configuración, motor, velocidad, voces del sistema    |
-| `ttsVoiceCache.js`         | Caché de voces descargadas (Cache Storage)                             |
-| `ttsWorkerClient.js`       | Cliente para comunicación con el Web Worker TTS                        |
-| `tts.worker.js`            | Web Worker: inferencia sherpa-onnx WASM fuera del hilo principal       |
-| `ttsPlayer.js`             | Reproducción de audio (Web Audio API)                                  |
-| `ttsSystemSpeaker.js`      | Respaldo SpeechSynthesis del navegador                                 |
-| `ttsExtractor.js`          | Extracción de texto desde el renderer activo para TTS                  |
-| `ttsText.js`               | División de texto en fragmentos para sintetizar                        |
-| `ttsTextMap.js`            | Mapeo de fragmentos de texto a posiciones del documento                |
-| `ttsHighlighter.js`        | Resaltado visual del texto mientras se lee                             |
-| `ttsNarration.js`          | Gestión de la sesión de narración (fragmentos, índice, pausa)          |
-| `ttsPlaybackCore.js`       | Núcleo de reproducción (play/pause/stop)                               |
-| `ttsPlaybackSession.js`    | Gestión de sesión de reproducción (token, abort)                       |
-| `ttsSettingsActions.js`    | Acciones de configuración TTS (idioma, voz, motor, velocidad)          |
-| `ttsSourcePreview.js`      | Vista previa del texto a leer                                          |
-| `ttsViewController.js`     | Controlador de vistas del panel TTS                                    |
-| `ttsVisibility.js`         | Control de visibilidad del panel TTS                                   |
-| `ttsVoiceActions.js`       | Acciones de voz (descargar, eliminar, seleccionar)                     |
-| `ttsVoiceContext.js`       | Contexto de voz activa                                                 |
-| `ttsChunkContext.js`       | Contexto de fragmentos de texto                                        |
-| `ttsFormatters.js`         | Formateo de etiquetas y mensajes TTS                                   |
-| `japanesePhonemizer.js`    | Fonemizador japonés (OpenJTalk WASM)                                   |
+| Archivo                    | Responsabilidad                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| `ttsController.js`         | Controlador principal: panel, estado, detección de idioma, reproducción y fallback         |
+| `ttsLanguage.js`           | Detección automática de idioma y normalización de etiquetas BCP-47/ISO-639                 |
+| `ttsCatalog.js`            | Catálogo de voces Piper (idioma, calidad, licencia, asset, rutas)                          |
+| `ttsCatalogData.js`        | Datos del catálogo (voces por idioma)                                                      |
+| `ttsCatalogVoices1/2/3.js` | Definiciones de voces por bloques                                                          |
+| `ttsModel.js`              | Modelo de datos: configuración, motor, velocidad, voces del sistema                        |
+| `ttsVoiceCache.js`         | Caché de voces descargadas (Cache Storage)                                                 |
+| `ttsWorkerClient.js`       | Cliente para comunicación con el Web Worker TTS                                            |
+| `tts.worker.js`            | Web Worker: inferencia sherpa-onnx WASM fuera del hilo principal                           |
+| `ttsPlayer.js`             | Reproducción de audio (Web Audio API)                                                      |
+| `ttsSystemSpeaker.js`      | Respaldo SpeechSynthesis del navegador                                                     |
+| `ttsExtractor.js`          | Extracción de texto desde el renderer activo para TTS                                      |
+| `ttsText.js`               | División de texto en fragmentos para sintetizar                                            |
+| `ttsTextMap.js`            | Mapeo de fragmentos de texto a posiciones del documento                                    |
+| `ttsHighlighter.js`        | Resaltado visual del texto mientras se lee                                                 |
+| `ttsNarration.js`          | Gestión de la sesión de narración (fragmentos, índice, pausa)                              |
+| `ttsPlaybackCore.js`       | Núcleo de reproducción (play/pause/stop)                                                   |
+| `ttsPlaybackSession.js`    | Gestión de sesión de reproducción (token, abort)                                           |
+| `ttsSettingsActions.js`    | Acciones de configuración TTS (idioma, voz, motor, velocidad)                              |
+| `ttsSourcePreview.js`      | Vista previa del texto a leer                                                              |
+| `ttsViewController.js`     | Controlador de vistas del panel TTS                                                        |
+| `ttsVisibility.js`         | Control de visibilidad del panel TTS                                                       |
+| `ttsVoiceActions.js`       | Acciones de voz (descargar, eliminar, seleccionar)                                         |
+| `ttsVoiceContext.js`       | Voz/idioma efectivos de la sesión y selección de voz Piper o del sistema sin mutar ajustes |
+| `ttsChunkContext.js`       | Contexto de fragmentos de texto                                                            |
+| `ttsFormatters.js`         | Formateo de etiquetas y mensajes TTS                                                       |
+| `japanesePhonemizer.js`    | Fonemizador japonés (OpenJTalk WASM)                                                       |
 
 ### 3.4. Diccionarios (`features/dictionary/`)
 
-Importación, almacenamiento y consulta de diccionarios locales.
+Importación, almacenamiento, consulta de diccionarios locales, vocabulario personal y tarjetas de estudio.
 
-| Archivo                        | Responsabilidad                                       |
-| ------------------------------ | ----------------------------------------------------- |
-| `dictionaryController.js`      | Controlador del panel de diccionario                  |
-| `dictionaryService.js`         | Servicio de búsqueda y consulta de diccionarios       |
-| `dictionaryStore.js`           | Almacenamiento en IndexedDB (`kreader-dictionaries`)  |
-| `dictionaryModel.js`           | Modelo de datos de diccionarios                       |
-| `dictionaryParser.js`          | Parser base y parsers específicos                     |
-| `yomitanParser.js`             | Parser de diccionarios Yomitan (formato ZIP)          |
-| `stardictParser.js`            | Parser de StarDict (`.ifo`/`.idx`/`.dict`)            |
-| `jsonDictionaryParser.js`      | Parser de diccionarios JSON                           |
-| `delimitedDictionaryParser.js` | Parser de CSV/TSV/texto plano                         |
-| `commonParser.js`              | Utilidades comunes de parsing                         |
-| `definitionNormalizer.js`      | Normalización de definiciones (texto seguro)          |
-| `dictionaryEntryFactory.js`    | Creación de entradas de diccionario                   |
-| `dictionaryResultRenderer.js`  | Renderizado de resultados de búsqueda                 |
-| `dictionaryDom.js`             | Manipulación DOM del panel de diccionario             |
-| `dictionaryManagement.js`      | Gestión de diccionarios (activar/desactivar/eliminar) |
-| `dictionaryFloatingPopup.js`   | Popup flotante al seleccionar texto                   |
-| `dictionaryError.js`           | Manejo de errores de diccionario                      |
+| Archivo                        | Responsabilidad                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `index.js`                     | Punto de entrada: construye store/servicio/controlador y programa la precarga diferida                       |
+| `dictionaryController.js`      | Controlador de los paneles de diccionario, búsqueda y popup de selección                                     |
+| `dictionaryService.js`         | Servicio de búsqueda, ranking, deinflexión Yomitan, caché y precarga                                         |
+| `dictionaryStore.js`           | Almacenamiento en IndexedDB (`kreader-dictionaries`, almacenes de entradas, kanji e índices)                 |
+| `dictionarySearchIndex.js`     | Índice compacto persistente de claves plegadas para consultas exactas/prefijo/subcadena                      |
+| `dictionaryLanguage.js`        | Detección de idioma/escritura y utilidades CJK/códigos ISO                                                   |
+| `dictionaryModel.js`           | Modelo de datos, normalización y claves de búsqueda de diccionarios                                          |
+| `dictionaryParser.js`          | Parser base y dispatcher de formatos                                                                         |
+| `yomitanParser.js`             | Parser de diccionarios Yomitan (formato ZIP)                                                                 |
+| `yomitan/`                     | Motor de deinflexión y escaneo de texto de Yomitan para japonés/coreano                                      |
+| `stardictParser.js`            | Parser de StarDict (`.ifo`/`.idx`/`.dict`)                                                                   |
+| `jsonDictionaryParser.js`      | Parser de diccionarios JSON                                                                                  |
+| `delimitedDictionaryParser.js` | Parser de CSV/TSV/texto plano                                                                                |
+| `commonParser.js`              | Utilidades comunes de parsing                                                                                |
+| `definitionNormalizer.js`      | Normalización de definiciones (texto seguro)                                                                 |
+| `dictionaryEntryFactory.js`    | Creación de entradas de diccionario                                                                          |
+| `dictionaryResultRenderer.js`  | Renderizado de resultados de búsqueda                                                                        |
+| `dictionaryDom.js`             | Manipulación DOM de los paneles de diccionario, vocabulario y flashcards                                     |
+| `dictionaryManagement.js`      | Gestión de diccionarios (activar/desactivar/eliminar)                                                        |
+| `dictionaryFloatingPopup.js`   | Popup flotante al seleccionar texto                                                                          |
+| `dictionaryError.js`           | Manejo de errores de diccionario                                                                             |
+| `dictionaryShortcut.js`        | Atajo configurable (por defecto `Shift`): selección, popup o palabra bajo el puntero y guardado tras revisar |
+| `dictionaryHighlighter.js`     | Resaltado temporal con CSS Custom Highlight API y overlay de respaldo                                        |
+| `wordAtPoint.js`               | Resolución síncrona/asíncrona de la palabra o carácter bajo el puntero                                       |
+| `vocabulary.js`                | Persistencia y panel del vocabulario; registra consultas revisadas                                           |
+| `flashcardStore.js`            | Persistencia, deduplicación y sincronización de tarjetas (`kreader:flashcards-v1`)                           |
+| `flashcards.js`                | Panel independiente de flashcards, navegación, revelado y atajos de cierre                                   |
 
 ### 3.5. Anotaciones (`features/annotations/`)
 
@@ -271,14 +282,22 @@ Barra de herramientas principal y popups.
 
 ### 4.2. Almacenamiento (`shared/storage/`)
 
-| Archivo                | Responsabilidad                                                          |
-| ---------------------- | ------------------------------------------------------------------------ |
-| `appSettings.js`       | Configuración de la aplicación (tema, escala PDF, tamaño de fuente EPUB) |
-| `documentStore.js`     | Último documento abierto y vista (IndexedDB/localStorage)                |
-| `readingProgress.js`   | Progreso de lectura por documento (página, CFI, fracción)                |
-| `annotationStore.js`   | Almacenamiento de anotaciones por documento                              |
-| `backupManager.js`     | Backup y restauración de configuración                                   |
-| `localSettingsSync.js` | Sincronización de ajustes locales                                        |
+| Archivo                | Responsabilidad                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `appSettings.js`       | Configuración de la aplicación (tema, escala PDF, fuente EPUB, idioma, atajo de diccionario, vocabulario activado) |
+| `documentStore.js`     | Último documento abierto y vista (IndexedDB/localStorage)                                                          |
+| `readingProgress.js`   | Progreso de lectura por documento (página, CFI, fracción)                                                          |
+| `annotationStore.js`   | Almacenamiento de anotaciones por documento                                                                        |
+| `backupManager.js`     | Backup y restauración de ajustes y de todas las claves `kreader:*` (incluye vocabulario y flashcards)              |
+| `localSettingsSync.js` | Sincronización de ajustes locales                                                                                  |
+
+Claves locales relevantes para diccionarios y estudio:
+
+| Clave                   | Contenido                                                         |
+| ----------------------- | ----------------------------------------------------------------- |
+| `kreader:vocabulary-v1` | Lista de palabras `{ word, usage, book, mastered }`               |
+| `kreader:flashcards-v1` | Mazo `{ word, usage, book, definition }` deduplicado por palabra  |
+| Ajustes de diccionario  | `dictionaryShortcut` y `vocabularyEnabled` en `loadAppSettings()` |
 
 ### 4.3. Internacionalización (`shared/i18n/`)
 
@@ -363,11 +382,13 @@ Se utilizan Web Workers para tareas intensivas que no deben bloquear el hilo pri
 
 ### 5.7. Almacenamiento en capas
 
-| Almacenamiento  | Contenido                                              | Persistencia                |
-| --------------- | ------------------------------------------------------ | --------------------------- |
-| `localStorage`  | Ajustes, colores personalizados, anotaciones, progreso | Indefinida                  |
-| `IndexedDB`     | Biblioteca, diccionarios, último documento             | Indefinida                  |
-| `Cache Storage` | Voces TTS (`kreader-tts-voices-v1`), modelos OCR       | Indefinida (Service Worker) |
+| Almacenamiento  | Contenido                                                                                                                            | Persistencia                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `localStorage`  | Ajustes, colores personalizados, anotaciones, progreso, vocabulario (`kreader:vocabulary-v1`) y flashcards (`kreader:flashcards-v1`) | Indefinida                  |
+| `IndexedDB`     | Biblioteca, diccionarios (`kreader-dictionaries` con índices compactos), último documento                                            | Indefinida                  |
+| `Cache Storage` | Voces TTS (`kreader-tts-voices-v1`), modelos OCR                                                                                     | Indefinida (Service Worker) |
+
+El vocabulario y las flashcards se limitan a 2000 elementos cada uno y deduplican palabras sin distinguir mayúsculas. `backupManager.js` incluye automáticamente todas las claves con prefijo `kreader`, por lo que ambos mazos entran en las copias de seguridad sin lógica adicional.
 
 ## 6. Flujo de datos clave
 
@@ -403,13 +424,13 @@ Se utilizan Web Workers para tareas intensivas que no deben bloquear el hilo pri
 
 ### 6.4. TTS (lectura en voz alta)
 
-1. Usuario selecciona idioma y voz en el panel TTS.
-2. Si es Piper, se descarga el modelo bajo demanda a Cache Storage.
-3. `ttsController` extrae el texto del renderer activo mediante `ttsExtractor`.
-4. El texto se fragmenta en frases cortas (`splitTtsText`).
-5. Cada fragmento se sintetiza en el Web Worker con sherpa-onnx WASM.
-6. El audio se reproduce en cola con `ttsPlayer` (Web Audio API).
-7. Si falla Piper y el modo es "automático", se usa SpeechSynthesis.
+1. Usuario selecciona idioma y voz en el panel TTS, o inicia la lectura del texto visible/seleccionado.
+2. `ttsController` extrae el texto del renderer activo mediante `ttsExtractor` y `detectTtsLanguage()` infiere el idioma real por sistema de escritura o palabras frecuentes, sin depender del idioma de la interfaz.
+3. `ttsVoiceContext` resuelve el idioma/voz efectivos de la sesión: conserva la voz Piper del usuario si pertenece a la misma familia, elige la voz por defecto del idioma detectado o, en modo sistema, una voz instalada compatible; nunca sobrescribe las preferencias persistidas.
+4. Si es Piper, se descarga el modelo bajo demanda a Cache Storage (`kreader-tts-voices-v1`).
+5. `splitTtsText` fragmenta el texto y cada fragmento se sintetiza en cola en el Web Worker con sherpa-onnx WASM.
+6. El audio se reproduce con `ttsPlayer` (Web Audio API) y se resalta la frase activa.
+7. Si falla Piper y el modo es "automático", se usa SpeechSynthesis con `resolveSystemSpeech()`, que evita elegir voces sin coincidencia de idioma y reintenta con la voz manual si el navegador rechaza la detectada.
 
 ### 6.5. Búsqueda
 
@@ -417,6 +438,22 @@ Se utilizan Web Workers para tareas intensivas que no deben bloquear el hilo pri
 2. `search.engine` busca coincidencias en el texto extraído del documento.
 3. Los resultados se renderizan como overlays sobre el documento (`searchRenderer`).
 4. El usuario puede navegar entre coincidencias (anterior/siguiente) y resaltarlas.
+
+### 6.6. Consulta de diccionario, resaltado y vocabulario
+
+1. El atajo configurable (`Shift` por defecto) comprueba en orden: acción **Definir** del popup de selección visible, texto seleccionado en el documento o palabra bajo el último puntero (incluidos iframes EPUB).
+2. Para el puntero, `resolveWordAtPoint()` identifica el nodo/rango y en idiomas sin espacios escanea un prefijo para la deinflexión de Yomitan. No pinta nada aún.
+3. Al consultar, `dictionaryService.lookup()` busca todos los diccionarios activos combinando índice compacto, índice legado y Yomitan, y devuelve `matchedLength`/`matchedQuery` con el término realmente resuelto.
+4. `resolveWordAtPoint()` recorta el rango de código Unicode a `matchedLength` **y solo entonces** llama a `dictionaryHighlighter.showDictionaryHighlight()`. Si no hay coincidencia en un idioma sin espacios, mantiene un único carácter; nunca resalta la frase completa escaneada. En idiomas con espacios conserva la palabra completa si no hay recorte.
+5. El popup flotante muestra los resultados; al revisar una palabra (`lookupPopup` directo o desde el atajo), `recordLookupWord()` comprueba `vocabularyEnabled` y que existan resultados/kanji, toma `matchedQuery || query || fallbackText`, extrae la primera definición no vacía y llama a `addWord()`.
+
+### 6.7. Vocabulario y flashcards
+
+1. `addWord({ word, usage, book, definition })` guarda el vocabulario en `kreader:vocabulary-v1` con el formato `{ word, usage, book, mastered }` sin duplicados por mayúsculas/minúsculas (máximo 2000); al actualizar conserva `usage`/`book` previos si no se envían.
+2. En la misma operación `upsertFlashcard()` actualiza `kreader:flashcards-v1` con `{ word, usage, book, definition }`: deduplica por palabra, conserva campos previos no proporcionados, coloca tarjetas nuevas al inicio y actualiza las existentes en su posición.
+3. `syncFlashcardsFromVocabulary()` (al iniciar/abrir el panel o al borrar) migra palabras antiguas del vocabulario al mazo; eliminar una palabra del vocabulario ejecuta `removeFlashcard()`.
+4. El panel de Vocabulario solo gestiona aprendizaje/dominio, filtro por libro, definición y borrado. El panel de Flashcards es independiente (`#flashcards-panel`): muestra una tarjeta por vez, permite revelar/ocultar uso, definición y libro, navegar anterior/siguiente, consultar **Ver definición** vía `onDefine`, muestra estado vacío y se cierra con botón, clic fuera o `Escape`.
+5. Ambos paneles se inicializan en `main.js` (`initVocabulary`, `initFlashcards`), refrescan textos con `onLocaleChanged` y usan los botones `#vocabulary-btn` y `#flashcards-btn` de la barra.
 
 ## 7. Diseño de CSS y estilos
 
@@ -428,6 +465,8 @@ Todas las clases CSS siguen la nomenclatura BEM (Bloque__Elemento--Modificador):
 - `textLayer--ocr-rebuilt` — Capa de texto reconstruida por OCR
 - `tts-card--controls` — Tarjeta de controles del panel TTS
 - `dictionary-panel__header` — Cabecera del panel de diccionario
+- `flashcards__card--revealed` — Estado de respuesta visible de una flashcard
+- `vocab__item` / `flashcards__header` — Elementos de los paneles de vocabulario y flashcards
 
 ### 7.2. Variables CSS
 
@@ -455,6 +494,7 @@ Media queries para:
 
 - Móviles (`max-width: 820px`)
 - Tablets (`max-width: 760px`)
+- Paneles laterales como flashcards a ancho completo en pantallas estrechas (`styles/components/flashcards.css`)
 - Reducción de movimiento (`prefers-reduced-motion`)
 
 ## 8. Configuración de build y herramientas
@@ -468,9 +508,9 @@ Media queries para:
 | `preview`            | `vp preview`                           | Servidor local para previsualizar `dist/` |
 | `test`               | `vp test`                              | Ejecutar suite de pruebas Vitest          |
 | `test:coverage`      | `vp test --coverage`                   | Pruebas con cobertura de código           |
-| `check`              | `vp check`                             | ESLint + Prettier                         |
-| `lint`               | `vp lint`                              | Solo ESLint                               |
-| `format`             | `vp fmt`                               | Solo Prettier                             |
+| `check`              | `vp check`                             | Formato (Oxfmt) + lint (Oxlint)           |
+| `lint`               | `vp lint`                              | Solo Oxlint                               |
+| `format`             | `vp fmt`                               | Solo Oxfmt                                |
 | `ci`                 | `vp check && vp test --coverage`       | Pipeline de CI completo                   |
 | `prepare:ocr-models` | `node scripts/prepare-ocr-models.mjs`  | Descargar modelos OCR                     |
 | `prepare:tts-assets` | `node scripts/prepare-tts-runtime.mjs` | Preparar runtime TTS                      |
@@ -491,6 +531,16 @@ Configurado en `vitest.config.js` con:
 - Entorno jsdom
 - Cobertura con `@vitest/coverage-v8`
 - Setup de pruebas en `tests/setup.js`
+- Suite organizada por dominio en `tests/features/` (`dictionary/`, `tts/`, `pdf/`, `epub/`, `annotations/`, etc.) y pruebas de UI en `tests/ui/`
+- Pruebas específicas relevantes:
+  - `tests/features/dictionary/dictionarySearchIndex.test.js` y `dictionaryStore.test.js`: índice compacto, persistencia y compatibilidad con índices anteriores.
+  - `tests/features/dictionary/dictionaryService.test.js`: ranking, prefijos japoneses, precarga y consultas sin bloquear el arranque.
+  - `tests/features/dictionary/dictionaryShortcut.test.js`: atajo, selección, EPUB iframe, recorte de rango y regresión de que no se resalta la frase japonesa completa antes de resolver.
+  - `tests/features/dictionary/flashcards.test.js`: creación desde vocabulario, deduplicación, migración, panel, revelado, navegación, estado vacío y cierre con `Escape`.
+  - `tests/features/dictionary/shortcutVocabulary.test.js`: forma exacta de las entradas de vocabulario y respeto a `vocabularyEnabled`.
+  - `tests/features/tts/ttsLanguage.test.js` y `ttsController.test.js`: detección de idioma, voz efectiva sin sobrescribir preferencias y respaldo del sistema.
+  - `tests/ui/icons.test.js`: verificación de los iconos SVG de la barra, incluido `flashcards.svg`.
+- Estado de referencia actual: **112 archivos, 719 tests**, `vp check` sin errores de formato y solo warnings intencionales de `no-control-regex` en expresiones de limpieza de OCR/PDF.
 
 ## 9. Referencia rápida de APIs principales
 
@@ -530,6 +580,63 @@ repairTextLayerIfCorrupt(options): Promise<OCRResult>
 disposeOcrEngine(): Promise<void>
 ```
 
+### `dictionaryService.js`
+
+```ts
+createDictionaryService({ store, now?, createId? }): DictionaryService
+// Métodos relevantes: lookup(text, { limit?, includeDisabled?, language? })
+// => Promise<{ query, matchedQuery, matchedLength, results, kanji, ... }>
+// listDictionaries(), importFiles(), prewarm(), refreshDictionary(), clearCache()
+```
+
+### `dictionarySearchIndex.js`
+
+```ts
+createCompactSearchIndex(entries): CompactSearchIndexRecord
+prepareCompactSearchIndex(raw): CompactSearchIndex | null
+collectCompactIndexEntryIndexes(index, queryObj): number[]
+rankCompactEntry(index, entryIndex, queryObj): number
+```
+
+### `wordAtPoint.js` / `dictionaryHighlighter.js`
+
+```ts
+getWordAtPoint(doc, x, y): { text, rect } | null
+resolveWordAtPoint(doc, x, y, resolve): Promise<{ text, rect } | null>
+showDictionaryHighlight(range, doc?): void
+clearDictionaryHighlight(): void
+```
+
+### `vocabulary.js`
+
+```ts
+recordLookupWord(result, { fallbackText?, usage?, book? }, storage?): boolean
+addWord({ word, usage?, book?, definition? }, storage?): void
+loadWords(storage?): VocabWord[]
+initVocabulary({ toggleButton?, onDefine? }): { open, close, toggle }
+```
+
+### `flashcardStore.js` / `flashcards.js`
+
+```ts
+loadFlashcards(storage?): Flashcard[]
+saveFlashcards(list, storage?): void
+upsertFlashcard({ word, usage?, book?, definition? }, storage?): Flashcard | null
+removeFlashcard(word, storage?): boolean
+syncFlashcardsFromWords(words?, storage?): Flashcard[]
+syncFlashcardsFromVocabulary(storage?): Flashcard[]
+initFlashcards({ toggleButton?, onDefine? }): { open, close, toggle, destroy }
+```
+
+### `ttsLanguage.js` / `ttsVoiceContext.js`
+
+```ts
+detectTtsLanguage(text, { fallback?, supported? }): string
+normalizeTtsLanguage(value, fallback?, supported?): string
+hasSupportedLanguage(value, supported?): boolean
+createTtsVoiceContext({ state, systemSpeaker, detectSupport }): TtsVoiceContext
+```
+
 ### `appState.js`
 
 ```ts
@@ -559,6 +666,8 @@ findAnnotations(predicate: (ann: Annotation) => boolean): Annotation[]
 
 - **PDF.js 6.x:** `renderTextLayer` no está exportado por el core; se implementó una versión ligera propia en `pageRenderer.js`.
 - **OCR:** Requiere descarga manual de modelos `.tar` a `public/ocr-models/` (no incluidos en el repositorio por tamaño).
-- **TTS:** Las voces Piper se descargan bajo demanda; sin ellas se usa SpeechSynthesis del navegador.
+- **TTS:** Las voces Piper se descargan bajo demanda; sin ellas se usa SpeechSynthesis del navegador. La detección de idioma es heurística local (escritura, palabras frecuentes y diacríticos) y nunca modifica las preferencias guardadas.
+- **Diccionarios:** El índice compacto se reconstruye o migra automáticamente si la versión persistida no coincide; los diccionarios antiguos se migran en segundo plano para no bloquear la primera consulta. Las definiciones se muestran como texto seguro.
+- **Vocabulario y flashcards:** Persisten en `localStorage` (máximo 2000 entradas por colección); si el almacenamiento está lleno o bloqueado se ignoran silenciosamente los errores de escritura. Las tarjetas se alimentan de las palabras revisadas y pueden migrarse desde el vocabulario existente.
 - **Despliegue:** Las rutas relativas permiten despliegue en cualquier subruta (GitHub Pages, etc.).
-- **Privacidad:** Todo el procesamiento (PDF, OCR, TTS, diccionarios) ocurre en el navegador del usuario.
+- **Privacidad:** Todo el procesamiento (PDF, OCR, TTS, diccionarios, vocabulario y tarjetas) ocurre en el navegador del usuario.

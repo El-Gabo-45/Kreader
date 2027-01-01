@@ -426,9 +426,7 @@ describe("dictionaryService", () => {
     expect(getEntries).not.toHaveBeenCalled();
 
     await service.prewarm();
-    expect((await store.getDictionary("legacy-1")).searchIndexVersion).toBe(
-      SEARCH_INDEX_VERSION,
-    );
+    expect((await store.getDictionary("legacy-1")).searchIndexVersion).toBe(SEARCH_INDEX_VERSION);
     expect(getEntries).toHaveBeenCalledTimes(1);
     const compactIndex = await store.getSearchIndex("legacy-1");
     expect(compactIndex?.entryIds).toHaveLength(4);

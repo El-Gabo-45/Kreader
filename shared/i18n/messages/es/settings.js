@@ -17,6 +17,12 @@ export default {
   "vocab.allBooks": "Todos los libros",
   "vocab.empty": "No hay palabras aquí. Consulta una al leer para añadirla.",
   "vocab.flashcards": "Tarjetas",
+  "vocab.flashcardsEyebrow": "Repaso",
+  "vocab.flashcardsEmpty":
+    "Aún no hay tarjetas. Al revisar una palabra en el diccionario se creará la suya.",
+  "vocab.flashcardsHint": "Pulsa la tarjeta para ver el contexto de uso.",
+  "vocab.showAnswer": "Mostrar respuesta",
+  "vocab.hideAnswer": "Ocultar respuesta",
   "vocab.previous": "Anterior",
   "vocab.next": "Siguiente",
   "vocab.list": "Ver lista",

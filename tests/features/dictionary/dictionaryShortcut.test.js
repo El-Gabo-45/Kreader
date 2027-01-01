@@ -234,6 +234,55 @@ describe("initDictionaryShortcut", () => {
     }
   });
 
+  it("no resalta toda la frase antes de resolver el término japonés", async () => {
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: true,
+      toString: () => "",
+    });
+    const registry = new Map();
+    const api = {
+      set: vi.fn((name, highlight) => registry.set(name, highlight)),
+      delete: vi.fn((name) => registry.delete(name)),
+    };
+    const previousCss = window.CSS;
+    const previousHighlight = window.Highlight;
+    Object.defineProperty(window, "CSS", {
+      configurable: true,
+      value: { ...previousCss, highlights: api },
+    });
+    window.Highlight = class {
+      constructor(...ranges) {
+        this.ranges = ranges;
+      }
+    };
+    let resolveLookup;
+    try {
+      const { node } = setupTextLayer("の仕事が休みでも");
+      mockCaret(node, 1);
+      movePointer(60, 28);
+      controller.resolveLookup = vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveLookup = resolve;
+          }),
+      );
+
+      pressShift();
+
+      expect(registry.has(DICTIONARY_HIGHLIGHT_NAME)).toBe(false);
+      await vi.waitFor(() => expect(resolveLookup).toBeTypeOf("function"));
+      resolveLookup({ matchedLength: 2 });
+
+      await vi.waitFor(() => {
+        expect(registry.get(DICTIONARY_HIGHLIGHT_NAME)?.ranges[0].toString()).toBe("仕事");
+      });
+    } finally {
+      clearDictionaryHighlight();
+      Object.defineProperty(window, "CSS", { configurable: true, value: previousCss });
+      window.Highlight = previousHighlight;
+    }
+  });
+
   it("recorta también el resaltado al término resuelto en japonés", async () => {
     vi.spyOn(window, "getSelection").mockReturnValue({
       isCollapsed: true,
@@ -396,10 +445,7 @@ describe("initDictionaryShortcut", () => {
   });
 
   it("no guarda palabras si el vocabulario está desactivado o no hay resultados", async () => {
-    localStorage.setItem(
-      "kreader:app-settings-v1",
-      JSON.stringify({ vocabularyEnabled: false }),
-    );
+    localStorage.setItem("kreader:app-settings-v1", JSON.stringify({ vocabularyEnabled: false }));
     controller.lookupPopup.mockResolvedValue({
       query: "casa",
       matchedQuery: "casa",

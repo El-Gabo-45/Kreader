@@ -169,11 +169,9 @@ export async function resolveWordAtPoint(doc, x, y, resolve) {
   clearDictionaryHighlight();
   const opened = openTextSource(doc, x, y);
   if (!opened) return null;
-  const { source, text } = opened;
+  const { source, text, characterResolution } = opened;
   try {
     let finalText = text.trim();
-    // Feedback inmediato mientras se resuelve la deinflexión/consulta.
-    highlightSourceRange(source, doc);
     if (typeof resolve === "function") {
       let result = null;
       try {
@@ -185,13 +183,20 @@ export async function resolveWordAtPoint(doc, x, y, resolve) {
       if (Number.isInteger(matchedLength) && matchedLength > 0) {
         trimSourceToCodePoints(source, matchedLength);
         finalText = Array.from(finalText).slice(0, matchedLength).join("").trim();
-        highlightSourceRange(source, doc);
+      } else if (characterResolution) {
+        // Sin coincidencia en idiomas sin espacios: no resaltar toda la
+        // frase escaneada, solo el carácter señalado.
+        trimSourceToCodePoints(source, 1);
+        finalText = Array.from(finalText).slice(0, 1).join("").trim();
       }
     }
     if (!finalText) {
       clearDictionaryHighlight();
       return null;
     }
+    // El resaltado se aplica cuando ya conocemos el término resuelto, nunca
+    // sobre el rango completo escaneado antes de la consulta.
+    highlightSourceRange(source, doc);
     try {
       return { text: finalText, rect: getRangeViewportRect(source.range, doc) };
     } catch {

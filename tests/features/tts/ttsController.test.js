@@ -1622,9 +1622,9 @@ describe("ttsController", () => {
     });
     expect(dom.language.value).toBe("ja-JP");
     expect(dom.voice.value).toBe("ja-JP-hi_fi_captain-medium");
-    expect(
-      Array.from(dom.voice.options).every((option) => option.value.startsWith("ja-JP-")),
-    ).toBe(true);
+    expect(Array.from(dom.voice.options).every((option) => option.value.startsWith("ja-JP-"))).toBe(
+      true,
+    );
     expect(dom.voiceMeta.textContent).toContain("日本語");
     expect(readSettings(storage).voiceId).toBe("es-ES-davefx-medium");
 
@@ -1692,10 +1692,7 @@ describe("ttsController", () => {
   it("usa la voz del sistema correspondiente al idioma detectado de un documento", async () => {
     const systemSpeaker = makeSystemSpeaker({
       speakImpl: vi.fn(async () => "ended"),
-      voices: [
-        ...SYSTEM_VOICES,
-        { name: "Français", lang: "fr-FR", voiceURI: "fr" },
-      ],
+      voices: [...SYSTEM_VOICES, { name: "Français", lang: "fr-FR", voiceURI: "fr" }],
     });
     ctx = setup({
       renderer: makePdfRenderer("Bonjour, comment allez-vous ?"),
@@ -1760,10 +1757,7 @@ describe("ttsController", () => {
   });
 
   it("reintenta con la voz manual si el sistema rechaza la voz del idioma detectado", async () => {
-    const speakImpl = vi
-      .fn()
-      .mockResolvedValueOnce("error")
-      .mockResolvedValue("ended");
+    const speakImpl = vi.fn().mockResolvedValueOnce("error").mockResolvedValue("ended");
     const systemSpeaker = makeSystemSpeaker({ speakImpl });
     ctx = setup({ systemSpeaker });
     const { controller } = ctx;
@@ -1776,5 +1770,4 @@ describe("ttsController", () => {
     expect(speakImpl.mock.calls[1][1]).toMatchObject({ language: "es-ES" });
     expect(controller.getState().status?.type).not.toBe("error");
   });
-
 });

@@ -1,6 +1,6 @@
 # Kreader
 
-Lector de documentos web moderno creado con JavaScript vanilla y Vite. Soporta PDF (vía PDF.js 6.5.438 local) y libros digitales EPUB, MOBI/AZW3, FB2 y CBZ (vía foliate-js). Incluye selección de texto, búsqueda, anotaciones (resaltado y subrayado), diccionarios importables, lectura en voz alta local (TTS con Piper/sherpa-onnx WASM) y OCR local bajo demanda (PaddleOCR PP-OCRv5 con soporte japonés, chino, inglés y alfabetos latinos). Todo funciona en el navegador del usuario; nada se envía a servidores externos.
+Lector de documentos web moderno creado con JavaScript vanilla y Vite. Soporta PDF (vía PDF.js 6.5.438 local) y libros digitales EPUB, MOBI/AZW3, FB2 y CBZ (vía foliate-js). Incluye selección de texto, búsqueda, anotaciones (resaltado y subrayado), diccionarios importables con consulta por atajo, vocabulario personal, tarjetas de estudio (flashcards), lectura en voz alta local con detección automática de idioma (TTS con Piper/sherpa-onnx WASM) y OCR local bajo demanda (PaddleOCR PP-OCRv5 con soporte japonés, chino, inglés y alfabetos latinos). Todo funciona en el navegador del usuario; nada se envía a servidores externos.
 
 ## Tabla de contenidos
 
@@ -11,6 +11,7 @@ Lector de documentos web moderno creado con JavaScript vanilla y Vite. Soporta P
 - [OCR local bajo demanda](#ocr-local-bajo-demanda)
 - [Lectura en voz alta (TTS)](#lectura-en-voz-alta-tts)
 - [Diccionarios](#diccionarios)
+- [Vocabulario y tarjetas de estudio (Flashcards)](#vocabulario-y-tarjetas-de-estudio-flashcards)
 - [Anotaciones](#anotaciones)
 - [Biblioteca y persistencia](#biblioteca-y-persistencia)
 - [Internacionalización (i18n)](#internacionalización-i18n)
@@ -21,22 +22,26 @@ Lector de documentos web moderno creado con JavaScript vanilla y Vite. Soporta P
 
 ## Características
 
-| Ámbito                 | Característica                                                         |
-| ---------------------- | ---------------------------------------------------------------------- |
-| **Formatos**           | PDF, EPUB, MOBI/AZW3, FB2, CBZ                                         |
-| **Motor PDF**          | PDF.js 6.5.438, bundle local en `public/pdfjs/` (sin CDN)              |
-| **Selección de texto** | Capa de texto nativa de PDF.js, seleccionable, con limpieza OPCIONAL   |
-| **OCR**                | PaddleOCR PP-OCRv5 local, bajo demanda, japonés/chino/inglés/latín     |
-| **TTS**                | Piper + sherpa-onnx WASM, voces bajo demanda, respaldo SpeechSynthesis |
-| **Búsqueda**           | Texto completo en PDF y EPUB, navegación entre coincidencias           |
-| **Anotaciones**        | Resaltado y subrayado, por página/capítulo, persistencia local         |
-| **Diccionarios**       | Yomitan, StarDict, JSON, CSV/TSV, texto plano (IndexedDB)              |
-| **Vista**              | Página única, desplazamiento continuo, zoom, rotación, volteo          |
-| **Presentación**       | Pantalla completa, navegación por teclado, modo grab                   |
-| **Biblioteca**         | Gestión de colección, carpetas, fuentes OPDS, carátulas                |
-| **Temas**              | Claro/oscuro nativo, colores de acento personalizables                 |
-| **Accesibilidad**      | ARIA, navegación por teclado, lectores de pantalla                     |
-| **Idiomas**            | Español e inglés (interfaz), japonés/chino/inglés (OCR y TTS)          |
+| Ámbito                 | Característica                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| **Formatos**           | PDF, EPUB, MOBI/AZW3, FB2, CBZ                                                            |
+| **Motor PDF**          | PDF.js 6.5.438, bundle local en `public/pdfjs/` (sin CDN)                                 |
+| **Selección de texto** | Capa de texto nativa de PDF.js, seleccionable, con limpieza OPCIONAL                      |
+| **OCR**                | PaddleOCR PP-OCRv5 local, bajo demanda, japonés/chino/inglés/latín                        |
+| **TTS**                | Piper + sherpa-onnx WASM, voces bajo demanda, respaldo SpeechSynthesis                    |
+| **Búsqueda**           | Texto completo en PDF y EPUB, navegación entre coincidencias                              |
+| **Anotaciones**        | Resaltado y subrayado, por página/capítulo, persistencia local                            |
+| **Diccionarios**       | Yomitan, StarDict, JSON, CSV/TSV, texto plano (IndexedDB)                                 |
+| **Atajo de consulta**  | Shift, Ctrl+Shift+D o combinación personalizable; resalta solo la palabra resuelta        |
+| **Vocabulario**        | Guarda automáticamente consultas revisadas con uso, libro y definición                    |
+| **Flashcards**         | Barra propia con tarjetas creadas desde el vocabulario, respuesta reversible y navegación |
+| **TTS inteligente**    | Detección automática del idioma del texto sin sobrescribir la voz/idioma guardados        |
+| **Vista**              | Página única, desplazamiento continuo, zoom, rotación, volteo                             |
+| **Presentación**       | Pantalla completa, navegación por teclado, modo grab                                      |
+| **Biblioteca**         | Gestión de colección, carpetas, fuentes OPDS, carátulas                                   |
+| **Temas**              | Claro/oscuro nativo, colores de acento personalizables                                    |
+| **Accesibilidad**      | ARIA, navegación por teclado, lectores de pantalla                                        |
+| **Idiomas**            | Español e inglés (interfaz), japonés/chino/inglés (OCR y TTS)                             |
 
 ## Arquitectura y módulos
 
@@ -64,7 +69,7 @@ Kreader/
 │   ├── pdf/                        # Motor PDF: carga, renderizado, OCR, calidad de texto
 │   ├── epub/                       # Motor EPUB: paginación, búsqueda, anotaciones
 │   ├── tts/                        # Lectura en voz alta: Piper, sistema, worker
-│   ├── dictionary/                 # Diccionarios: parsers, servicio, panel
+│   ├── dictionary/                 # Diccionarios, vocabulario, flashcards y atajo de consulta
 │   ├── annotations/                # Anotaciones: resaltado, subrayado, panel
 │   ├── search/                     # Búsqueda de texto: motor, renderizado, estado
 │   ├── library/                    # Biblioteca: colección, importación, OPDS
@@ -103,8 +108,9 @@ Kreader/
 1. `index.html` carga `main.js` (módulo ES con `defer`).
 2. `main.js` registra el Service Worker de caché OCR, espera `DOMContentLoaded`, carga iconos y crea el `DomMap` (referencias a elementos del DOM).
 3. El usuario selecciona un archivo → `loadDocument()` detecta el tipo (PDF o EPUB) y crea el renderer correspondiente.
-4. `app.js` inicializa todos los controladores: barra de herramientas, zoom, rotación, selección, anotaciones, OCR, búsqueda, presentación, TTS, temas, etc.
+4. `main.js` inicializa los controladores globales: diccionario, atajo de consulta, vocabulario, flashcards, TTS y ajustes. `app.js` inicializa los controladores ligados al documento abierto (selección, anotaciones, OCR, búsqueda, zoom, rotación, presentación, temas, etc.).
 5. `rendererProxy` actúa como adaptador unificado entre PDF y EPUB para los controladores comunes (zoom, TTS, búsqueda, anotaciones).
+6. La precarga de diccionarios se programa de forma diferida tras el primer pintado (`scheduleDictionaryPrewarm`), nunca durante el arranque inicial.
 
 ## Instalación y ejecución en local
 
@@ -140,9 +146,11 @@ bun run test
 # Cobertura de pruebas
 bun run test:coverage
 
-# Lint y formato
-bun run check          # ESLint + Prettier
+# Formato y lint (Oxfmt + Oxlint vía vite-plus)
+bun run check          # Verificar formato y lint
 bun run check --fix    # Auto-corregir formato
+bun run format:check   # Solo verificar formato
+bun run lint           # Solo lint
 ```
 
 ### Variables de entorno
@@ -237,13 +245,24 @@ Cada voz define: ID, idioma, etiqueta, calidad, tasa de muestreo, fonema, tamañ
 - `fr-FR-siwis-medium` — Francés, CC BY 4.0
 - `ja-JP-hi_fi_captain-medium` — Japonés, CC BY-NC-SA 4.0, 2 hablantes
 
+### Detección automática de idioma
+
+`features/tts/ttsLanguage.js` identifica el idioma del texto que se va a leer sin depender del idioma de la interfaz ni de librerías externas:
+
+- Primero reconoce el sistema de escritura (kana/japonés, hangul/coreano, han/chino, cirílico, árabe, griego, etc.).
+- Para alfabetos latinos combina palabras funcionales, caracteres propios y marcas diacríticas de cada idioma.
+- Normaliza etiquetas BCP-47 y alias ISO-639 (`spa`, `en_GB`, `ja-JP`, etc.) a un código disponible en el catálogo TTS; si no hay coincidencia usa un idioma de respaldo configurable.
+- El idioma detectado se usa solo durante la sesión activa: no se escribe en `loadAppSettings()` ni cambia la voz seleccionada manualmente si ya pertenece a la misma familia (por ejemplo, `es-MX` frente a `es-ES`).
+
 ### Flujo TTS
 
-1. Usuario selecciona idioma y voz en el panel TTS.
-2. Si es Piper, se descarga `model.onnx` y `tokens.txt` bajo demanda a Cache Storage (`kreader-tts-voices-v1`).
-3. El Web Worker (`features/tts/tts.worker.js`) ejecuta sherpa-onnx WASM fuera del hilo principal.
-4. El texto se fragmenta (`splitTtsText`) y se sintetiza en cola con precarga del siguiente fragmento.
-5. Si Piper falla y el modo es "automático", se usa SpeechSynthesis con la mejor voz del sistema.
+1. Usuario selecciona idioma y voz en el panel TTS, o bien inicia la lectura del texto visible/seleccionado.
+2. Al preparar la lectura, `ttsLanguage` detecta el idioma real del texto y `ttsVoiceContext` resuelve la voz y el idioma efectivos para esa sesión.
+3. Si es Piper, se descarga `model.onnx` y `tokens.txt` bajo demanda a Cache Storage (`kreader-tts-voices-v1`).
+4. El Web Worker (`features/tts/tts.worker.js`) ejecuta sherpa-onnx WASM fuera del hilo principal.
+5. El texto se fragmenta (`splitTtsText`) y se sintetiza en cola con precarga del siguiente fragmento.
+6. Si Piper falla y el modo es "automático", se usa SpeechSynthesis con la mejor voz del sistema. `resolveSystemSpeech()` evita elegir una voz sin coincidencia de idioma cuando el navegador podría rechazarla.
+7. La voz y el idioma efectivos son de solo lectura para la sesión; las preferencias persistidas del usuario permanecen intactas.
 
 ### Controles
 
@@ -251,7 +270,7 @@ Reproducir, pausar, continuar, detener, idioma, voz, motor (automático/Piper/si
 
 ## Diccionarios
 
-El botón **Diccionario** abre un panel de consultas. También aparece la acción **Definir** al seleccionar texto en PDF o EPUB.
+El botón **Diccionario** abre un panel de consultas. También aparece la acción **Definir** al seleccionar texto en PDF o EPUB, y el atajo de diccionario (por defecto `Shift`, personalizable en Ajustes) consulta la selección o la palabra bajo el puntero.
 
 ### Formatos admitidos
 
@@ -265,6 +284,49 @@ El botón **Diccionario** abre un panel de consultas. También aparece la acció
 | ZIP         | `.zip`                                 | Contiene cualquiera de los anteriores                                             |
 
 Los diccionarios se guardan en IndexedDB (`kreader-dictionaries`), se consultan todos los activos a la vez con prioridad (exacta → sin acentos → prefijo), y las definiciones se convierten a texto seguro (sin inyección HTML/CSS). La descompresión usa `fflate`.
+
+### Índice de búsqueda compacto
+
+`features/dictionary/dictionarySearchIndex.js` mantiene un índice persistente por diccionario en el almacén `searchIndex` de IndexedDB (versión 3 de la base):
+
+- Guarda solo las claves plegadas (término y lectura), sus referencias a entradas y los metadatos mínimos de ranking (`score`, `sequence`, `sourceIndex`, longitud del término).
+- Ordena las claves una sola vez y las concatena en una cadena compacta; las coincidencias exactas, por prefijo y por subcadena se resuelven en memoria con búsquedas binarias e `indexOf`, sin recorrer todas las definiciones de IndexedDB en cada consulta.
+- Las definiciones completas se cargan solo para las coincidencias finalistas, lo que reduce el tiempo de la primera consulta tras importar y mantiene consultas posteriores en pocos milisegundos incluso con decenas de miles de entradas.
+- Versionado del índice (`SEARCH_INDEX_VERSION = 3`, `COMPACT_SEARCH_INDEX_VERSION = 2`) con migración automática y reconstrucción si el registro persistido no coincide.
+- `dictionaryService.js` combina el índice legado, el índice compacto y la deinflexión de Yomitan; conserva la caché en memoria y el ranking estable por diccionario/entrada.
+
+### Yomitan y resaltado de palabra
+
+- `features/dictionary/yomitan/` integra el escáner de texto y el motor de deinflexión de Yomitan (`lookup.js`, `dom/`, `language/ja/`, `language/ko/`) para reconocer palabras japonesas/coreanas sin espacios, prefijos verbales y formas conjugadas.
+- `wordAtPoint.js` resuelve el carácter o palabra bajo el puntero en PDF y EPUB. En idiomas sin espacios escanea un prefijo y la consulta devuelve `matchedLength`; solo entonces recorta el rango al término resuelto.
+- `dictionaryHighlighter.js` pinta el resaltado temporal con CSS Custom Highlight API (con respaldo de overlay) sin alterar el DOM ni crear selecciones nativas.
+- El resaltado nunca se aplica al rango completo escaneado antes de resolver la consulta: si la consulta falla en un idioma sin espacios se marca únicamente el carácter señalado, evitando el parpadeo de toda la frase.
+
+## Vocabulario y tarjetas de estudio (Flashcards)
+
+El vocabulario y las flashcards están separados de la interfaz del diccionario pero se alimentan automáticamente de las consultas revisadas.
+
+### Flujo de guardado
+
+1. Al revisar una palabra con el atajo de diccionario, desde el popup de selección o desde el popup flotante, `recordLookupWord()` comprueba que la consulta haya producido resultados o kanji y que `settings.vocabularyEnabled` esté activo.
+2. Se guarda el término resuelto (`matchedQuery`, p. ej. «仕事» en lugar de «仕事が休みでも»), la frase de uso que rodea la selección, el nombre del libro y la primera definición encontrada.
+3. `addWord()` mantiene el vocabulario en `localStorage` bajo `kreader:vocabulary-v1` sin duplicados (comparación sin distinguir mayúsculas) y actualiza en paralelo la tarjeta correspondiente en `kreader:flashcards-v1`.
+4. Las palabras creadas antes de existir las flashcards se migran automáticamente con `syncFlashcardsFromVocabulary()` al iniciar o abrir el panel; eliminar una palabra del vocabulario elimina su tarjeta.
+5. Las tarjetas conservan `word`, `usage`, `book` y `definition`; al actualizar una palabra se preservan los campos previos que no se envíen.
+
+### Panel de Vocabulario
+
+- Botón propio en la barra (`#vocabulary-btn`, icono `book-open`).
+- Pestañas **Aprendiendo** / **Dominadas** con contadores, filtro por libro y acciones **Ver definición**, **Marcar como dominada / Volver a aprender** y **Quitar**.
+- Ya no contiene el modo de tarjetas: las flashcards tienen su propio botón y panel.
+
+### Panel de Flashcards
+
+- Botón independiente en la barra (`#flashcards-btn`, icono `flashcards.svg` con forma de mazo apilado).
+- Panel lateral `#flashcards-panel` con contador `actual / total`, navegación **Anterior** / **Siguiente**, tarjeta pulsable o botón **Mostrar/Ocultar respuesta**, y **Ver definición** conectado al popup del diccionario.
+- La tarjeta muestra el término en primer plano y, al revelarla, el uso, la definición y el libro de origen. Si no hay datos de contexto, ofrece una pista.
+- Soporta cierre con botón, clic fuera o `Escape`, estado vacío, cambio de idioma en caliente y ARIA (`role="dialog"`, `aria-expanded`, `aria-labelledby`).
+- Estilo propio en `styles/components/flashcards.css`, responsivo a ancho completo en móviles.
 
 ## Anotaciones
 
@@ -326,19 +388,29 @@ La interfaz usa `data-i18n` o llamadas directas a `t()` en JavaScript. El atribu
 ### Comandos de calidad
 
 ```bash
-bun run check        # ESLint + Prettier (0 errores, warnings intencionales permitidos)
-bun run check --fix  # Auto-corregir formato
-bun run lint         # Solo ESLint
-bun run format       # Solo Prettier
-bun run test         # Todas las pruebas
-bun run ci           # check + test con cobertura
+bun run check          # Oxfmt + Oxlint (0 errores; warnings intencionales permitidos)
+bun run check --fix    # Auto-corregir formato
+bun run format:check   # Solo verificar formato
+bun run format         # Formatear archivos
+bun run lint           # Solo Oxlint
+bun run test           # Todas las pruebas
+bun run test -- tests/features/dictionary/flashcards.test.js  # Una suite concreta
+bun run ci             # check + test con cobertura
 ```
+
+### Documentación técnica detallada
+
+- [`ARCHITECTURE.md`](ARCHITECTURE.md): infraestructura, patrones, flujos de datos, APIs principales y consideraciones.
+- [`MODULES.md`](MODULES.md): referencia de cada módulo, exportaciones, parámetros, valores de retorno y tipos de datos (`VocabWord`, `Flashcard`, `LookupResult`, `TtsSettings`, etc.).
+- Este README resume la experiencia de usuario, instalación, diccionarios, vocabulario/flashcards, TTS y calidad del proyecto.
 
 ### Estado actual
 
-- Todas las pruebas pasan (472+ tests, 75 archivos).
-- `bun run check`: 0 errores, 7 warnings intencionales (regla `no-control-regex` en expresiones de detección de caracteres corruptos).
+- Todas las pruebas pasan (**112 archivos, 719 tests**).
+- Cobertura específica de diccionarios, índice compacto, atajo/resaltado, vocabulario, flashcards, TTS y detección de idioma en `tests/features/dictionary/` y `tests/features/tts/`.
+- `bun run check`: **0 errores y 2 warnings intencionales** (`no-control-regex` en expresiones de detección de caracteres corruptos de PDF/OCR); **356 archivos correctamente formateados**.
 - Build de producción exitoso.
+- Se recomienda ejecutar `bun run test` y `bun run check` antes de integrar cambios; `bun run ci` encadena ambos con cobertura.
 
 ## Despliegue en GitHub Pages
 

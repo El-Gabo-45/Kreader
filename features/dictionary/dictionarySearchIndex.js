@@ -240,7 +240,11 @@ export function prepareCompactSearchIndex(raw) {
   }
   const rawTermDiffs = restoreDiffMap(raw.rawTermDiffIndexes, raw.rawTermDiffValues);
   const rawReadingDiffs = restoreDiffMap(raw.rawReadingDiffIndexes, raw.rawReadingDiffValues);
-  if (rawTermDiffs === null && Array.isArray(raw.rawTermDiffValues) && raw.rawTermDiffValues.length) {
+  if (
+    rawTermDiffs === null &&
+    Array.isArray(raw.rawTermDiffValues) &&
+    raw.rawTermDiffValues.length
+  ) {
     return null;
   }
   if (
@@ -337,8 +341,7 @@ export function collectCompactIndexEntryIndexes(index, queryObj) {
 export function rankCompactEntry(index, entryIndex, queryObj) {
   if (!index || entryIndex < 0 || entryIndex >= index.entryIds.length) return null;
   const termKeyIndex = index.termKeyIndexes[entryIndex];
-  const termFold =
-    termKeyIndex === NO_KEY_INDEX ? "" : index.sortedKeys[termKeyIndex] || "";
+  const termFold = termKeyIndex === NO_KEY_INDEX ? "" : index.sortedKeys[termKeyIndex] || "";
   const readingKeyIndex = index.readingKeyIndexes[entryIndex];
   const readingFold =
     readingKeyIndex === NO_KEY_INDEX ? "" : index.sortedKeys[readingKeyIndex] || "";

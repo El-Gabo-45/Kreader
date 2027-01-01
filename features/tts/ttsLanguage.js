@@ -195,8 +195,7 @@ function isDevanagari(codePoint) {
 
 function isGreek(codePoint) {
   return (
-    (codePoint >= 0x0370 && codePoint <= 0x03ff) ||
-    (codePoint >= 0x1f00 && codePoint <= 0x1fff)
+    (codePoint >= 0x0370 && codePoint <= 0x03ff) || (codePoint >= 0x1f00 && codePoint <= 0x1fff)
   );
 }
 
@@ -213,9 +212,7 @@ function isHebrew(codePoint) {
 }
 
 const JAPANESE_HAN = new Set(
-  "駅円図広気県様楽薬発売読書聞話語電車買飲時東馬鳥竜風飛魚対門問間開関長済歳続経験険働".split(
-    "",
-  ),
+  "駅円図広気県様楽薬発売読書聞話語電車買飲時東馬鳥竜風飛魚対門問間開関長済歳続経験険働".split(""),
 );
 const CHINESE_HAN = new Set(
   "这们吗呢吧啊着过没说听见买卖车电气书话读写图广乐药发县样圆个为对时门问间开关长东马鸟龙风飞鱼你您谢请吗啦哦呀很都就也还只再才".split(
@@ -428,7 +425,9 @@ function detectLatinBase(text, fallbackBase) {
     }
   }
   if (bestScore <= 0) return "";
-  const tied = scored.filter((item) => Math.abs(item.score - bestScore) < 1e-9).map((item) => item.base);
+  const tied = scored
+    .filter((item) => Math.abs(item.score - bestScore) < 1e-9)
+    .map((item) => item.base);
   if (tied.length > 1 && fallbackBase && tied.includes(fallbackBase)) return fallbackBase;
   return bestBase;
 }

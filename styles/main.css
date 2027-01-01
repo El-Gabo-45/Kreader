@@ -15,6 +15,7 @@
 @import "./components/presentation.css";
 @import "./components/library.css";
 @import "./components/dictionary.css";
+@import "./components/flashcards.css";
 @import "./components/tts.css";
 @import "./components/settings.css";
 @import "./components/opds.css";

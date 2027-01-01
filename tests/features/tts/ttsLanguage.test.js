@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  detectTtsLanguage,
-  normalizeTtsLanguage,
-} from "../../../features/tts/ttsLanguage.js";
+import { detectTtsLanguage, normalizeTtsLanguage } from "../../../features/tts/ttsLanguage.js";
 
 describe("ttsLanguage", () => {
   it("detecta idiomas por escritura y por palabras frecuentes", () => {
