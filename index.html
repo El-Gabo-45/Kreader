@@ -18,16 +18,76 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./vendor/coloris/coloris.min.css" />
     <script src="./vendor/coloris/coloris.min.js"></script>
-    <script type="module" crossorigin src="./assets/index-CiJH1YKR.js"></script>
+    <script type="module" crossorigin src="./assets/index-L4Qh6K8y.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
     <link rel="modulepreload" crossorigin href="./assets/dictionaryLanguage-Cof9as4f.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
     <link rel="modulepreload" crossorigin href="./assets/view-Cmk8w2Mq.js">
     <link rel="modulepreload" crossorigin href="./assets/ocr-CXysK8Oh.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DP9HpLKM.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-CGR6xubk.css">
   </head>
   <body>
     <nav class="toolbar" data-i18n-aria-label="toolbar.label" aria-label="Herramientas del lector">
+      <div class="toolbar__mobile-backdrop" aria-hidden="true"></div>
+<button
+  type="button"
+  class="toolbar__button toolbar__button--mobile-library"
+  data-i18n-aria-label="toolbar.library"
+  aria-label="Biblioteca"
+  aria-controls="library-view"
+  data-icon="library"
+></button>
+<button
+  type="button"
+  class="toolbar__button toolbar__button--mobile-tools"
+  id="toolbar-mobile-tools-btn"
+  data-i18n-aria-label="toolbar.moreTools"
+  aria-label="Más herramientas"
+  aria-haspopup="dialog"
+  aria-expanded="false"
+  aria-controls="toolbar-mobile-sheet"
+  data-icon="more"
+></button>
+<section
+  class="toolbar__mobile-sheet"
+  id="toolbar-mobile-sheet"
+  aria-label="Más herramientas"
+  aria-hidden="true"
+>
+  <header class="toolbar__mobile-sheet-header">
+    <h2 data-i18n="toolbar.moreTools">Más herramientas</h2>
+    <button
+      type="button"
+      class="toolbar__button toolbar__button--mobile-close"
+      id="toolbar-mobile-close"
+      data-i18n-aria-label="toolbar.closeTools"
+      aria-label="Cerrar herramientas"
+      data-icon="close"
+    ></button>
+  </header>
+  <div class="toolbar__mobile-sheet-content">
+    <details class="toolbar__mobile-group">
+      <summary data-i18n="toolbar.mobile.reading">Archivo y lectura</summary>
+      <div class="toolbar__mobile-group-content" id="toolbar-mobile-reading"></div>
+    </details>
+    <details class="toolbar__mobile-group">
+      <summary data-i18n="toolbar.mobile.page">Página y búsqueda</summary>
+      <div class="toolbar__mobile-group-content" id="toolbar-mobile-page">
+        <div class="toolbar__tools toolbar__tools--page-extra"></div>
+      </div>
+    </details>
+    <details class="toolbar__mobile-group">
+      <summary data-i18n="toolbar.mobile.edit">Anotar y editar</summary>
+      <div class="toolbar__mobile-group-content" id="toolbar-mobile-edit"></div>
+    </details>
+    <details class="toolbar__mobile-group">
+      <summary data-i18n="toolbar.mobile.navigation">Secciones</summary>
+      <div class="toolbar__mobile-group-content" id="toolbar-mobile-navigation"></div>
+    </details>
+  </div>
+</section>
+
+
       <div class="toolbar__button-wrapper toolbar__button-wrapper--navigation">
   <button
     type="button"
@@ -1436,6 +1496,29 @@
             <option value="light" data-i18n="settings.themeLight">Claro</option>
             <option value="dark" data-i18n="settings.themeDark">Oscuro</option>
           </select>
+        </div>
+        <div class="settings-field">
+          <label
+            class="settings-field__label"
+            for="settings-font-style"
+            data-i18n="settings.fontStyle"
+            >Estilo de fuente</label
+          >
+          <select class="settings-select" id="settings-font-style">
+            <option value="system" data-i18n="settings.fontSystem">Sistema</option>
+            <option value="inter" data-i18n="settings.fontInter">Inter (limpia)</option>
+            <option value="serif" data-i18n="settings.fontSerif">Lora (lectura)</option>
+            <option value="accessible" data-i18n="settings.fontAccessible">
+              Atkinson Hyperlegible (accesible)
+            </option>
+            <option value="mono" data-i18n="settings.fontMono">
+              JetBrains Mono (monoespaciada)
+            </option>
+          </select>
+          <p class="settings-field__hint" data-i18n="settings.fontHint">
+            Se aplica a toda la interfaz y a la lectura de EPUB cuando el libro no fija su propia
+            fuente.
+          </p>
         </div>
         <div class="settings-field">
           <label
