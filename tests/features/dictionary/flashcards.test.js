@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { addWord, loadWords, recordLookupWord } from "../../../features/dictionary/vocabulary.js";
+import {
+  addWord,
+  loadWords,
+  recordLookupWord,
+  VOCABULARY_KEY,
+} from "../../../features/dictionary/vocabulary.js";
 import {
   FLASHCARDS_KEY,
   initFlashcards,
@@ -7,6 +12,7 @@ import {
   syncFlashcardsFromVocabulary,
   upsertFlashcard,
 } from "../../../features/dictionary/flashcards.js";
+import { syncFlashcardsFromWords } from "../../../features/dictionary/flashcardStore.js";
 
 function mountToolbar() {
   document.body.innerHTML = `
@@ -21,6 +27,8 @@ describe("flashcards", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     localStorage.clear();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -92,6 +100,81 @@ describe("flashcards", () => {
         definition: "",
       },
     ]);
+  });
+
+  it("sincroniza en lote con una sola lectura/escritura y sin reescribir si no cambia", () => {
+    const store = new Map();
+    let reads = 0;
+    let writes = 0;
+    const storage = {
+      getItem: (key) => {
+        reads += 1;
+        return store.has(key) ? store.get(key) : null;
+      },
+      setItem: (key, value) => {
+        writes += 1;
+        store.set(key, String(value));
+      },
+    };
+    store.set(
+      FLASHCARDS_KEY,
+      JSON.stringify([
+        { word: "Libro", usage: "Un libro.", book: "A", definition: "Obra impresa." },
+      ]),
+    );
+    const words = Array.from({ length: 1999 }, (_, index) => ({
+      word: `palabra-${index}`,
+      usage: `Uso de la palabra ${index}.`,
+      book: "B",
+    }));
+    words.push({ word: "libro" });
+
+    const cards = syncFlashcardsFromWords(words, storage);
+    expect(cards).toHaveLength(2000);
+    expect(reads).toBe(1);
+    expect(writes).toBe(1);
+    const existing = cards.find((card) => card.word.toLowerCase() === "libro");
+    expect(existing).toMatchObject({
+      usage: "Un libro.",
+      book: "A",
+      definition: "Obra impresa.",
+    });
+
+    syncFlashcardsFromWords(cards, storage);
+    expect(reads).toBe(2);
+    expect(writes).toBe(1);
+  });
+
+  it("no bloquea el arranque: difiere la migración del vocabulario al tiempo libre", () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("requestIdleCallback", undefined);
+    localStorage.setItem(
+      VOCABULARY_KEY,
+      JSON.stringify([{ word: "libro", usage: "Un libro.", book: "B", mastered: true }]),
+    );
+    const { toggle } = mountToolbar();
+    const panelController = initFlashcards({ toggleButton: toggle });
+
+    expect(localStorage.getItem(FLASHCARDS_KEY)).toBeNull();
+    vi.advanceTimersByTime(300);
+    expect(loadFlashcards()).toEqual([
+      { word: "libro", usage: "Un libro.", book: "B", definition: "" },
+    ]);
+    panelController.destroy();
+  });
+
+  it("al abrir el panel sincroniza de inmediato el vocabulario pendiente", () => {
+    localStorage.setItem(
+      VOCABULARY_KEY,
+      JSON.stringify([{ word: "casa", usage: "Mi casa.", book: "A", mastered: false }]),
+    );
+    const { toggle } = mountToolbar();
+    const panelController = initFlashcards({ toggleButton: toggle });
+
+    toggle.click();
+    expect(loadFlashcards().map((card) => card.word)).toEqual(["casa"]);
+    expect(document.querySelector(".flashcards__word").textContent).toBe("casa");
+    panelController.destroy();
   });
 
   it("abre el panel, muestra la tarjeta, revela la respuesta y navega", () => {

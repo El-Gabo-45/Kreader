@@ -311,7 +311,7 @@ El vocabulario y las flashcards están separados de la interfaz del diccionario 
 1. Al revisar una palabra con el atajo de diccionario, desde el popup de selección o desde el popup flotante, `recordLookupWord()` comprueba que la consulta haya producido resultados o kanji y que `settings.vocabularyEnabled` esté activo.
 2. Se guarda el término resuelto (`matchedQuery`, p. ej. «仕事» en lugar de «仕事が休みでも»), la frase de uso que rodea la selección, el nombre del libro y la primera definición encontrada.
 3. `addWord()` mantiene el vocabulario en `localStorage` bajo `kreader:vocabulary-v1` sin duplicados (comparación sin distinguir mayúsculas) y actualiza en paralelo la tarjeta correspondiente en `kreader:flashcards-v1`.
-4. Las palabras creadas antes de existir las flashcards se migran automáticamente con `syncFlashcardsFromVocabulary()` al iniciar o abrir el panel; eliminar una palabra del vocabulario elimina su tarjeta.
+4. Las palabras creadas antes de existir las flashcards se migran automáticamente con `syncFlashcardsFromVocabulary()` en segundo plano al iniciar o al abrir el panel (en una sola lectura/escritura y sin reescribir si no hay cambios); eliminar una palabra del vocabulario elimina su tarjeta.
 5. Las tarjetas conservan `word`, `usage`, `book` y `definition`; al actualizar una palabra se preservan los campos previos que no se envíen.
 
 ### Panel de Vocabulario

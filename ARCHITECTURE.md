@@ -451,7 +451,7 @@ El vocabulario y las flashcards se limitan a 2000 elementos cada uno y deduplica
 
 1. `addWord({ word, usage, book, definition })` guarda el vocabulario en `kreader:vocabulary-v1` con el formato `{ word, usage, book, mastered }` sin duplicados por mayúsculas/minúsculas (máximo 2000); al actualizar conserva `usage`/`book` previos si no se envían.
 2. En la misma operación `upsertFlashcard()` actualiza `kreader:flashcards-v1` con `{ word, usage, book, definition }`: deduplica por palabra, conserva campos previos no proporcionados, coloca tarjetas nuevas al inicio y actualiza las existentes en su posición.
-3. `syncFlashcardsFromVocabulary()` (al iniciar/abrir el panel o al borrar) migra palabras antiguas del vocabulario al mazo; eliminar una palabra del vocabulario ejecuta `removeFlashcard()`.
+3. `syncFlashcardsFromVocabulary()` migra palabras antiguas del vocabulario al mazo en segundo plano al iniciar, de inmediato al abrir el panel o al borrar; `syncFlashcardsFromWords()` carga y guarda el mazo una sola vez y solo escribe si hay cambios. Eliminar una palabra del vocabulario ejecuta `removeFlashcard()`.
 4. El panel de Vocabulario solo gestiona aprendizaje/dominio, filtro por libro, definición y borrado. El panel de Flashcards es independiente (`#flashcards-panel`): muestra una tarjeta por vez, permite revelar/ocultar uso, definición y libro, navegar anterior/siguiente, consultar **Ver definición** vía `onDefine`, muestra estado vacío y se cierra con botón, clic fuera o `Escape`.
 5. Ambos paneles se inicializan en `main.js` (`initVocabulary`, `initFlashcards`), refrescan textos con `onLocaleChanged` y usan los botones `#vocabulary-btn` y `#flashcards-btn` de la barra.
 

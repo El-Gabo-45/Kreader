@@ -18,11 +18,32 @@ export function syncFlashcardsFromVocabulary(storage = localStorage) {
   return syncFlashcardsFromWords(loadWords(storage), storage);
 }
 
+function scheduleVocabularySync() {
+  let cancelled = false;
+  let timerId = null;
+  let idleId = null;
+  const run = () => {
+    if (!cancelled) syncFlashcardsFromVocabulary();
+  };
+  if (typeof globalThis.requestIdleCallback === "function") {
+    idleId = globalThis.requestIdleCallback(run, { timeout: 3000 });
+  } else {
+    timerId = setTimeout(run, 300);
+  }
+  return () => {
+    cancelled = true;
+    if (idleId !== null && typeof globalThis.cancelIdleCallback === "function") {
+      globalThis.cancelIdleCallback(idleId);
+    }
+    if (timerId !== null) clearTimeout(timerId);
+  };
+}
+
 export function initFlashcards({
   toggleButton = document.querySelector(".toolbar__button--flashcards"),
   onDefine,
 } = {}) {
-  syncFlashcardsFromVocabulary();
+  let cancelScheduledSync = scheduleVocabularySync();
 
   const panel = el("section", "flashcards");
   panel.id = "flashcards-panel";
@@ -129,6 +150,8 @@ export function initFlashcards({
 
   function open() {
     panel.hidden = false;
+    cancelScheduledSync?.();
+    cancelScheduledSync = null;
     syncFlashcardsFromVocabulary();
     answerVisible = false;
     syncToggle();
@@ -176,6 +199,8 @@ export function initFlashcards({
     close,
     toggle,
     destroy() {
+      cancelScheduledSync?.();
+      cancelScheduledSync = null;
       unsubscribeLocale?.();
       document.removeEventListener("pointerdown", onDocumentPointerDown, true);
       document.removeEventListener("keydown", onDocumentKeyDown);
