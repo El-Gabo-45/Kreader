@@ -96,6 +96,29 @@
         <div class="settings-field">
           <label
             class="settings-field__label"
+            for="settings-font-style"
+            data-i18n="settings.fontStyle"
+            >Estilo de fuente</label
+          >
+          <select class="settings-select" id="settings-font-style">
+            <option value="system" data-i18n="settings.fontSystem">Sistema</option>
+            <option value="inter" data-i18n="settings.fontInter">Inter (limpia)</option>
+            <option value="serif" data-i18n="settings.fontSerif">Lora (lectura)</option>
+            <option value="accessible" data-i18n="settings.fontAccessible">
+              Atkinson Hyperlegible (accesible)
+            </option>
+            <option value="mono" data-i18n="settings.fontMono">
+              JetBrains Mono (monoespaciada)
+            </option>
+          </select>
+          <p class="settings-field__hint" data-i18n="settings.fontHint">
+            Se aplica a toda la interfaz y a la lectura de EPUB cuando el libro no fija su propia
+            fuente.
+          </p>
+        </div>
+        <div class="settings-field">
+          <label
+            class="settings-field__label"
             for="settings-locale-select"
             data-i18n="settings.language"
             >Idioma</label

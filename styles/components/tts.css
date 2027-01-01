@@ -1,7 +1,14 @@
 /* Lectura en voz alta: popup compacto (mismo patrón que otros popups de la barra) */
 
 .toolbar__popup--tts.tts-panel {
-  --tts-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --tts-serif: var(
+    --serif-font,
+    Georgia,
+    "Iowan Old Style",
+    "Palatino Linotype",
+    "Book Antiqua",
+    serif
+  );
   width: min(22rem, calc(100vw - 1.5rem));
   max-height: min(70vh, 34rem);
   overflow-y: auto;

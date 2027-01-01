@@ -22,7 +22,14 @@ body.library-open .settings-panel {
 }
 
 .library-view {
-  --library-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --library-serif: var(
+    --serif-font,
+    Georgia,
+    "Iowan Old Style",
+    "Palatino Linotype",
+    "Book Antiqua",
+    serif
+  );
   position: absolute;
   inset: 0;
   z-index: 20;

@@ -141,7 +141,9 @@ export function normalizeTheme(value) {
 }
 
 export function normalizeFontStyle(value) {
-  const fontStyle = String(value ?? "").trim().toLowerCase();
+  const fontStyle = String(value ?? "")
+    .trim()
+    .toLowerCase();
   return FONT_STYLE_VALUES.includes(fontStyle) ? fontStyle : DEFAULT_FONT_STYLE;
 }
 

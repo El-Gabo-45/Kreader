@@ -1,7 +1,14 @@
 /* Diccionarios: popup de consulta (la biblioteca es la única vista de pantalla completa) */
 
 .toolbar__popup--dictionary.dictionary-panel {
-  --dictionary-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --dictionary-serif: var(
+    --serif-font,
+    Georgia,
+    "Iowan Old Style",
+    "Palatino Linotype",
+    "Book Antiqua",
+    serif
+  );
   width: min(30rem, calc(100vw - 1.5rem));
   max-height: min(72vh, 38rem);
   overflow-y: auto;

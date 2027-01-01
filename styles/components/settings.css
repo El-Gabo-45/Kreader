@@ -1,7 +1,14 @@
 /* Panel de ajustes y personalización local */
 
 .settings-panel {
-  --settings-serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+  --settings-serif: var(
+    --serif-font,
+    Georgia,
+    "Iowan Old Style",
+    "Palatino Linotype",
+    "Book Antiqua",
+    serif
+  );
   position: fixed;
   top: calc(var(--toolbar-height) + 0.65rem);
   right: 0.85rem;

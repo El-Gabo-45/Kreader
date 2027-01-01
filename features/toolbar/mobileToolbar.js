@@ -107,11 +107,7 @@ export function initMobileToolbar({ root = document } = {}) {
   }
 
   function closeNestedPanels() {
-    const closeButtons = [
-      "#dictionary-close",
-      "#tts-close",
-      "#settings-close",
-    ];
+    const closeButtons = ["#dictionary-close", "#tts-close", "#settings-close"];
     for (const selector of closeButtons) {
       const button = root.querySelector(selector);
       const panel = button?.closest("[hidden]");
