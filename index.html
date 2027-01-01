@@ -18,12 +18,13 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./vendor/coloris/coloris.min.css" />
     <script src="./vendor/coloris/coloris.min.js"></script>
-    <script type="module" crossorigin src="./assets/index-iu5zoNtT.js"></script>
+    <script type="module" crossorigin src="./assets/index-TB_nywxj.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
+    <link rel="modulepreload" crossorigin href="./assets/dictionaryLanguage-Cof9as4f.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
     <link rel="modulepreload" crossorigin href="./assets/view-Cmk8w2Mq.js">
     <link rel="modulepreload" crossorigin href="./assets/ocr-CXysK8Oh.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-Bvapphp5.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DP9HpLKM.css">
   </head>
   <body>
     <nav class="toolbar" data-i18n-aria-label="toolbar.label" aria-label="Herramientas del lector">
@@ -210,15 +211,15 @@
               multiple
               hidden
             />
-            <button
-              type="button"
-              class="dictionary-icon-button"
-              id="dictionary-close"
-              data-i18n-aria-label="dictionary.close"
-              aria-label="Cerrar diccionario"
-              data-icon="close"
-            ></button>
           </div>
+          <button
+            type="button"
+            class="dictionary-icon-button dictionary-panel__close"
+            id="dictionary-close"
+            data-i18n-aria-label="dictionary.close"
+            aria-label="Cerrar diccionario"
+            data-icon="close"
+          ></button>
         </header>
 
         <form class="dictionary-search" id="dictionary-search-form" role="search">
@@ -290,6 +291,32 @@
       </div>
     </section>
   </div>
+  <button
+    class="toolbar__button toolbar__button--vocabulary"
+    id="vocabulary-btn"
+    type="button"
+    data-i18n-aria-label="vocab.title"
+    aria-label="Vocabulario"
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="vocabulary-panel"
+    data-icon="book-open"
+    data-i18n-title="vocab.title"
+    title="Vocabulario"
+  ></button>
+  <button
+    class="toolbar__button toolbar__button--flashcards"
+    id="flashcards-btn"
+    type="button"
+    data-i18n-aria-label="vocab.flashcards"
+    aria-label="Tarjetas"
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls="flashcards-panel"
+    data-icon="flashcards"
+    data-i18n-title="vocab.flashcards"
+    title="Tarjetas"
+  ></button>
   <input
     type="text"
     class="toolbar__input toolbar__input--filename"
@@ -1437,7 +1464,8 @@
               <span data-i18n="settings.customColor">Color personalizado</span>
             </label>
             <input
-              type="color"
+              type="text"
+              readonly
               class="settings-color-input"
               id="settings-accent-input"
               value="#2f6feb"
@@ -1458,6 +1486,28 @@
         <h2 class="settings-card__title" id="settings-reading-title" data-i18n="settings.reading">
           Lectura
         </h2>
+        <div class="settings-field">
+          <span class="settings-field__label" data-i18n="vocab.shortcut"
+            >Atajo del diccionario</span
+          >
+          <div class="settings-actions">
+            <button type="button" class="settings-button" id="settings-shortcut-record"></button>
+            <button
+              type="button"
+              class="settings-button settings-button--small"
+              id="settings-shortcut-clear"
+            >
+              <span data-i18n="vocab.remove">Quitar</span>
+            </button>
+          </div>
+          <p class="settings-field__hint" data-i18n="vocab.shortcutHint">
+            Pulsa el botón y luego tu tecla o combinación.
+          </p>
+          <label class="settings-toggle">
+            <input type="checkbox" id="settings-vocab-enabled" checked />
+            <span data-i18n="vocab.enabled">Guardar consultas en el vocabulario</span>
+          </label>
+        </div>
         <div class="settings-field">
           <label class="settings-field__label" for="settings-pdf-scale">
             <span data-i18n="settings.pdfZoom">Zoom de documentos PDF</span>
