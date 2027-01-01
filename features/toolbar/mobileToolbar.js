@@ -24,9 +24,21 @@ export function initMobileToolbar({ root = document } = {}) {
   const backdrop = root.querySelector(".toolbar__mobile-backdrop");
   const mobileLibraryButton = root.querySelector(".toolbar__button--mobile-library");
   const sheetContent = root.querySelector(".toolbar__mobile-sheet-content");
-  const navigationTools = root.querySelector(".toolbar__tools--navegation");
+  const navigationTools = toolbar.querySelector(".toolbar__tools--navegation");
+  const readingGroup = root.querySelector("#toolbar-mobile-reading");
+  const editGroup = root.querySelector("#toolbar-mobile-edit");
+  const navigationGroup = root.querySelector("#toolbar-mobile-navigation");
 
-  if (!toolbar || !sheet || !toggleButton || !sheetContent || !navigationTools) {
+  if (
+    !toolbar ||
+    !sheet ||
+    !toggleButton ||
+    !sheetContent ||
+    !navigationTools ||
+    !readingGroup ||
+    !editGroup ||
+    !navigationGroup
+  ) {
     return { open: () => {}, close: () => {}, isOpen: () => false, destroy: () => {} };
   }
 
@@ -42,6 +54,18 @@ export function initMobileToolbar({ root = document } = {}) {
   }));
   const pageToolNodes = [...navigationTools.children].slice(4);
   let compactLayout = false;
+  const mobileGroups = [...sheet.querySelectorAll(".toolbar__mobile-group")];
+  mobileGroups.forEach((group) => {
+    group.open = false;
+  });
+
+  function onGroupToggle(event) {
+    const openedGroup = event.currentTarget;
+    if (!openedGroup.open) return;
+    mobileGroups.forEach((group) => {
+      if (group !== openedGroup) group.open = false;
+    });
+  }
 
   const getById = (id) => root.querySelector(`#${id}`) ?? document.getElementById(id);
 
@@ -56,7 +80,9 @@ export function initMobileToolbar({ root = document } = {}) {
 
   function useCompactLayout() {
     if (compactLayout) return;
-    movableElements.forEach((element) => sheetContent.append(element));
+    if (navigationButton) navigationGroup.append(navigationButton);
+    if (secondaryTools) readingGroup.append(secondaryTools);
+    if (primaryTools) editGroup.append(primaryTools);
     pageToolNodes.forEach((node) => pageExtra?.append(node));
     compactLayout = true;
   }
@@ -117,6 +143,7 @@ export function initMobileToolbar({ root = document } = {}) {
     if (root.querySelector(".toolbar__popup--navigation.toolbar__popup--visible")) {
       sidebarButton?.click?.();
     }
+    sheet.scrollTop = 0;
     sheet.classList.add(OPEN_CLASS);
     toolbar.classList.add(TOOLBAR_OPEN_CLASS);
     syncExpanded(true);
@@ -186,6 +213,7 @@ export function initMobileToolbar({ root = document } = {}) {
   closeButton?.addEventListener("click", onCloseClick);
   backdrop?.addEventListener("click", onBackdropClick);
   mobileLibraryButton?.addEventListener("click", onMobileLibraryClick);
+  mobileGroups.forEach((group) => group.addEventListener("toggle", onGroupToggle));
   document.addEventListener("keydown", onDocumentKeyDown, true);
   mediaQuery?.addEventListener?.("change", onMediaChange);
 
@@ -199,6 +227,7 @@ export function initMobileToolbar({ root = document } = {}) {
       closeButton?.removeEventListener("click", onCloseClick);
       backdrop?.removeEventListener("click", onBackdropClick);
       mobileLibraryButton?.removeEventListener("click", onMobileLibraryClick);
+      mobileGroups.forEach((group) => group.removeEventListener("toggle", onGroupToggle));
       document.removeEventListener("keydown", onDocumentKeyDown, true);
       mediaQuery?.removeEventListener?.("change", onMediaChange);
       close();
