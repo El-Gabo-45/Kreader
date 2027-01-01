@@ -106,6 +106,7 @@ export function createTtsPlaybackCore({
     state.activeEngine = null;
     state.chunkLanguage = null;
     setStatus("error", message);
+    renderVoiceOptions?.();
     syncUi();
   }
 
@@ -190,6 +191,13 @@ export function createTtsPlaybackCore({
     });
   }
 
+  function applyActiveLanguage(language) {
+    const next = language || "";
+    if (state.language === next) return;
+    state.language = next;
+    renderVoiceOptions?.();
+  }
+
   async function runSession(token) {
     let audioRequests = new Map();
     let activeChunk = state.chunk;
@@ -211,7 +219,7 @@ export function createTtsPlaybackCore({
       if (state.chunk !== activeChunk) {
         activeChunk = state.chunk;
         state.chunkLanguage = detectLanguage(state.chunk?.text || "", currentLanguage());
-        state.language = state.chunkLanguage;
+        applyActiveLanguage(state.chunkLanguage);
         audioRequests = new Map();
       }
 
@@ -221,7 +229,7 @@ export function createTtsPlaybackCore({
         if (!advanced) break;
         activeChunk = state.chunk;
         state.chunkLanguage = detectLanguage(state.chunk?.text || "", currentLanguage());
-        state.language = state.chunkLanguage;
+        applyActiveLanguage(state.chunkLanguage);
         audioRequests = new Map();
         continue;
       }
@@ -230,8 +238,8 @@ export function createTtsPlaybackCore({
       const text = state.fragments[index];
       const total = state.fragments.length;
       const language = detectLanguage(text);
+      applyActiveLanguage(language);
       const voice = voiceForLanguage(language);
-      state.language = language;
 
       if (state.activeEngine === "system") {
         showFragmentHighlight(index);
@@ -355,6 +363,7 @@ export function createTtsPlaybackCore({
       state.playbackAbort = null;
       state.chunkLanguage = null;
       setStatus("success", t("tts.finished"));
+      renderVoiceOptions?.();
       syncUi();
     }
   }
@@ -453,7 +462,7 @@ export function createTtsPlaybackCore({
 
     state.chunk = chunk;
     state.chunkLanguage = detectLanguage(chunk?.text || "", currentLanguage());
-    state.language = state.chunkLanguage;
+    applyActiveLanguage(state.chunkLanguage);
     state.continuous = Boolean(continuous);
     state.fragments = fragments;
     state.fragmentIndex = 0;

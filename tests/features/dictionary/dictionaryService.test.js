@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vite-plus/test";
 import { strToU8, zipSync } from "fflate";
 import { createDictionaryStore } from "../../../features/dictionary/dictionaryStore.js";
 import { createDictionaryService } from "../../../features/dictionary/dictionaryService.js";
+import { SEARCH_INDEX_VERSION } from "../../../features/dictionary/dictionarySearchIndex.js";
 import { DictionaryError } from "../../../features/dictionary/dictionaryError.js";
 
 function makeYomitanFile(name = "yomitan.zip") {
@@ -425,10 +426,22 @@ describe("dictionaryService", () => {
     expect(getEntries).not.toHaveBeenCalled();
 
     await service.prewarm();
-    expect((await store.getDictionary("legacy-1")).searchIndexVersion).toBe(2);
-    const migrated = await store.getEntries("legacy-1");
-    expect(migrated.every((entry) => entry.foldTerm)).toBe(true);
+    expect((await store.getDictionary("legacy-1")).searchIndexVersion).toBe(
+      SEARCH_INDEX_VERSION,
+    );
     expect(getEntries).toHaveBeenCalledTimes(1);
+    const compactIndex = await store.getSearchIndex("legacy-1");
+    expect(compactIndex?.entryIds).toHaveLength(4);
+    const migrated = await store.getEntries("legacy-1");
+    expect(migrated.every((entry) => !("foldTerm" in entry))).toBe(true);
+
+    getEntries.mockClear();
+    expect((await service.lookup("cancion")).results.map((entry) => entry.term)).toEqual([
+      "canción",
+      "canción de cuna",
+      "solo canción",
+    ]);
+    expect(getEntries).not.toHaveBeenCalled();
   });
 
   it("no bloquea la primera consulta cargando diccionarios aunque la precarga no haya terminado", async () => {

@@ -16,6 +16,20 @@ export function createTtsVoiceContext({ state, systemSpeaker, detectSupport }) {
     return currentVoice()?.language || TTS_LANGUAGES[0]?.code || "es-ES";
   }
 
+  function hasActiveDetectedLanguage() {
+    return Boolean(state.language && state.phase !== "idle");
+  }
+
+  function effectiveLanguage() {
+    if (!hasActiveDetectedLanguage()) return currentLanguage();
+    return normalizeTtsLanguage(state.language, currentLanguage());
+  }
+
+  function effectiveVoice() {
+    if (!hasActiveDetectedLanguage()) return currentVoice();
+    return voiceForLanguage(state.language);
+  }
+
   /**
    * Devuelve la voz Piper adecuada para un idioma detectado. Si el usuario ya
    * eligió una voz de esa misma familia (es-MX frente a es-ES), se respeta su
@@ -128,7 +142,9 @@ export function createTtsVoiceContext({ state, systemSpeaker, detectSupport }) {
   return {
     currentVoice,
     voiceForLanguage,
+    effectiveVoice,
     currentLanguage,
+    effectiveLanguage,
     getSystemVoices,
     systemVoicesForLanguage,
     resolveSystemSpeech,

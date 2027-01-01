@@ -100,6 +100,7 @@ export function createTtsPlaybackSession({
     }
     state.playbackAbort = typeof AbortController === "function" ? new AbortController() : null;
     state.phase = "loading";
+    state.language = null;
     state.activeEngine = null;
     state.fragments = [];
     state.fragmentIndex = 0;
@@ -192,6 +193,7 @@ export function createTtsPlaybackSession({
     }
     state.playbackAbort = typeof AbortController === "function" ? new AbortController() : null;
     state.phase = "loading";
+    state.language = null;
     state.activeEngine = null;
     state.fragments = [];
     state.fragmentIndex = 0;
@@ -299,6 +301,7 @@ export function createTtsPlaybackSession({
     } else if (wasActive) {
       setStatus("info", t("tts.stopped"));
     }
+    renderVoiceOptions?.();
     syncUi();
     return wasActive;
   }

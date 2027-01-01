@@ -110,7 +110,9 @@ export function createTtsController({
   const {
     currentVoice,
     voiceForLanguage,
+    effectiveVoice,
     currentLanguage,
+    effectiveLanguage,
     systemVoicesForLanguage,
     resolveSystemSpeech,
     resolveSystemVoice,
@@ -128,6 +130,8 @@ export function createTtsController({
     voiceCache,
     currentMode,
     currentVoice,
+    effectiveVoice,
+    effectiveLanguage,
     systemVoicesForLanguage,
     resolveSystemVoice,
   });
@@ -230,7 +234,7 @@ export function createTtsController({
   const voiceActions = createTtsVoiceActions({
     state,
     voiceCache,
-    currentVoice,
+    currentVoice: effectiveVoice,
     currentMode,
     setStatus,
     syncUi,

@@ -20,9 +20,16 @@ export function createTtsViewController({
   voiceCache,
   currentMode,
   currentVoice,
+  effectiveVoice,
+  effectiveLanguage,
   systemVoicesForLanguage,
   resolveSystemVoice,
 }) {
+  const displayedVoice = typeof effectiveVoice === "function" ? effectiveVoice : currentVoice;
+  const displayedLanguage =
+    typeof effectiveLanguage === "function"
+      ? effectiveLanguage
+      : () => displayedVoice()?.language || TTS_LANGUAGES[0]?.code || "es-ES";
   function renderStatus() {
     const node = elements.status;
     if (!node) return;
@@ -55,10 +62,10 @@ export function createTtsViewController({
     const node = elements.voiceMeta;
     if (!node) return;
     const mode = currentMode();
-    const voice = currentVoice();
+    const voice = displayedVoice();
     node.removeAttribute("title");
     if (mode === "system") {
-      const chosen = resolveSystemVoice();
+      const chosen = resolveSystemVoice(displayedLanguage());
       node.textContent = chosen
         ? t("tts.systemVoiceNamed", {
             name: chosen.name || t("tts.voiceName"),
@@ -156,7 +163,7 @@ export function createTtsViewController({
 
   function renderCacheUi() {
     const mode = currentMode();
-    const voice = currentVoice();
+    const voice = displayedVoice();
     const isPiper = mode === "piper" && Boolean(voice);
     const cache = state.cache;
     const matches = isPiper && cache.voiceId === voice.id;
@@ -297,8 +304,8 @@ export function createTtsViewController({
     populateEngineOptions();
     if (elements.engine) elements.engine.value = state.settings.engine;
 
-    const voice = currentVoice();
-    const language = voice?.language || TTS_LANGUAGES[0]?.code || "es-ES";
+    const language = displayedLanguage();
+    const voice = displayedVoice();
 
     if (elements.language) elements.language.value = language;
     if (elements.speed) {

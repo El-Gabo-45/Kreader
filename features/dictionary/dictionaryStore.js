@@ -7,17 +7,19 @@
 import { t } from "../../shared/i18n/index.js";
 import { buildEntrySearchKeys, rankEntryKeys } from "./dictionaryModel.js";
 
-const DB_VERSION = 2;
-const STORE_NAMES = ["dictionaries", "entries", "kanji"];
+const DB_VERSION = 3;
+const STORE_NAMES = ["dictionaries", "entries", "kanji", "searchIndex"];
 const KEY_PATHS = {
   dictionaries: "id",
   entries: "id",
   kanji: "id",
+  searchIndex: "id",
 };
 
 export const DICTIONARY_DB_NAME = "kreader-dictionaries";
 
 function cloneValue(value) {
+  if (ArrayBuffer.isView(value)) return value.slice ? value.slice() : value;
   if (Array.isArray(value)) return value.map(cloneValue);
   if (value && Object.getPrototypeOf(value) === Object.prototype) {
     const result = {};
@@ -32,6 +34,7 @@ function createMemoryMaps() {
     dictionaries: new Map(),
     entries: new Map(),
     kanji: new Map(),
+    searchIndex: new Map(),
   };
 }
 
@@ -270,13 +273,14 @@ export function createDictionaryStore({
       await transactionDone(transaction);
     },
 
-    async putDictionaryData(meta, entries = [], kanji = []) {
+    async putDictionaryData(meta, entries = [], kanji = [], searchIndex = null) {
       if (!meta?.id) throw new Error(t("dictionary.idRequired"));
       const db = await getDatabase();
       if (!db) {
         memory.dictionaries.set(meta.id, cloneValue(meta));
         for (const entry of entries) memory.entries.set(entry.id, entry);
         for (const item of kanji) memory.kanji.set(item.id, item);
+        if (searchIndex) memory.searchIndex.set(meta.id, cloneValue(searchIndex));
         return;
       }
       const transaction = db.transaction(STORE_NAMES, "readwrite");
@@ -285,7 +289,58 @@ export function createDictionaryStore({
       for (const entry of entries) entriesStore.put(entry);
       const kanjiStore = transaction.objectStore("kanji");
       for (const entry of kanji) kanjiStore.put(entry);
+      if (searchIndex) {
+        transaction.objectStore("searchIndex").put({ ...searchIndex, id: meta.id });
+      }
       await transactionDone(transaction);
+    },
+
+    async getSearchIndex(dictionaryId) {
+      if (!dictionaryId) return null;
+      const db = await getDatabase();
+      if (!db) return cloneValue(memory.searchIndex.get(dictionaryId) ?? null);
+      const transaction = db.transaction("searchIndex", "readonly");
+      const result = await requestToPromise(transaction.objectStore("searchIndex").get(dictionaryId));
+      return result ?? null;
+    },
+
+    async putSearchIndex(dictionaryId, searchIndex) {
+      if (!dictionaryId || !searchIndex) return false;
+      const db = await getDatabase();
+      if (!db) {
+        memory.searchIndex.set(dictionaryId, cloneValue(searchIndex));
+        return true;
+      }
+      const transaction = db.transaction("searchIndex", "readwrite");
+      transaction.objectStore("searchIndex").put({ ...searchIndex, id: dictionaryId });
+      await transactionDone(transaction);
+      return true;
+    },
+
+    async getEntriesByIds(entryIds = []) {
+      const ids = Array.from(
+        new Set(
+          Array.from(entryIds || [])
+            .map((id) => String(id || ""))
+            .filter(Boolean),
+        ),
+      );
+      if (ids.length === 0) return [];
+      const db = await getDatabase();
+      if (!db) {
+        const output = [];
+        for (const id of ids) {
+          const entry = memory.entries.get(id);
+          if (entry) output.push(entry);
+        }
+        return output;
+      }
+      const transaction = db.transaction("entries", "readonly");
+      const store = transaction.objectStore("entries");
+      const entries = await Promise.all(
+        ids.map((id) => requestToPromise(store.get(id))),
+      );
+      return entries.filter(Boolean);
     },
 
     async getEntries(dictionaryId) {
@@ -518,10 +573,12 @@ export function createDictionaryStore({
         memory.dictionaries.delete(id);
         removeByDictionary("entries", id);
         removeByDictionary("kanji", id);
+        memory.searchIndex.delete(id);
         return;
       }
       const transaction = db.transaction(STORE_NAMES, "readwrite");
       transaction.objectStore("dictionaries").delete(id);
+      transaction.objectStore("searchIndex").delete(id);
       const KeyRange = typeof globalThis !== "undefined" ? globalThis.IDBKeyRange : null;
       for (const storeName of ["entries", "kanji"]) {
         const store = transaction.objectStore(storeName);

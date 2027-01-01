@@ -17,6 +17,13 @@ import {
 import { parseDictionaryFile, parseStarDictGroup } from "./dictionaryParser.js";
 import { DictionaryError } from "./dictionaryError.js";
 import {
+  collectCompactIndexEntryIndexes,
+  createCompactSearchIndex,
+  prepareCompactSearchIndex,
+  rankCompactEntry,
+  SEARCH_INDEX_VERSION,
+} from "./dictionarySearchIndex.js";
+import {
   inferLanguageFromText,
   isCjkLanguage,
   normalizeLanguageCode,
@@ -257,8 +264,20 @@ function supportsIndexRebuild(store) {
   return typeof store?.rebuildSearchIndex === "function";
 }
 
+function supportsCompactSearchIndex(store) {
+  return Boolean(
+    typeof store?.getSearchIndex === "function" &&
+      typeof store?.putSearchIndex === "function" &&
+      typeof store?.getEntriesByIds === "function",
+  );
+}
+
 function supportsFastLegacy(meta) {
   return Number(meta?.searchIndexVersion) >= 2;
+}
+
+function supportsCompactLegacy(meta) {
+  return Number(meta?.searchIndexVersion) >= SEARCH_INDEX_VERSION;
 }
 
 function createDictionaryData(meta, entries, kanji) {
@@ -501,6 +520,8 @@ export function createDictionaryService({
   if (!store) throw new Error(t("dictionary.storeRequired"));
   const dataCache = new Map();
   const loadingData = new Map();
+  const compactIndexCache = new Map();
+  const loadingCompactIndex = new Map();
   let metasCache = null;
   const resultCache = new Map();
   const migratingById = new Map();
@@ -599,6 +620,9 @@ export function createDictionaryService({
           "invalid",
         );
       }
+      const compactSearchIndex = supportsCompactSearchIndex(store)
+        ? createCompactSearchIndex(entries)
+        : null;
       const meta = {
         id,
         title: parsed.title,
@@ -615,9 +639,10 @@ export function createDictionaryService({
         enabled: true,
         importedAt: now() + index,
         tagMeta: parsed.tagMeta,
-        searchIndexVersion: 2,
+        searchIndexVersion: compactSearchIndex ? SEARCH_INDEX_VERSION : 2,
       };
-      await store.putDictionaryData(meta, entries, kanji);
+      await store.putDictionaryData(meta, entries, kanji, compactSearchIndex);
+      compactIndexCache.delete(id);
       if (hasFastLookupStore(store)) {
         dataCache.delete(id);
       } else {
@@ -643,6 +668,8 @@ export function createDictionaryService({
     await store.deleteDictionary(id);
     dataCache.delete(id);
     loadingData.delete(id);
+    compactIndexCache.delete(id);
+    loadingCompactIndex.delete(id);
     metasCache = null;
     clearResultCache();
     return true;
@@ -684,14 +711,59 @@ export function createDictionaryService({
     return promise;
   }
 
+  async function loadCompactIndex(meta) {
+    const cached = compactIndexCache.get(meta.id);
+    if (cached) return cached;
+    const pending = loadingCompactIndex.get(meta.id);
+    if (pending) return pending;
+    const promise = (async () => {
+      let raw = await store.getSearchIndex(meta.id);
+      let prepared = prepareCompactSearchIndex(raw);
+      if (!prepared) {
+        const entries = await store.getEntries(meta.id);
+        raw = createCompactSearchIndex(entries);
+        await store.putSearchIndex(meta.id, raw);
+        prepared = prepareCompactSearchIndex(raw);
+      }
+      if (prepared) compactIndexCache.set(meta.id, prepared);
+      return prepared;
+    })();
+    loadingCompactIndex.set(meta.id, promise);
+    const clear = () => {
+      if (loadingCompactIndex.get(meta.id) === promise) loadingCompactIndex.delete(meta.id);
+    };
+    promise.then(clear, clear);
+    return promise;
+  }
+
   function migrateDictionary(meta) {
-    if (!meta?.id || supportsFastLegacy(meta)) return Promise.resolve(meta);
-    if (!hasFastLookupStore(store) || !supportsIndexRebuild(store)) {
-      return Promise.resolve(meta);
+    if (!meta?.id) return Promise.resolve(meta);
+    const compact = supportsCompactSearchIndex(store);
+    if (compact) {
+      if (supportsCompactLegacy(meta)) return Promise.resolve(meta);
+    } else {
+      if (supportsFastLegacy(meta)) return Promise.resolve(meta);
+      if (!hasFastLookupStore(store) || !supportsIndexRebuild(store)) {
+        return Promise.resolve(meta);
+      }
     }
     const pending = migratingById.get(meta.id);
     if (pending) return pending;
     const promise = (async () => {
+      if (compact) {
+        // Los diccionarios antiguos no necesitan reescribir todas sus
+        // entradas: basta con construir un índice compacto de claves.
+        const entries = await store.getEntries(meta.id);
+        const raw = createCompactSearchIndex(entries);
+        await store.putSearchIndex(meta.id, raw);
+        compactIndexCache.set(meta.id, prepareCompactSearchIndex(raw));
+        const updated = { ...meta, searchIndexVersion: SEARCH_INDEX_VERSION };
+        await store.putDictionary(updated);
+        dataCache.delete(meta.id);
+        metasCache = null;
+        clearResultCache();
+        return updated;
+      }
       await store.rebuildSearchIndex(meta.id);
       const updated = { ...meta, searchIndexVersion: 2 };
       await store.putDictionary(updated);
@@ -712,12 +784,14 @@ export function createDictionaryService({
     const metas = await getMetas();
     const activeMetas = metas.filter((meta) => meta.enabled !== false);
     if (activeMetas.length === 0) return;
-    if (hasFastLookupStore(store)) {
-      // Migra en segundo plano los diccionarios importados antes de los
-      // índices plegados: así la primera consulta no construye el índice
-      // completo en memoria ni bloquea la interfaz.
+    const compact = supportsCompactSearchIndex(store);
+    const canMigrate =
+      compact || (hasFastLookupStore(store) && supportsIndexRebuild(store));
+    if (canMigrate) {
+      // Migra en segundo plano los diccionarios antiguos: así la primera
+      // consulta no recorre todas las entradas ni bloquea la interfaz.
       for (const meta of activeMetas) {
-        if (supportsFastLegacy(meta)) continue;
+        if (compact ? supportsCompactLegacy(meta) : supportsFastLegacy(meta)) continue;
         const language = resolveLanguageForMeta(meta, "", "");
         if (isCjkLanguage(language)) continue;
         try {
@@ -850,9 +924,93 @@ export function createDictionaryService({
     return { matches, originalTextLength };
   }
 
-  async function collectFastLegacyMatchesForMeta(meta, metaIndex, queryObj) {
+  function compareCompactCandidates(a, b) {
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    const indexA = a.index;
+    const indexB = b.index;
+    const scoreDiff =
+      indexB.scores[b.entryIndex] - indexA.scores[a.entryIndex];
+    if (scoreDiff) return scoreDiff;
+    const termLengthDiff =
+      indexA.termLengths[a.entryIndex] - indexB.termLengths[b.entryIndex];
+    if (termLengthDiff) return termLengthDiff;
+    const sequenceDiff =
+      indexA.sequences[a.entryIndex] - indexB.sequences[b.entryIndex];
+    if (sequenceDiff) return sequenceDiff;
+    const importedDiff =
+      (Number(a.meta.importedAt) || 0) - (Number(b.meta.importedAt) || 0);
+    if (importedDiff) return importedDiff;
+    return indexA.sourceIndexes[a.entryIndex] - indexB.sourceIndexes[b.entryIndex];
+  }
+
+  async function collectCompactLegacyMatches(
+    meta,
+    metaIndex,
+    queryObj,
+    { limit = Number.POSITIVE_INFINITY, onCandidateIds = null } = {},
+  ) {
+    const index = await loadCompactIndex(meta);
+    if (!index) return [];
+    const entryIndexes = collectCompactIndexEntryIndexes(index, queryObj);
+    if (entryIndexes.length === 0) return [];
+    const candidates = [];
+    for (let order = 0; order < entryIndexes.length; order += 1) {
+      const entryIndex = entryIndexes[order];
+      const rank = rankCompactEntry(index, entryIndex, queryObj);
+      if (rank === null) continue;
+      candidates.push({
+        index,
+        entryIndex,
+        rank,
+        order,
+        meta,
+        metaIndex,
+      });
+    }
+    if (candidates.length === 0) return [];
+    if (typeof onCandidateIds === "function") {
+      onCandidateIds(
+        candidates.map((candidate) => index.entryIds[candidate.entryIndex]).filter(Boolean),
+      );
+    }
+    candidates.sort(compareCompactCandidates);
+    const selected =
+      candidates.length > limit ? candidates.slice(0, limit) : candidates;
+    const ids = selected
+      .map((candidate) => index.entryIds[candidate.entryIndex])
+      .filter(Boolean);
+    if (ids.length === 0) return [];
+    const entries = await store.getEntriesByIds(ids);
+    const entryById = new Map(
+      (Array.isArray(entries) ? entries : [])
+        .filter(Boolean)
+        .map((entry) => [entry.id, entry]),
+    );
+    const matches = [];
+    for (const candidate of selected) {
+      const entry = entryById.get(index.entryIds[candidate.entryIndex]);
+      if (!entry) continue;
+      matches.push({
+        rank: candidate.rank,
+        entry,
+        meta: candidate.meta,
+        metaIndex: candidate.metaIndex,
+      });
+    }
+    return matches;
+  }
+
+  async function collectFastLegacyMatchesForMeta(
+    meta,
+    metaIndex,
+    queryObj,
+    options = {},
+  ) {
     const folded = queryObj?.folded;
     if (!folded) return [];
+    if (supportsCompactSearchIndex(store) && supportsCompactLegacy(meta)) {
+      return collectCompactLegacyMatches(meta, metaIndex, queryObj, options);
+    }
     if (!supportsFastLegacy(meta) && supportsLegacyScan(store)) {
       const scanned = await store.getEntriesByLegacyQuery(meta.id, queryObj);
       const matches = [];
@@ -891,8 +1049,10 @@ export function createDictionaryService({
     languageHint,
     queryText,
     fastLookup,
+    { limit = Number.POSITIVE_INFINITY } = {},
   ) {
     const matches = [];
+    const candidateIds = new Set();
     for (let metaIndex = 0; metaIndex < activeMetas.length; metaIndex += 1) {
       const meta = activeMetas[metaIndex];
       if (!shouldUseLegacyForMeta(meta, queryText || queryObj.cleaned, languageHint)) continue;
@@ -900,8 +1060,21 @@ export function createDictionaryService({
         fastLookup &&
         (supportsFastLegacy(meta) || supportsLegacyScan(store))
       ) {
-        const metaMatches = await collectFastLegacyMatchesForMeta(meta, metaIndex, queryObj);
-        matches.push(...metaMatches);
+        const metaMatches = await collectFastLegacyMatchesForMeta(
+          meta,
+          metaIndex,
+          queryObj,
+          {
+            limit,
+            onCandidateIds: (ids) => {
+              for (const id of ids) candidateIds.add(id);
+            },
+          },
+        );
+        for (const match of metaMatches) {
+          candidateIds.add(match.entry.id);
+          matches.push(match);
+        }
         continue;
       }
       const data = dataByMeta.get(meta.id);
@@ -909,11 +1082,13 @@ export function createDictionaryService({
       const legacy = getLegacyIndex(data);
       if (!legacy) continue;
       collectLegacyIndexMatches(legacy, queryObj, (rank, recordIndex) => {
-        matches.push({ rank, entry: data.entries[recordIndex], meta, metaIndex });
+        const entry = data.entries[recordIndex];
+        candidateIds.add(entry.id);
+        matches.push({ rank, entry, meta, metaIndex });
       });
     }
     matches.sort(compareMatches);
-    return matches;
+    return { matches, candidateIds };
   }
 
   async function collectYomitanMatchesFast(activeMetas, dataByMeta, text, languageHint, engine) {
@@ -1018,30 +1193,35 @@ export function createDictionaryService({
       }
     }
 
-    const legacyFullMatches = await collectLegacyMatchesForQuery(
+    const fullLegacyResult = await collectLegacyMatchesForQuery(
       activeMetas,
       dataByMeta,
       query,
       language,
       query.cleaned,
       fastLookup,
+      { limit: effectiveLimit },
     );
+    const legacyFullMatches = fullLegacyResult.matches;
     let legacyMatches = legacyFullMatches;
+    let legacyCandidateIds = fullLegacyResult.candidateIds;
     let tokenMatchedQuery = "";
     if (legacyMatches.length === 0) {
       for (const token of query.tokens) {
         const tokenQuery = createLookupQuery(token);
         if (!tokenQuery.exact) continue;
-        const tokenMatches = await collectLegacyMatchesForQuery(
+        const tokenResult = await collectLegacyMatchesForQuery(
           activeMetas,
           dataByMeta,
           tokenQuery,
           language,
           token,
           fastLookup,
+          { limit: effectiveLimit },
         );
-        if (tokenMatches.length > 0) {
-          legacyMatches = tokenMatches;
+        if (tokenResult.matches.length > 0) {
+          legacyMatches = tokenResult.matches;
+          legacyCandidateIds = tokenResult.candidateIds;
           tokenMatchedQuery = token;
           break;
         }
@@ -1061,6 +1241,11 @@ export function createDictionaryService({
       if (!mergedById.has(match.entry.id)) mergedById.set(match.entry.id, match);
     }
     const matches = Array.from(mergedById.values()).sort(compareMatches);
+    let yomitanOnlyCount = 0;
+    for (const match of yomitanResult.matches) {
+      if (!legacyCandidateIds.has(match.entry.id)) yomitanOnlyCount += 1;
+    }
+    const totalMatches = legacyCandidateIds.size + yomitanOnlyCount;
 
     let matchedQuery = query.cleaned;
     let matchedLength = Array.from(query.cleaned).length;
@@ -1114,7 +1299,7 @@ export function createDictionaryService({
       matchedLength: results.length || kanjiMatches.length ? matchedLength : 0,
       results,
       kanji: kanjiMatches,
-      total: matches.length,
+      total: totalMatches,
       dictionaryCount: activeMetas.length,
     };
     rememberResult(cacheKey, result);
@@ -1124,6 +1309,8 @@ export function createDictionaryService({
   function clearCache() {
     dataCache.clear();
     loadingData.clear();
+    compactIndexCache.clear();
+    loadingCompactIndex.clear();
     metasCache = null;
     clearResultCache();
   }

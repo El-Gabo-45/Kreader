@@ -1594,10 +1594,76 @@ describe("ttsController", () => {
     controller.stop({ silent: true });
   });
 
+  it("muestra el idioma y la voz detectados durante la lectura sin cambiar la voz guardada", async () => {
+    const workerClient = makeWorkerClient();
+    ctx = setup({
+      workerClient,
+      initialStorage: {
+        [TTS_SETTINGS_KEY]: JSON.stringify({
+          engine: "piper",
+          speed: 1,
+          voiceId: "es-ES-davefx-medium",
+          systemVoiceURI: "",
+        }),
+      },
+    });
+    const { controller, dom, storage } = ctx;
+    dom.toggle.click();
+    await flush();
+    expect(dom.language.value).toBe("es-ES");
+    expect(dom.voice.value).toBe("es-ES-davefx-medium");
+
+    expect(await controller.speakTerm("こんにちは")).toBe(true);
+    await flush();
+    expect(controller.getState()).toMatchObject({
+      phase: "playing",
+      detectedLanguage: "ja-JP",
+      settings: { voiceId: "es-ES-davefx-medium" },
+    });
+    expect(dom.language.value).toBe("ja-JP");
+    expect(dom.voice.value).toBe("ja-JP-hi_fi_captain-medium");
+    expect(
+      Array.from(dom.voice.options).every((option) => option.value.startsWith("ja-JP-")),
+    ).toBe(true);
+    expect(dom.voiceMeta.textContent).toContain("日本語");
+    expect(readSettings(storage).voiceId).toBe("es-ES-davefx-medium");
+
+    controller.stop({ silent: true });
+    expect(dom.language.value).toBe("es-ES");
+    expect(dom.voice.value).toBe("es-ES-davefx-medium");
+
+    // Repetir el mismo idioma tras detener también debe reflejar el idioma activo.
+    expect(await controller.speakTerm("こんにちは")).toBe(true);
+    await flush();
+    expect(dom.language.value).toBe("ja-JP");
+    expect(dom.voice.value).toBe("ja-JP-hi_fi_captain-medium");
+    controller.stop({ silent: true });
+  });
+
   it("detecta el idioma también con la voz del sistema sin depender del idioma elegido", async () => {
-    const systemSpeaker = makeSystemSpeaker();
-    ctx = setup({ systemSpeaker });
-    const { controller } = ctx;
+    const pendingSpeak = [];
+    const systemSpeaker = makeSystemSpeaker({
+      speakImpl: vi.fn(
+        (text) =>
+          new Promise((resolve) => {
+            pendingSpeak.push({ text, resolve });
+          }),
+      ),
+    });
+    ctx = setup({
+      systemSpeaker,
+      initialStorage: {
+        [TTS_SETTINGS_KEY]: JSON.stringify({
+          engine: "system",
+          speed: 1,
+          voiceId: "es-ES-davefx-medium",
+          systemVoiceURI: "es",
+        }),
+      },
+    });
+    const { controller, dom, storage } = ctx;
+    dom.toggle.click();
+    await flush();
     controller.setEngine("system");
     controller.setSystemVoice("es");
 
@@ -1607,8 +1673,20 @@ describe("ttsController", () => {
       language: "en-US",
       voice: expect.objectContaining({ voiceURI: "en" }),
     });
-    expect(controller.getState().detectedLanguage).toBe("en-US");
-    controller.stop({ silent: true });
+    expect(controller.getState()).toMatchObject({
+      detectedLanguage: "en-US",
+      phase: "playing",
+    });
+    expect(dom.language.value).toBe("en-US");
+    expect(dom.voice.value).toBe("en");
+    expect(dom.voiceMeta.textContent).toContain("English");
+    expect(readSettings(storage).systemVoiceURI).toBe("es");
+
+    pendingSpeak[0].resolve("ended");
+    await flush();
+    expect(dom.language.value).toBe("es-ES");
+    expect(dom.voice.value).toBe("es");
+    expect(readSettings(storage).systemVoiceURI).toBe("es");
   });
 
   it("usa la voz del sistema correspondiente al idioma detectado de un documento", async () => {
