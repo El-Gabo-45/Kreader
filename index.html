@@ -18,7 +18,8 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="./vendor/coloris/coloris.min.css" />
     <script src="./vendor/coloris/coloris.min.js"></script>
-    <script type="module" crossorigin src="./assets/index-L4Qh6K8y.js"></script>
+    <script type="module" crossorigin src="./assets/index-BQIHJKY6.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-C_36Fl_j.js">
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
     <link rel="modulepreload" crossorigin href="./assets/dictionaryLanguage-Cof9as4f.js">
     <link rel="modulepreload" crossorigin href="./assets/epubcfi-C1u0Id66.js">
@@ -1519,6 +1520,34 @@
             Se aplica a toda la interfaz y a la lectura de EPUB cuando el libro no fija su propia
             fuente.
           </p>
+        </div>
+        <div class="settings-field">
+          <span
+            class="settings-field__label"
+            id="settings-custom-font-label"
+            data-i18n="settings.fontOwn"
+            >Fuentes propias</span
+          >
+          <input
+            id="settings-font-file"
+            type="file"
+            accept=".woff,.woff2,.ttf,.otf,font/woff,font/woff2,font/ttf,font/otf"
+            hidden
+          />
+          <button type="button" class="settings-button" id="settings-font-upload">
+            <span class="settings-button__icon" data-icon="upload" aria-hidden="true"></span>
+            <span data-i18n="settings.fontAdd">Añadir fuente</span>
+          </button>
+          <p class="settings-field__hint" data-i18n="settings.fontUploadHint">
+            WOFF, WOFF2, TTF u OTF, hasta 10 MB. Se guarda solo en este navegador.
+          </p>
+          <p
+            class="settings-field__hint"
+            id="settings-custom-font-status"
+            role="status"
+            aria-live="polite"
+          ></p>
+          <div id="settings-custom-font-list" aria-labelledby="settings-custom-font-label"></div>
         </div>
         <div class="settings-field">
           <label
