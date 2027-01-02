@@ -10,20 +10,21 @@ El estado de la aplicación se centraliza en un **Single Source of Truth** (`sha
 
 ### Stack tecnológico
 
-| Capa                 | Tecnología                 | Versión   | Propósito                              |
-| -------------------- | -------------------------- | --------- | -------------------------------------- |
-| Runtime              | Node.js / bun              | >=20      | Ejecución y gestión de paquetes        |
-| Bundler / Servidor   | Vite (vite-plus)           | 8.4.4001  | Build, dev server, pruebas             |
-| Framework de pruebas | Vitest                     | 5.1.2     | Unit + integración                     |
-| Entorno de pruebas   | jsdom                      | ^24.0.0   | Simulación de DOM                      |
-| Lint / Formato       | Oxlint + Oxfmt (vite-plus) | Integrado | Calidad de código                      |
-| Motor PDF            | pdfjs-dist                 | 6.5.438   | Renderizado y extracción de texto PDF  |
-| Motor EPUB           | foliate-js                 | GitHub    | Parsing y paginación EPUB/MOBI/FB2/CBZ |
-| OCR                  | @paddleocr/paddleocr-js    | 0.4.2     | Reconocimiento de texto local          |
-| TTS                  | sherpa-onnx WASM + Piper   | —         | Síntesis de voz local                  |
-| Compresión           | fflate                     | ^0.8.4    | ZIP/gzip para diccionarios             |
-| Iconos               | Coloris                    | CDN/local | Selector de color                      |
-| Almacenamiento       | IndexedDB + localStorage   | Nativo    | Persistencia local                     |
+| Capa                 | Tecnología                 | Versión   | Propósito                                |
+| -------------------- | -------------------------- | --------- | ---------------------------------------- |
+| Runtime              | Node.js / bun              | >=20      | Ejecución y gestión de paquetes          |
+| Bundler / Servidor   | Vite (vite-plus)           | 8.4.4001  | Build, dev server, pruebas               |
+| Framework de pruebas | Vitest                     | 5.1.2     | Unit + integración                       |
+| Entorno de pruebas   | jsdom                      | ^24.0.0   | Simulación de DOM                        |
+| Lint / Formato       | Oxlint + Oxfmt (vite-plus) | Integrado | Calidad de código                        |
+| Motor PDF            | pdfjs-dist                 | 6.5.438   | Renderizado y extracción de texto PDF    |
+| Motor EPUB           | foliate-js                 | GitHub    | Parsing y paginación EPUB/MOBI/FB2/CBZ   |
+| OCR                  | @paddleocr/paddleocr-js    | 0.4.2     | Reconocimiento de texto local            |
+| TTS                  | sherpa-onnx WASM + Piper   | —         | Síntesis de voz local                    |
+| SQLite               | sql.js                     | ^1.17.0   | Colección Anki SQLite para exportar APKG |
+| Compresión           | fflate                     | ^0.8.4    | ZIP para diccionarios y paquetes APKG    |
+| Iconos               | Coloris                    | CDN/local | Selector de color                        |
+| Almacenamiento       | IndexedDB + localStorage   | Nativo    | Persistencia local                       |
 
 ## 2. Infraestructura de directorios
 
@@ -157,6 +158,7 @@ Importación, almacenamiento, consulta de diccionarios locales, vocabulario pers
 | `vocabulary.js`                | Persistencia y panel del vocabulario; registra consultas revisadas                                           |
 | `flashcardStore.js`            | Persistencia, deduplicación y sincronización de tarjetas (`kreader:flashcards-v1`)                           |
 | `flashcards.js`                | Panel independiente de flashcards, navegación, revelado y atajos de cierre                                   |
+| `ankiExport.js`                | Exporta flashcards a `.apkg` con colección SQLite schema 11 y mazo Kreader                                   |
 
 ### 3.5. Anotaciones (`features/annotations/`)
 
@@ -454,6 +456,7 @@ El vocabulario y las flashcards se limitan a 2000 elementos cada uno y deduplica
 3. `syncFlashcardsFromVocabulary()` migra palabras antiguas del vocabulario al mazo en segundo plano al iniciar, de inmediato al abrir el panel o al borrar; `syncFlashcardsFromWords()` carga y guarda el mazo una sola vez y solo escribe si hay cambios. Eliminar una palabra del vocabulario ejecuta `removeFlashcard()`.
 4. El panel de Vocabulario solo gestiona aprendizaje/dominio, filtro por libro, definición y borrado. El panel de Flashcards es independiente (`#flashcards-panel`): muestra una tarjeta por vez, permite revelar/ocultar uso, definición y libro, navegar anterior/siguiente, consultar **Ver definición** vía `onDefine`, muestra estado vacío y se cierra con botón, clic fuera o `Escape`.
 5. Ambos paneles se inicializan en `main.js` (`initVocabulary`, `initFlashcards`), refrescan textos con `onLocaleChanged` y usan los botones `#vocabulary-btn` y `#flashcards-btn` de la barra.
+6. `ankiExport.js` construye un paquete legacy `.apkg` con una colección SQLite schema 11, tipo de nota Básica y mazo `Kreader::Vocabulary`; el ZIP contiene `collection.anki2` y el mapa de medios vacío. El botón del panel descarga el archivo para importarlo en Anki. Kreader no importa `.apkg`.
 
 ## 7. Diseño de CSS y estilos
 

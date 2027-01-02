@@ -22,26 +22,26 @@ Lector de documentos web moderno creado con JavaScript vanilla y Vite. Soporta P
 
 ## Características
 
-| Ámbito                 | Característica                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------- |
-| **Formatos**           | PDF, EPUB, MOBI/AZW3, FB2, CBZ                                                            |
-| **Motor PDF**          | PDF.js 6.5.438, bundle local en `public/pdfjs/` (sin CDN)                                 |
-| **Selección de texto** | Capa de texto nativa de PDF.js, seleccionable, con limpieza OPCIONAL                      |
-| **OCR**                | PaddleOCR PP-OCRv5 local, bajo demanda, japonés/chino/inglés/latín                        |
-| **TTS**                | Piper + sherpa-onnx WASM, voces bajo demanda, respaldo SpeechSynthesis                    |
-| **Búsqueda**           | Texto completo en PDF y EPUB, navegación entre coincidencias                              |
-| **Anotaciones**        | Resaltado y subrayado, por página/capítulo, persistencia local                            |
-| **Diccionarios**       | Yomitan, StarDict, JSON, CSV/TSV, texto plano (IndexedDB)                                 |
-| **Atajo de consulta**  | Shift, Ctrl+Shift+D o combinación personalizable; resalta solo la palabra resuelta        |
-| **Vocabulario**        | Guarda automáticamente consultas revisadas con uso, libro y definición                    |
-| **Flashcards**         | Barra propia con tarjetas creadas desde el vocabulario, respuesta reversible y navegación |
-| **TTS inteligente**    | Detección automática del idioma del texto sin sobrescribir la voz/idioma guardados        |
-| **Vista**              | Página única, desplazamiento continuo, zoom, rotación, volteo                             |
-| **Presentación**       | Pantalla completa, navegación por teclado, modo grab                                      |
-| **Biblioteca**         | Gestión de colección, carpetas, fuentes OPDS, carátulas                                   |
-| **Temas**              | Claro/oscuro nativo, colores de acento personalizables                                    |
-| **Accesibilidad**      | ARIA, navegación por teclado, lectores de pantalla                                        |
-| **Idiomas**            | Español e inglés (interfaz), japonés/chino/inglés (OCR y TTS)                             |
+| Ámbito                 | Característica                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| **Formatos**           | PDF, EPUB, MOBI/AZW3, FB2, CBZ                                                     |
+| **Motor PDF**          | PDF.js 6.5.438, bundle local en `public/pdfjs/` (sin CDN)                          |
+| **Selección de texto** | Capa de texto nativa de PDF.js, seleccionable, con limpieza OPCIONAL               |
+| **OCR**                | PaddleOCR PP-OCRv5 local, bajo demanda, japonés/chino/inglés/latín                 |
+| **TTS**                | Piper + sherpa-onnx WASM, voces bajo demanda, respaldo SpeechSynthesis             |
+| **Búsqueda**           | Texto completo en PDF y EPUB, navegación entre coincidencias                       |
+| **Anotaciones**        | Resaltado y subrayado, por página/capítulo, persistencia local                     |
+| **Diccionarios**       | Yomitan, StarDict, JSON, CSV/TSV, texto plano (IndexedDB)                          |
+| **Atajo de consulta**  | Shift, Ctrl+Shift+D o combinación personalizable; resalta solo la palabra resuelta |
+| **Vocabulario**        | Guarda automáticamente consultas revisadas con uso, libro y definición             |
+| **Flashcards**         | Tarjetas desde el vocabulario, repaso y exportación `.apkg` compatible con Anki    |
+| **TTS inteligente**    | Detección automática del idioma del texto sin sobrescribir la voz/idioma guardados |
+| **Vista**              | Página única, desplazamiento continuo, zoom, rotación, volteo                      |
+| **Presentación**       | Pantalla completa, navegación por teclado, modo grab                               |
+| **Biblioteca**         | Gestión de colección, carpetas, fuentes OPDS, carátulas                            |
+| **Temas**              | Claro/oscuro nativo, colores de acento personalizables                             |
+| **Accesibilidad**      | ARIA, navegación por teclado, lectores de pantalla                                 |
+| **Idiomas**            | Español e inglés (interfaz), japonés/chino/inglés (OCR y TTS)                      |
 
 ## Arquitectura y módulos
 
@@ -325,6 +325,7 @@ El vocabulario y las flashcards están separados de la interfaz del diccionario 
 - Botón independiente en la barra (`#flashcards-btn`, icono `flashcards.svg` con forma de mazo apilado).
 - Panel lateral `#flashcards-panel` con contador `actual / total`, navegación **Anterior** / **Siguiente**, tarjeta pulsable o botón **Mostrar/Ocultar respuesta**, y **Ver definición** conectado al popup del diccionario.
 - La tarjeta muestra el término en primer plano y, al revelarla, el uso, la definición y el libro de origen. Si no hay datos de contexto, ofrece una pista.
+- **Exportar .apkg para Anki** genera un paquete de mazo que puedes importar desde la aplicación Anki. Incluye las tarjetas del vocabulario con sus campos Front/Back. Kreader exporta este formato, pero todavía no importa paquetes `.apkg` de Anki.
 - Soporta cierre con botón, clic fuera o `Escape`, estado vacío, cambio de idioma en caliente y ARIA (`role="dialog"`, `aria-expanded`, `aria-labelledby`).
 - Estilo propio en `styles/components/flashcards.css`, responsivo a ancho completo en móviles.
 

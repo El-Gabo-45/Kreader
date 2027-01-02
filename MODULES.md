@@ -653,6 +653,15 @@ Persistencia del mazo de estudio en `kreader:flashcards-v1`.
 | `removeFlashcard(word, storage?)`                                 | Palabra                | `boolean`                 | Elimina la tarjeta correspondiente (comparación sin mayúsculas) e indica si existía.                                                                                                           |
 | `syncFlashcardsFromWords(words?, storage?)`                       | Lista de vocabulario   | `Flashcard[]`             | Crea tarjetas faltantes para palabras existentes sin duplicar las que ya tienen datos. Procesa en lote con una sola lectura/escritura y omite guardar si el mazo no cambió.                    |
 
+### `ankiExport.js`
+
+Exportación de flashcards como paquete de mazo `.apkg` para Anki.
+
+| Exportación                                                | Parámetros                                                  | Retorno                       | Descripción                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildAnkiApkg(cards, options?)`                           | `Flashcard[]`; opciones internas opcionales de SQLite/reloj | `Promise<Uint8Array \| null>` | Crea un ZIP legacy de Anki con `collection.anki2` SQLite schema 11, notas Front/Back, tipo Básica, mazo `Kreader::Vocabulary` y mapa `media` vacío. Omite palabras vacías y devuelve `null` si no hay tarjetas. |
+| `downloadAnkiApkg(cards, documentRef?, urlApi?, options?)` | Tarjetas y APIs de navegador opcionales                     | `Promise<boolean>`            | Descarga `Kreader-flashcards.apkg`; devuelve `false` si el mazo está vacío. Este flujo exporta para Anki; Kreader no importa `.apkg`.                                                                           |
+
 ### `flashcards.js`
 
 Panel independiente de tarjetas de estudio.
