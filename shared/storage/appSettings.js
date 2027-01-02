@@ -6,6 +6,7 @@
  */
 
 import { DEFAULT_LOCALE, normalizeLocale } from "../i18n/locales.js";
+import { getRegisteredUserFont, getUserFontId } from "./userFontStore.js";
 
 export const APP_SETTINGS_KEY = "kreader:app-settings-v1";
 export const SETTINGS_CHANGED_EVENT = "kreader:settings-changed";
@@ -144,7 +145,9 @@ export function normalizeFontStyle(value) {
   const fontStyle = String(value ?? "")
     .trim()
     .toLowerCase();
-  return FONT_STYLE_VALUES.includes(fontStyle) ? fontStyle : DEFAULT_FONT_STYLE;
+  return FONT_STYLE_VALUES.includes(fontStyle) || getUserFontId(fontStyle)
+    ? fontStyle
+    : DEFAULT_FONT_STYLE;
 }
 
 export function normalizeAppSettings(raw) {
@@ -255,7 +258,11 @@ export function applyAccentColor(
 
 export function getFontStyleVariables(fontStyle) {
   const style = normalizeFontStyle(fontStyle);
-  const definition = FONT_STYLE_DEFINITIONS[style];
+  const customFontId = getUserFontId(style);
+  const customFont = customFontId ? getRegisteredUserFont(customFontId) : null;
+  const definition = customFont
+    ? { ui: `${customFont.family}, sans-serif`, serif: `${customFont.family}, serif` }
+    : FONT_STYLE_DEFINITIONS[style];
   if (!definition) return null;
   return {
     "--primary-font": definition.ui,
@@ -265,6 +272,9 @@ export function getFontStyleVariables(fontStyle) {
 
 export function getEpubFontFamily(fontStyle) {
   const style = normalizeFontStyle(fontStyle);
+  const customFontId = getUserFontId(style);
+  const customFont = customFontId ? getRegisteredUserFont(customFontId) : null;
+  if (customFont) return `${customFont.family}, sans-serif`;
   return FONT_STYLE_DEFINITIONS[style]?.ui || "";
 }
 

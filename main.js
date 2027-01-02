@@ -29,6 +29,7 @@ import {
 } from "./features/dictionary/dictionaryShortcut.js";
 import { initTts } from "./features/tts/index.js";
 import { initSettings } from "./features/settings/index.js";
+import { initUserFontSettings } from "./features/settings/userFontController.js";
 import { createOpdsService } from "./features/opds/opdsService.js";
 import { createOpdsController } from "./features/opds/opdsController.js";
 import { applyThemePreference, initTheme } from "./features/viewer/themeController.js";
@@ -76,6 +77,7 @@ registerOcrAssetCache();
 document.addEventListener("DOMContentLoaded", async () => {
   await loadIcons();
   initMobileToolbar();
+  await initUserFontSettings();
 
   const dom = createDomMap();
 

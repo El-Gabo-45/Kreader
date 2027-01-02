@@ -12,7 +12,7 @@ License: https://github.com/PaddlePaddle/PaddleOCR/blob/main/LICENSE
 ## PP-OCRv5 ONNX model weights
 
 The following ONNX model weights are downloaded from `monkt/paddleocr-onnx` and
-packaged as local, uncompressed TAR archives during `npm run dev` / `npm run build`:
+packaged as local, uncompressed TAR archives during `bun run dev` / `bun run build`:
 
 - `detection/v5/det.onnx` — PP-OCRv5 text detector.
 - `languages/latin/rec.onnx` — multilingual Latin-script recognizer (Spanish,
@@ -49,7 +49,7 @@ A copy of the Apache License 2.0 is included at `THIRD_PARTY_LICENSES/Apache-2.0
 
 Kreader runs text-to-speech locally with the official sherpa-onnx WebAssembly
 runtime version 2.0.4 (`sherpa-onnx-wasm-main-tts.js/.wasm`,
-`sherpa-onnx-tts.js`), downloaded during `npm run prepare:tts-assets` into
+`sherpa-onnx-tts.js`), downloaded during `bun run prepare:tts-assets` into
 `public/tts-runtime/`. sherpa-onnx is copyright the sherpa-onnx authors and is
 licensed under Apache License 2.0.
 
@@ -83,7 +83,7 @@ dictionary `receptron/yomiscript-ja-dict` (jpreprocess 0.15.0 files
 `metadata.json`, `char_def.bin`, `matrix.mtx`, `dict.da`, `dict.vals`,
 `dict.wordsidx`, `dict.words` and `unk.bin`, downloaded gzip-compressed from
 https://huggingface.co/receptron/yomiscript-ja-dict) during
-`npm run prepare:tts-assets` into `public/tts-runtime/ja/`. The dictionary
+`bun run prepare:tts-assets` into `public/tts-runtime/ja/`. The dictionary
 derives from NAIST-jdic, UniDic, Open JTalk and Lindera, whose copyright and
 licence notices are reproduced in `THIRD_PARTY_LICENSES/yomiscript-ja-dict-NOTICE.txt`.
 The `@yomiscript/ja-accent` NOTICE, including the BSD-3-Clause notices for
@@ -94,7 +94,7 @@ Apache-2.0 license copy: `THIRD_PARTY_LICENSES/Apache-2.0.txt`.
 ## Piper voice models
 
 The voices are Piper models stored under `public/tts-models/`. They can be
-prepared during `npm run prepare:tts-assets` from the `tts-models` release of
+prepared during `bun run prepare:tts-assets` from the `tts-models` release of
 https://github.com/k2-fsa/sherpa-onnx/releases/tag/tts-models (or from
 https://huggingface.co/rhasspy/piper-voices for Japanese voices) using
 `--all-voices` or `--voice=<id>`; by default that command only refreshes

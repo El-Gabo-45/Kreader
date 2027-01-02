@@ -9,13 +9,24 @@ import atkinsonRegularUrl from "../../assets/fonts/atkinson-latin-400.woff2?url"
 import atkinsonBoldUrl from "../../assets/fonts/atkinson-latin-700.woff2?url";
 import jetbrainsMonoLatinUrl from "../../assets/fonts/jetbrains-mono-latin.woff2?url";
 import { normalizeFontStyle } from "../../shared/storage/appSettings.js";
+import { getRegisteredUserFont, getUserFontId } from "../../shared/storage/userFontStore.js";
 
 function fontFace(family, url, weight) {
   return `@font-face { font-family: "${family}"; font-style: normal; font-weight: ${weight}; font-display: swap; src: url("${url}") format("woff2"); }`;
 }
 
 export function getEpubFontFaceCss(fontStyle) {
-  switch (normalizeFontStyle(fontStyle)) {
+  const normalized = normalizeFontStyle(fontStyle);
+  const userFontId = getUserFontId(normalized);
+  if (userFontId) {
+    const userFont = getRegisteredUserFont(userFontId);
+    if (!userFont?.url || !userFont.format) return "";
+    return fontFace(userFont.family, userFont.url, `100 900`).replace(
+      'format("woff2")',
+      `format("${userFont.format}")`,
+    );
+  }
+  switch (normalized) {
     case "inter":
       return fontFace("Inter", interLatinUrl, "400 700");
     case "serif":

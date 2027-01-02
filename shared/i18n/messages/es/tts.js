@@ -115,7 +115,7 @@ export default {
   "tts.webAudioUnavailable": "Web Audio no está disponible en este navegador.",
   "tts.runtimeLoadFailed": "No se pudo cargar el runtime TTS ({status}): {url}",
   "tts.runtimeHtmlResponse":
-    "El servidor devolvió HTML en lugar del recurso TTS: {url}. Comprueba que el runtime esté preparado con npm run prepare:tts-assets.",
+    "El servidor devolvió HTML en lugar del recurso TTS: {url}. Comprueba que el runtime esté preparado con bun run prepare:tts-assets.",
   "tts.wasmAborted": "El módulo WASM se abortó: {reason} ({url})",
   "tts.unknownAbortReason": "motivo desconocido",
   "tts.piperPhonemizeInitFailed": "No se pudo inicializar piper-phonemize (espeak-ng).",
@@ -128,7 +128,7 @@ export default {
   "tts.jaPhonemizerNotLoaded": "El fonemizador japonés aún no está cargado.",
   "tts.unknownWorkerMessage": "Mensaje TTS desconocido: {type}",
   "tts.jaHtmlAssetError":
-    "El servidor devolvió HTML en lugar de un recurso del fonemizador japonés: {url}. Comprueba que los archivos existan en tts-runtime/ja/ (npm run prepare:tts-assets).",
+    "El servidor devolvió HTML en lugar de un recurso del fonemizador japonés: {url}. Comprueba que los archivos existan en tts-runtime/ja/ (bun run prepare:tts-assets).",
   "tts.jaLoadFailed": "No se pudo cargar el fonemizador japonés ({status}): {url}",
   "tts.jaFetchUnavailable": "No hay fetch disponible para cargar el fonemizador japonés.",
   "tts.jaPhonemizerDownloading": "Cargando fonemizador japonés (WASM)…",

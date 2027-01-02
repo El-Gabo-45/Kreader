@@ -137,6 +137,20 @@ function inlineHtmlPartialsPlugin() {
 }
 
 export default defineConfig({
+  fmt: {
+    ignorePatterns: ["public/vendor/", "features/dictionary/yomitan/"],
+  },
+  lint: {
+    ignorePatterns: [
+      "node_modules/**",
+      "dist/**",
+      "build/**",
+      "public/**",
+      "**/*.config.js",
+      "tests/setup.js",
+      "features/dictionary/yomitan/**",
+    ],
+  },
   base: "./",
   plugins: [inlineHtmlPartialsPlugin(), patchPaddleOcrWorker()],
   // Configuración del servidor de desarrollo (Vite)

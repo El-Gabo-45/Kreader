@@ -25,10 +25,10 @@ bun install
 | `bun run build`         | Compilación de producción a `dist/`            |
 | `bun run test`          | Ejecutar suite de pruebas                      |
 | `bun run test:coverage` | Pruebas con cobertura                          |
-| `bun run check`         | Lint (ESLint) + formato (Prettier)             |
-| `bun run check --fix`   | Auto-corregir formato                          |
-| `bun run lint`          | Solo ESLint                                    |
-| `bun run format`        | Solo Prettier                                  |
+| `bun run check`         | Lint y formato mediante Vite+                  |
+| `bun run check --fix`   | Corregir lint y formato mediante Vite+         |
+| `bun run lint`          | Lint con Oxlint, incluido en Vite+             |
+| `bun run format`        | Formato con Oxfmt, incluido en Vite+           |
 
 ## 2. Estándares de código
 
@@ -52,8 +52,8 @@ bun install
 
 ### Archivos de configuración
 
-- Prettier: configurado en el proyecto (configuración implícita de vite-plus).
-- ESLint: configurado en `vite.config.js` / `vitest.config.js` con reglas de vite-plus.
+- Bun administra dependencias y lockfile.
+- Vite+ integra Oxlint y Oxfmt; su configuración vive en `vite.config.js`.
 
 ## 3. Flujo de trabajo
 
@@ -82,7 +82,7 @@ Usar mensajes concisos en español o inglés, en imperativo:
 feat: añadir soporte para japonés en OCR
 fix: corregir fuga de memoria en TTS worker
 docs: actualizar referencia de módulos
-style: aplicar prettier a archivos de PDF
+style: ajustar formato en archivos de PDF
 test: añadir pruebas para diccionario StarDict
 ```
 

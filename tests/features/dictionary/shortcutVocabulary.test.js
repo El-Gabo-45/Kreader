@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { createShortcutHandlers } from "../../../features/dictionary/dictionaryShortcut.js";
 import { addWord, loadWords, recordLookupWord } from "../../../features/dictionary/vocabulary.js";
 

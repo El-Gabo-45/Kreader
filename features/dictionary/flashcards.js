@@ -1,5 +1,6 @@
 import { applyIcons } from "../../shared/dom/iconLoader.js";
 import { onLocaleChanged, t } from "../../shared/i18n/index.js";
+import { downloadAnkiApkg } from "./ankiExport.js";
 import { el } from "./dictionaryDom.js";
 import { loadFlashcards, syncFlashcardsFromWords } from "./flashcardStore.js";
 import { loadWords } from "./vocabulary.js";
@@ -87,6 +88,29 @@ export function initFlashcards({
     panel.setAttribute("aria-labelledby", "flashcards-title");
     panel.replaceChildren(header);
     void applyIcons(panel).catch(() => {});
+
+    const exportStatus = el("p", "flashcards__hint");
+    exportStatus.hidden = true;
+    exportStatus.setAttribute("role", "status");
+    exportStatus.setAttribute("aria-live", "polite");
+    const exportButton = button(t("vocab.exportAnki"), async () => {
+      exportButton.disabled = true;
+      exportStatus.hidden = false;
+      exportStatus.textContent = t("vocab.exportingAnki");
+      try {
+        await downloadAnkiApkg(loadFlashcards());
+        exportStatus.textContent = t("vocab.exportedAnki");
+      } catch {
+        exportStatus.textContent = t("vocab.exportAnkiError");
+      } finally {
+        exportButton.disabled = loadFlashcards().length === 0;
+      }
+    });
+    exportButton.classList.add("flashcards__export");
+    exportButton.disabled = cards.length === 0;
+    const exportActions = el("div", "flashcards__row");
+    exportActions.append(exportButton, exportStatus);
+    panel.append(exportActions);
 
     if (!cards.length) {
       panel.append(el("p", "flashcards__empty", t("vocab.flashcardsEmpty")));
